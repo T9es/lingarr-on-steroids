@@ -2939,6 +2939,183 @@ public sealed class SourceSubtitleResolverTests : IDisposable
         Assert.Equal(625, prepared.EntryCount);
     }
 
+    [Fact]
+    public async Task PrepareTranslationSourceAsync_WhenSameNamedMediaReplacedAndOcrCacheIsStale_InvalidatesAndRerunsOcr()
+    {
+        var mediaPath = Path.Combine(_tempDirectory, "same-name-pgs.mkv");
+        await File.WriteAllTextAsync(mediaPath, "old release content");
+        var movie = CreateMovie(251, mediaPath);
+        var cacheService = CreateCacheService();
+        var ocrPath = cacheService.GetOcrCachePath(movie.Id, MediaType.Movie, 0, "eng");
+        await File.WriteAllTextAsync(ocrPath, CreateSrt(50));
+        cacheService.RecordSourceSnapshot(ocrPath, mediaPath);
+
+        movie.EmbeddedSubtitles.Add(new EmbeddedSubtitle
+        {
+            MovieId = movie.Id,
+            StreamIndex = 0,
+            Language = "eng",
+            Title = "English PGS",
+            CodecName = "hdmv_pgs_subtitle",
+            IsTextBased = false,
+            OcrStatus = SubtitleOcrStatus.Succeeded,
+            OcrCueCount = 50,
+            OcrExtractedPath = ocrPath
+        });
+        _dbContext.Movies.Add(movie);
+        await _dbContext.SaveChangesAsync();
+
+        await File.WriteAllTextAsync(mediaPath, "new replacement release content with different size");
+        Assert.False(cacheService.IsCurrentForSource(ocrPath, mediaPath));
+
+        var extractionService = new Mock<ISubtitleExtractionService>();
+        var ocrService = new Mock<ISubtitleOcrService>();
+        ocrService
+            .Setup(service => service.IsSupportedCodec("hdmv_pgs_subtitle"))
+            .Returns(true);
+        ocrService
+            .Setup(service => service.RunOcrAsync(
+                movie.Id,
+                MediaType.Movie,
+                0,
+                false,
+                It.IsAny<CancellationToken>()))
+            .Returns(async () =>
+            {
+                await File.WriteAllTextAsync(ocrPath, CreateSrt(75));
+                cacheService.RecordSourceSnapshot(ocrPath, mediaPath);
+                return new SubtitleOcrResult
+                {
+                    Success = true,
+                    Status = SubtitleOcrStatus.Succeeded,
+                    ExtractedPath = ocrPath,
+                    CueCount = 75,
+                    QualityScore = 100
+                };
+            });
+
+        var resolver = CreateResolver(
+            extractionService.Object,
+            cacheService,
+            subtitleOcrService: ocrService.Object);
+        var request = new TranslationRequest
+        {
+            Id = 351,
+            Title = movie.Title,
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaId = movie.Id,
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.Pending,
+            SubtitleToTranslate = ocrPath,
+            SourceSnapshotStreamIndex = 0,
+            SourceSnapshotType = SourceSubtitleSnapshot.EmbeddedType
+        };
+
+        var prepared = await resolver.PrepareTranslationSourceAsync(
+            request,
+            new TranslationSourcePreparationOptions(
+                HasManualStreamSelection: false,
+                AllowCaptionFallback: false,
+                IsSupplementalRequest: false,
+                SupplementalTranslationEnabled: false));
+
+        Assert.NotNull(prepared);
+        Assert.Equal(ocrPath, prepared.Path);
+        Assert.Equal(75, prepared.EntryCount);
+        Assert.True(cacheService.IsCurrentForSource(ocrPath, mediaPath));
+        extractionService.Verify(service => service.SyncEmbeddedSubtitles(movie), Times.Once);
+        ocrService.Verify(service => service.RunOcrAsync(
+            movie.Id,
+            MediaType.Movie,
+            0,
+            false,
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task PrepareTranslationSourceAsync_WhenMediaHasUnstartedSupportedPgsStream_RunsOcr()
+    {
+        var mediaPath = Path.Combine(_tempDirectory, "unstarted-pgs.mkv");
+        await File.WriteAllTextAsync(mediaPath, "replacement pgs media content");
+        var movie = CreateMovie(252, mediaPath);
+        var cacheService = CreateCacheService();
+        var ocrPath = cacheService.GetOcrCachePath(movie.Id, MediaType.Movie, 0, "eng");
+
+        movie.EmbeddedSubtitles.Add(new EmbeddedSubtitle
+        {
+            MovieId = movie.Id,
+            StreamIndex = 0,
+            Language = "eng",
+            Title = "English PGS",
+            CodecName = "hdmv_pgs_subtitle",
+            IsTextBased = false,
+            OcrStatus = SubtitleOcrStatus.NotStarted
+        });
+        _dbContext.Movies.Add(movie);
+        await _dbContext.SaveChangesAsync();
+
+        var extractionService = new Mock<ISubtitleExtractionService>();
+        var ocrService = new Mock<ISubtitleOcrService>();
+        ocrService
+            .Setup(service => service.IsSupportedCodec("hdmv_pgs_subtitle"))
+            .Returns(true);
+        ocrService
+            .Setup(service => service.RunOcrAsync(
+                movie.Id,
+                MediaType.Movie,
+                0,
+                false,
+                It.IsAny<CancellationToken>()))
+            .Returns(async () =>
+            {
+                await File.WriteAllTextAsync(ocrPath, CreateSrt(80));
+                cacheService.RecordSourceSnapshot(ocrPath, mediaPath);
+                return new SubtitleOcrResult
+                {
+                    Success = true,
+                    Status = SubtitleOcrStatus.Succeeded,
+                    ExtractedPath = ocrPath,
+                    CueCount = 80,
+                    QualityScore = 100
+                };
+            });
+
+        var resolver = CreateResolver(
+            extractionService.Object,
+            cacheService,
+            subtitleOcrService: ocrService.Object);
+        var request = new TranslationRequest
+        {
+            Id = 352,
+            Title = movie.Title,
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaId = movie.Id,
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.Pending,
+            SourceSnapshotType = SourceSubtitleSnapshot.EmbeddedType
+        };
+
+        var prepared = await resolver.PrepareTranslationSourceAsync(
+            request,
+            new TranslationSourcePreparationOptions(
+                HasManualStreamSelection: false,
+                AllowCaptionFallback: false,
+                IsSupplementalRequest: false,
+                SupplementalTranslationEnabled: false));
+
+        Assert.NotNull(prepared);
+        Assert.Equal(ocrPath, prepared.Path);
+        Assert.Equal(80, prepared.EntryCount);
+        ocrService.Verify(service => service.RunOcrAsync(
+            movie.Id,
+            MediaType.Movie,
+            0,
+            false,
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     public void Dispose()
     {
         _dbContext.Dispose();

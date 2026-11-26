@@ -215,6 +215,21 @@ public class TranslationLanguageGuardTests
         Assert.Empty(analysis.MismatchedPositions);
     }
 
+    [Theory]
+    [InlineData("PÓŁ ROKU PÓŹNIEJ")]
+    [InlineData("GĘŚ, CÓŻ, STÓŁ, WÓŁ, ŻÓŁĆ")]
+    public void AnalyzeBatch_WhenValidUppercasePolishUsesAccentedPairs_DoesNotFlagMojibake(string polishText)
+    {
+        var analysis = Analyze(
+            "SIX MONTHS LATER",
+            polishText,
+            targetLanguage: "pl");
+
+        Assert.Equal(1, analysis.ComparableCount);
+        Assert.Empty(analysis.MismatchedPositions);
+        Assert.False(analysis.IsMostlyMismatched);
+    }
+
     private static SubtitleItem Item(int position, string line)
     {
         return new SubtitleItem

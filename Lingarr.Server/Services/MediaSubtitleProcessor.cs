@@ -30,6 +30,7 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
     private readonly ISourceSubtitleSnapshotService _sourceSubtitleSnapshotService;
     private readonly ISubtitleSourceSelectionService _subtitleSourceSelectionService;
     private readonly ISubtitleOcrService? _subtitleOcrService;
+    private readonly IEmbeddedSubtitleCacheService? _embeddedSubtitleCacheService;
     private readonly ITranslationDiagnosticsService? _diagnosticsService;
     private readonly IBackgroundJobClient? _backgroundJobClient;
     private const int MaxForcedDialoguePromotionCandidates = 2;
@@ -58,7 +59,8 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
         ISubtitleSourceSelectionService? subtitleSourceSelectionService = null,
         ISubtitleOcrService? subtitleOcrService = null,
         ITranslationDiagnosticsService? diagnosticsService = null,
-        IBackgroundJobClient? backgroundJobClient = null)
+        IBackgroundJobClient? backgroundJobClient = null,
+        IEmbeddedSubtitleCacheService? embeddedSubtitleCacheService = null)
     {
         _translationRequestService = translationRequestService;
         _settingService = settingService;
@@ -67,6 +69,7 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
         _integrityService = integrityService;
         _sourceSubtitleSnapshotService = sourceSubtitleSnapshotService;
         _subtitleOcrService = subtitleOcrService;
+        _embeddedSubtitleCacheService = embeddedSubtitleCacheService;
         _diagnosticsService = diagnosticsService;
         _backgroundJobClient = backgroundJobClient;
         _subtitleSourceSelectionService = subtitleSourceSelectionService ??
@@ -1305,30 +1308,9 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
             }
 
             // Check if OCR status says completed but the output file is missing from disk
-            // (e.g., cache was cleared during container restart or volume migration).
-            // In this case, reset OCR status so the pipeline re-processes the image-based subtitles.
-            var staleOcr = embeddedSubtitles
-                .FirstOrDefault(s => !s.IsTextBased
-                    && _subtitleOcrService.IsSupportedCodec(s.CodecName)
-                    && s.OcrStatus is SubtitleOcrStatus.Succeeded or SubtitleOcrStatus.Approved
-                    && !string.IsNullOrWhiteSpace(s.OcrExtractedPath)
-                    && !File.Exists(s.OcrExtractedPath));
-
-            if (staleOcr != null)
+            // or belongs to an older media snapshot after replacement.
+            if (await ResetStaleOcrSubtitleIfNeededAsync(media, embeddedSubtitles))
             {
-                _logger.LogWarning(
-                    "OCR output file missing for {FileName} stream {StreamIndex} at {OcrPath}. " +
-                    "Resetting OCR status to re-process image-based subtitles.",
-                    media.FileName,
-                    staleOcr.StreamIndex,
-                    staleOcr.OcrExtractedPath);
-
-                staleOcr.OcrStatus = SubtitleOcrStatus.NotStarted;
-                staleOcr.OcrExtractedPath = null;
-                staleOcr.OcrCueCount = null;
-                staleOcr.OcrQualityScore = null;
-                await _dbContext.SaveChangesAsync();
-
                 var retryOcr = await TryQueueEmbeddedSubtitleOcrAsync(
                     media,
                     mediaType,
@@ -1500,29 +1482,8 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                         allowEmbeddedFallback: false);
                 }
 
-                // Check if OCR status says completed but the output file is missing from disk
-                var staleOcr = embeddedSubtitles
-                    .FirstOrDefault(s => !s.IsTextBased
-                        && _subtitleOcrService.IsSupportedCodec(s.CodecName)
-                        && s.OcrStatus is SubtitleOcrStatus.Succeeded or SubtitleOcrStatus.Approved
-                        && !string.IsNullOrWhiteSpace(s.OcrExtractedPath)
-                        && !File.Exists(s.OcrExtractedPath));
-
-                if (staleOcr != null)
-                {
-                    _logger.LogWarning(
-                        "OCR output file missing for {FileName} stream {StreamIndex} at {OcrPath}. " +
-                        "Resetting OCR status to re-process image-based subtitles.",
-                        media.FileName,
-                        staleOcr.StreamIndex,
-                        staleOcr.OcrExtractedPath);
-
-                    staleOcr.OcrStatus = SubtitleOcrStatus.NotStarted;
-                    staleOcr.OcrExtractedPath = null;
-                    staleOcr.OcrCueCount = null;
-                    staleOcr.OcrQualityScore = null;
-                    await _dbContext.SaveChangesAsync();
-                }
+                // Check if OCR status says completed but the output file is missing or stale.
+                await ResetStaleOcrSubtitleIfNeededAsync(media, embeddedSubtitles);
 
                 var queuedOcr = await TryQueueEmbeddedSubtitleOcrAsync(
                     media,
@@ -1942,7 +1903,57 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                 }
             }
         }
-	    }
+    }
+
+    private async Task<bool> ResetStaleOcrSubtitleIfNeededAsync(
+        IMedia media,
+        IReadOnlyCollection<EmbeddedSubtitle> embeddedSubtitles)
+    {
+        if (_subtitleOcrService == null)
+        {
+            return false;
+        }
+
+        var mediaPath = SourceSubtitleResolver.ResolveMediaFilePath(media.Path, media.FileName);
+        var staleOcrSubtitles = embeddedSubtitles
+            .Where(s => !s.IsTextBased &&
+                        _subtitleOcrService.IsSupportedCodec(s.CodecName) &&
+                        s.OcrStatus is SubtitleOcrStatus.Succeeded or SubtitleOcrStatus.Approved &&
+                        !string.IsNullOrWhiteSpace(s.OcrExtractedPath) &&
+                        (!File.Exists(s.OcrExtractedPath) ||
+                         (mediaPath != null &&
+                          _embeddedSubtitleCacheService != null &&
+                          _embeddedSubtitleCacheService.IsManagedCachePath(s.OcrExtractedPath) &&
+                          !_embeddedSubtitleCacheService.IsCurrentForSource(s.OcrExtractedPath, mediaPath))))
+            .ToList();
+
+        if (staleOcrSubtitles.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (var staleOcr in staleOcrSubtitles)
+        {
+            var ocrPath = staleOcr.OcrExtractedPath!;
+            _logger.LogWarning(
+                "OCR output file {Reason} for {FileName} stream {StreamIndex} at {OcrPath}. Resetting OCR status to re-process image-based subtitles.",
+                !File.Exists(ocrPath) ? "missing" : "stale after media change",
+                media.FileName,
+                staleOcr.StreamIndex,
+                ocrPath);
+
+            if (File.Exists(ocrPath) &&
+                _embeddedSubtitleCacheService?.IsManagedCachePath(ocrPath) == true)
+            {
+                _embeddedSubtitleCacheService.Invalidate(ocrPath);
+            }
+
+            SubtitleOcrStatePolicy.Reset(staleOcr);
+        }
+
+        await _dbContext.SaveChangesAsync();
+        return true;
+    }
 
     private async Task<bool> TryQueueEmbeddedSubtitleOcrAsync(
         IMedia media,

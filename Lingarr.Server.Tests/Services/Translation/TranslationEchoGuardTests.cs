@@ -75,4 +75,24 @@ public class TranslationEchoGuardTests
         Assert.Empty(analysis.EchoedPositions);
         Assert.Equal(0, analysis.ComparableCount);
     }
+
+    [Fact]
+    public void AnalyzeBatch_WhenCountdownNumbersAndInitialNamesEchoSource_ReturnsNoEchoes()
+    {
+        var sourceItems = new List<BatchSubtitleItem>
+        {
+            new() { Position = 3, Line = "182, 181, 180, 179, 178, 177" },
+            new() { Position = 847, Line = "F. Scott Fitzgerald." }
+        };
+        var translatedByPosition = sourceItems.ToDictionary(item => item.Position, item => item.Line);
+
+        var analysis = TranslationEchoGuard.AnalyzeBatch(
+            sourceItems,
+            translatedByPosition,
+            sourceLanguage: "en",
+            targetLanguage: "pl");
+
+        Assert.Empty(analysis.EchoedPositions);
+        Assert.Equal(0, analysis.ComparableCount);
+    }
 }

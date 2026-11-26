@@ -120,6 +120,8 @@ public class SubtitleFormatterServiceTests
     [Theory]
     [InlineData("{\\an7}", "")]
     [InlineData("{\\pos(100,100)}Hello {\\c&H00FFFF&}World", "Hello World")]
+    [InlineData("{\\p1}m 0 0 l 10 0 b 20 20", "")]
+    [InlineData("{\\an7\\bord0\\p1}m 0 0 l 10 0{\\p0}Sign Text", "Sign Text")]
     [InlineData("Text {with valid comment} inside", "Text inside")]
     [InlineData("Mixed {\\b1}Bold{\\b0} and {\\i1}Italic{\\i0}", "Mixed Bold and Italic")]
     [InlineData("Line1\\NLine2", "Line1 Line2")]

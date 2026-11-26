@@ -25,19 +25,29 @@ public class SubtitleFormatterService : ISubtitleFormatterService
             .Replace("\n", " ");
     }
 
+    private static readonly Regex DrawingModeTagRegex = new(
+        @"\\p(-?\d+)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex AssDrawingTokenCommandRegex = new(
+        @"(?:^|\s)[mnlbspc](?=\s|$)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     /// <inheritdoc />
     public static string RemoveMarkup(string input)
     {
-        if (string.IsNullOrWhiteSpace(input)) {
+        var drawingMode = false;
+        return RemoveMarkup(input, ref drawingMode);
+    }
+
+    internal static string RemoveMarkup(string input, ref bool drawingMode)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+        {
             return string.Empty;
         }
 
-        // First: Strip entire ASS drawing blocks: {\p1}...{\p0}
-        string cleaned = Regex.Replace(input, @"\{\\p[1-9]\d*\}.*?\{\\p0\}", string.Empty, RegexOptions.Singleline | RegexOptions.IgnoreCase);
-
-        // Remove SSA/ASS style tags: {\...}
-        // Note: Using a more robust pattern to ensure we catch escaped braces if they ever appear
-        cleaned = Regex.Replace(cleaned, @"\{[^}]*\}", string.Empty, RegexOptions.Singleline);
+        var cleaned = StripAssOverrideAndDrawingMarkup(input, ref drawingMode);
 
         // Remove HTML-style tags: <...>
         cleaned = Regex.Replace(cleaned, @"<[^>]*>", string.Empty, RegexOptions.Singleline);
@@ -58,6 +68,64 @@ public class SubtitleFormatterService : ISubtitleFormatterService
         cleaned = StripPoisonContent(cleaned);
 
         return cleaned.Trim();
+    }
+
+    internal static string StripAssTagsAndDrawings(string input)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+        {
+            return string.Empty;
+        }
+
+        var drawingMode = false;
+        return StripAssOverrideAndDrawingMarkup(input, ref drawingMode).Trim();
+    }
+
+    internal static bool ContainsAssDrawingTokens(string input)
+    {
+        return !string.IsNullOrWhiteSpace(input) && AssDrawingTokenCommandRegex.IsMatch(input);
+    }
+
+    private static string StripAssOverrideAndDrawingMarkup(string input, ref bool drawingMode)
+    {
+        var builder = new System.Text.StringBuilder(input.Length);
+
+        for (var index = 0; index < input.Length; index++)
+        {
+            var current = input[index];
+            if (current == '{')
+            {
+                var endIndex = input.IndexOf('}', index + 1);
+                if (endIndex >= 0)
+                {
+                    var overrideBlock = input[index..(endIndex + 1)];
+                    UpdateAssDrawingMode(overrideBlock, ref drawingMode);
+                    index = endIndex;
+                    continue;
+                }
+            }
+
+            if (!drawingMode)
+            {
+                builder.Append(current);
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    private static void UpdateAssDrawingMode(string overrideBlock, ref bool drawingMode)
+    {
+        var matches = DrawingModeTagRegex.Matches(overrideBlock);
+        if (matches.Count == 0)
+        {
+            return;
+        }
+
+        if (int.TryParse(matches[^1].Groups[1].Value, out var mode))
+        {
+            drawingMode = mode > 0;
+        }
     }
 
     /// <summary>

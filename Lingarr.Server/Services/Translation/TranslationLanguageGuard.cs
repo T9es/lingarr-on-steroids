@@ -289,8 +289,7 @@ internal static class TranslationLanguageGuard
             {
                 var c = text[index];
                 if (index + 1 < text.Length &&
-                    IsMojibakeLeadCharacter(c) &&
-                    IsMojibakeContinuationCharacter(text[index + 1]))
+                    IsMojibakePair(c, text[index + 1]))
                 {
                     markers += 2;
                     index++;
@@ -306,10 +305,35 @@ internal static class TranslationLanguageGuard
             return markers;
         }
 
+        private static bool IsMojibakePair(char lead, char continuation)
+        {
+            if (!IsMojibakeLeadCharacter(lead) || !IsMojibakeContinuationCharacter(continuation))
+            {
+                return false;
+            }
+
+            // Valid all-caps/mixed Latin words (such as Polish "PÓŁ ROKU PÓŹNIEJ", "GĘŚ",
+            // "CÓŻ") frequently pair an accented uppercase letter outside UTF-8 Latin/Cyrillic
+            // lead bytes with another alphabetic letter. Restrict letter-letter mojibake pairs
+            // to actual UTF-8 Latin/Cyrillic lead encodings (C2-C5, D0-D1), while keeping all
+            // non-letter/symbol/control continuation checks active.
+            if (char.IsLetter(continuation) && continuation is not ('ª' or 'º'))
+            {
+                return Utf8AlphabeticPairLeadCharacters.Contains(lead);
+            }
+
+            return true;
+        }
+
         private static bool IsMojibakeLeadCharacter(char c)
         {
             return MojibakeLeadCharacters.Contains(c);
         }
+
+        // UTF-8 lead bytes C2-C5 (Latin-1/2: Â, Ã, Ä, Å, Ă, Ĺ) and D0-D1 (Cyrillic: Ð, Ñ, Đ, Ń)
+        // that actually precede alphabetic mojibake continuations in UTF-8 decoded as Latin-1/Windows-1250.
+        private static readonly string Utf8AlphabeticPairLeadCharacters =
+            "ÂÃÄÅĂĹÐÑĐŃ";
 
         // UTF-8 lead bytes C2-DF rendered by Latin-1, Windows-1250 and Latin-2. The Latin-1
         // range covers Â-ß; the additional characters are the Latin-2/Windows-1250

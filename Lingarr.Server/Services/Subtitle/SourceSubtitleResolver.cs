@@ -875,7 +875,11 @@ public class SourceSubtitleResolver : ISourceSubtitleResolver
         cancellationToken.ThrowIfCancellationRequested();
         if (!subtitle.IsTextBased)
         {
-            return null;
+            return await PrepareBitmapOcrCandidateAsync(
+                subtitle,
+                request,
+                mediaPath,
+                cancellationToken);
         }
 
         var canonicalPath = _embeddedSubtitleCacheService.GetCachePath(
@@ -932,6 +936,119 @@ public class SourceSubtitleResolver : ISourceSubtitleResolver
         return new PreparationExtraction(
             extractedPath,
             IsNew: PathsEqual(extractedPath, outputPath));
+    }
+
+    private async Task<PreparationExtraction?> PrepareBitmapOcrCandidateAsync(
+        EmbeddedSubtitle subtitle,
+        TranslationRequest request,
+        string mediaPath,
+        CancellationToken cancellationToken)
+    {
+        if (!request.MediaId.HasValue ||
+            !_subtitleOcrService.IsSupportedCodec(subtitle.CodecName))
+        {
+            return null;
+        }
+
+        if (subtitle.OcrStatus is not (SubtitleOcrStatus.NotStarted
+            or SubtitleOcrStatus.Succeeded
+            or SubtitleOcrStatus.Approved))
+        {
+            return null;
+        }
+
+        var storedPath = subtitle.OcrExtractedPath;
+        var hasStaleManagedOcrFile = !string.IsNullOrWhiteSpace(storedPath) &&
+            File.Exists(storedPath) &&
+            _embeddedSubtitleCacheService.IsManagedCachePath(storedPath) &&
+            !_embeddedSubtitleCacheService.IsCurrentForSource(storedPath, mediaPath);
+
+        if (hasStaleManagedOcrFile)
+        {
+            _embeddedSubtitleCacheService.Invalidate(storedPath!);
+            SubtitleOcrStatePolicy.Reset(subtitle);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        else if (subtitle.OcrStatus is SubtitleOcrStatus.Succeeded or SubtitleOcrStatus.Approved &&
+                 !string.IsNullOrWhiteSpace(storedPath) &&
+                 !File.Exists(storedPath) &&
+                 _embeddedSubtitleCacheService.IsManagedCachePath(storedPath) &&
+                 !_embeddedSubtitleCacheService.IsSourceSnapshotCurrent(storedPath, mediaPath))
+        {
+            _embeddedSubtitleCacheService.Invalidate(storedPath);
+            SubtitleOcrStatePolicy.Reset(subtitle);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        var preserveStatusOnFailure =
+            !hasStaleManagedOcrFile &&
+            subtitle.OcrStatus is SubtitleOcrStatus.Succeeded or SubtitleOcrStatus.Approved;
+        var capturedOcrStatus = subtitle.OcrStatus;
+        var capturedOcrError = subtitle.OcrError;
+
+        try
+        {
+            var result = await _subtitleOcrService.RunOcrAsync(
+                request.MediaId.Value,
+                request.MediaType,
+                subtitle.StreamIndex,
+                manual: false,
+                cancellationToken);
+            if (result == null ||
+                !result.Success ||
+                string.IsNullOrWhiteSpace(result.ExtractedPath) ||
+                !File.Exists(result.ExtractedPath))
+            {
+                if (preserveStatusOnFailure)
+                {
+                    await RestoreOcrRowAfterFailedRecoveryAsync(
+                        subtitle,
+                        capturedOcrStatus,
+                        capturedOcrError,
+                        storedPath ?? string.Empty,
+                        cancellationToken);
+                }
+
+                return null;
+            }
+
+            subtitle.OcrStatus = result.Status;
+            subtitle.OcrExtractedPath = result.ExtractedPath;
+            if (result.CueCount.HasValue)
+            {
+                subtitle.OcrCueCount = result.CueCount;
+            }
+            if (result.QualityScore.HasValue)
+            {
+                subtitle.OcrQualityScore = result.QualityScore;
+            }
+
+            return new PreparationExtraction(result.ExtractedPath, IsNew: false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to run OCR for {MediaType} {MediaId} stream {StreamIndex} during source preparation",
+                request.MediaType,
+                request.MediaId,
+                subtitle.StreamIndex);
+            if (preserveStatusOnFailure)
+            {
+                await RestoreOcrRowAfterFailedRecoveryAsync(
+                    subtitle,
+                    capturedOcrStatus,
+                    capturedOcrError,
+                    storedPath ?? string.Empty,
+                    cancellationToken);
+            }
+
+            return null;
+        }
     }
 
     /// <summary>
@@ -1722,7 +1839,7 @@ public class SourceSubtitleResolver : ISourceSubtitleResolver
         public static ResolvedMediaFile None { get; } = new(null, false);
     }
 
-    private static string? ResolveMediaFilePath(string? directoryPath, string? fileName)
+    internal static string? ResolveMediaFilePath(string? directoryPath, string? fileName)
     {
         if (string.IsNullOrWhiteSpace(fileName))
         {
@@ -1859,10 +1976,16 @@ public class SourceSubtitleResolver : ISourceSubtitleResolver
                 return [];
             }
 
-            // Refresh when there are no rows at all, or when the media file changed on disk
-            // (the DB file name was stale and the resolver adopted the replacement file) -
-            // rows probed from the old release are no longer accurate.
-            if (movie.EmbeddedSubtitles.Count == 0 || mediaFile.FileNameChanged || forceRefresh)
+            var hasStaleExistingArtifact = !string.IsNullOrWhiteSpace(mediaFile.Path) &&
+                HasStaleExistingManagedArtifact(movie.EmbeddedSubtitles, request.SubtitleToTranslate, mediaFile.Path);
+
+            // Refresh when there are no rows at all, when the media file changed on disk
+            // (the DB file name was stale and the resolver adopted the replacement file), or
+            // when existing managed cache files belong to an earlier same-named media file.
+            if (movie.EmbeddedSubtitles.Count == 0 ||
+                mediaFile.FileNameChanged ||
+                forceRefresh ||
+                hasStaleExistingArtifact)
             {
                 await _subtitleExtractionService.SyncEmbeddedSubtitles(movie);
                 await _dbContext.Entry(movie).Collection(item => item.EmbeddedSubtitles).LoadAsync(cancellationToken);
@@ -1885,7 +2008,13 @@ public class SourceSubtitleResolver : ISourceSubtitleResolver
             return [];
         }
 
-        if (episode.EmbeddedSubtitles.Count == 0 || mediaFile.FileNameChanged || forceRefresh)
+        var episodeHasStaleExistingArtifact = !string.IsNullOrWhiteSpace(mediaFile.Path) &&
+            HasStaleExistingManagedArtifact(episode.EmbeddedSubtitles, request.SubtitleToTranslate, mediaFile.Path);
+
+        if (episode.EmbeddedSubtitles.Count == 0 ||
+            mediaFile.FileNameChanged ||
+            forceRefresh ||
+            episodeHasStaleExistingArtifact)
         {
             await _subtitleExtractionService.SyncEmbeddedSubtitles(episode);
             await _dbContext.Entry(episode).Collection(item => item.EmbeddedSubtitles).LoadAsync(cancellationToken);
@@ -1898,6 +2027,29 @@ public class SourceSubtitleResolver : ISourceSubtitleResolver
         }
 
         return episodeSubtitles;
+    }
+
+    private bool HasStaleExistingManagedArtifact(
+        IEnumerable<EmbeddedSubtitle> subtitles,
+        string? requestSubtitlePath,
+        string mediaPath)
+    {
+        if (IsStaleExistingManagedFile(requestSubtitlePath, mediaPath))
+        {
+            return true;
+        }
+
+        return subtitles.Any(subtitle =>
+            IsStaleExistingManagedFile(subtitle.OcrExtractedPath, mediaPath) ||
+            IsStaleExistingManagedFile(subtitle.ExtractedPath, mediaPath));
+    }
+
+    private bool IsStaleExistingManagedFile(string? path, string mediaPath)
+    {
+        return !string.IsNullOrWhiteSpace(path) &&
+               File.Exists(path) &&
+               _embeddedSubtitleCacheService.IsManagedCachePath(path) &&
+               !_embeddedSubtitleCacheService.IsCurrentForSource(path, mediaPath);
     }
 
     private async Task InvalidateStaleManagedArtifactsAsync(

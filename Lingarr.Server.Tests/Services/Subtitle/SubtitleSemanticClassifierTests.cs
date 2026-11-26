@@ -192,4 +192,51 @@ public class SubtitleSemanticClassifierTests
         Assert.Equal(SubtitleSourceHealthStatus.Healthy, analysis.Status);
         Assert.Equal(0, analysis.CorruptEntries);
     }
+
+    [Theory]
+    [InlineData("182, 181, 180, 179, 178, 177")]
+    [InlineData("10, 9, 8, 7, 6")]
+    [InlineData("2024")]
+    public void Classify_WhenCueContainsOnlyDigitsAndPunctuation_ReturnsSymbolOnly(string cue)
+    {
+        var classification = SubtitleSemanticClassifier.Classify(null, cue);
+
+        Assert.Equal(SubtitleSemanticKind.SymbolOnly, classification.Kind);
+        Assert.False(classification.ShouldRequestProvider);
+        Assert.True(classification.CanPreserveSourceWhenProviderMissing);
+    }
+
+    [Theory]
+    [InlineData("#4")]
+    [InlineData("$50")]
+    public void Classify_WhenCueHasNonNumericMarkerWithDigits_RemainsTranslatable(string cue)
+    {
+        var classification = SubtitleSemanticClassifier.Classify(null, cue);
+
+        Assert.Equal(SubtitleSemanticKind.Dialogue, classification.Kind);
+        Assert.True(classification.ShouldRequestProvider);
+    }
+
+    [Theory]
+    [InlineData("F. Scott Fitzgerald.")]
+    [InlineData("Samuel L. Jackson")]
+    [InlineData("J. R. R. Tolkien")]
+    public void Classify_WhenProperNameIncludesInitials_ReturnsProperNameOnly(string cue)
+    {
+        var classification = SubtitleSemanticClassifier.Classify(null, cue);
+
+        Assert.Equal(SubtitleSemanticKind.ProperNameOnly, classification.Kind);
+        Assert.True(classification.CanPreserveSourceWhenProviderMissing);
+    }
+
+    [Theory]
+    [InlineData("I Walked Home.")]
+    [InlineData("A Good Man.")]
+    public void Classify_WhenOrdinarySentenceStartsWithSingleCapitalWordWithoutPeriod_RemainsDialogue(string cue)
+    {
+        var classification = SubtitleSemanticClassifier.Classify(null, cue);
+
+        Assert.Equal(SubtitleSemanticKind.Dialogue, classification.Kind);
+        Assert.False(classification.CanPreserveSourceWhenProviderMissing);
+    }
 }

@@ -240,7 +240,12 @@ public class SsaParser : ISubtitleParser
         }
 
         var textLines = SplitTextByWrapStyle(text, ssaFormat.WrapStyle);
-        var plaintextLines = textLines.Select(SubtitleFormatterService.RemoveMarkup).ToList();
+        var drawingMode = false;
+        var plaintextLines = new List<string>(textLines.Count);
+        foreach (var textLine in textLines)
+        {
+            plaintextLines.Add(SubtitleFormatterService.RemoveMarkup(textLine, ref drawingMode));
+        }
 
         // Create SsaDialogue info
         var ssaDialogue = new SsaDialogue

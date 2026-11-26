@@ -93,7 +93,7 @@ internal static class SubtitleSemanticClassifier
             return new SubtitleSemanticClassification(kind, false, true, ToReason(kind));
         }
 
-        if (SubtitleFormatterService.IsMeaningless(text) || !text.Any(char.IsLetterOrDigit))
+        if (SubtitleFormatterService.IsMeaningless(text) || IsSymbolOrNumericOnlyCue(text))
         {
             return new SubtitleSemanticClassification(
                 SubtitleSemanticKind.SymbolOnly,
@@ -444,22 +444,40 @@ internal static class SubtitleSemanticClassifier
     private static bool IsLikelyProperNameOnlyCue(string text)
     {
         var candidate = StripSpeakerPrefix(text);
-        var tokens = GetOriginalWordTokens(candidate).ToList();
-        if (tokens.Count == 0 || tokens.Count > 12)
+        var tokenInfos = GetOriginalWordTokenInfos(candidate).ToList();
+        if (tokenInfos.Count == 0 || tokenInfos.Count > 12)
         {
             return false;
         }
 
-        var distinctTokens = tokens
-            .Select(token => token.ToLowerInvariant())
+        var distinctTokens = tokenInfos
+            .Select(info => info.Token.ToLowerInvariant())
             .Distinct(StringComparer.Ordinal)
             .Count();
-        if (tokens.Count > 8 && distinctTokens > 3)
+        if (tokenInfos.Count > 8 && distinctTokens > 3)
         {
             return false;
         }
 
-        return tokens.All(token => IsNameLikeToken(token, allowLongUppercase: false));
+        if (!tokenInfos.Any(info =>
+                info.Token.Length >= 2 &&
+                IsNameLikeToken(info.Token, allowLongUppercase: false)))
+        {
+            return false;
+        }
+
+        return tokenInfos.All(info =>
+            IsNameLikeToken(info.Token, allowLongUppercase: false) ||
+            IsAbbreviationInitialToken(info));
+    }
+
+    private static bool IsAbbreviationInitialToken((string Token, bool HasTrailingPeriod) info)
+    {
+        var trimmed = info.Token.Trim('\'', '-');
+        return trimmed.Length == 1 &&
+               char.IsLetter(trimmed[0]) &&
+               char.IsUpper(trimmed[0]) &&
+               info.HasTrailingPeriod;
     }
 
     private static string StripSpeakerPrefix(string text)
@@ -527,6 +545,11 @@ internal static class SubtitleSemanticClassifier
 
     private static IEnumerable<string> GetOriginalWordTokens(string text)
     {
+        return GetOriginalWordTokenInfos(text).Select(info => info.Token);
+    }
+
+    private static IEnumerable<(string Token, bool HasTrailingPeriod)> GetOriginalWordTokenInfos(string text)
+    {
         var start = -1;
         for (var index = 0; index < text.Length; index++)
         {
@@ -545,7 +568,7 @@ internal static class SubtitleSemanticClassifier
                 var token = text[start..index].Trim('\'', '-');
                 if (token.Length > 0)
                 {
-                    yield return token;
+                    yield return (token, text[index] == '.');
                 }
 
                 start = -1;
@@ -557,7 +580,7 @@ internal static class SubtitleSemanticClassifier
             var token = text[start..].Trim('\'', '-');
             if (token.Length > 0)
             {
-                yield return token;
+                yield return (token, false);
             }
         }
     }
@@ -635,5 +658,23 @@ internal static class SubtitleSemanticClassifier
         var vowelCount = token.Count(c => c is 'a' or 'e' or 'i' or 'o' or 'u');
         var vowelRatio = letters == 0 ? 0 : (double)vowelCount / letters;
         return vowelRatio < 0.25 || letters >= 18;
+    }
+
+    private static bool IsSymbolOrNumericOnlyCue(string text)
+    {
+        if (!text.Any(char.IsLetterOrDigit))
+        {
+            return true;
+        }
+
+        if (text.Any(char.IsLetter))
+        {
+            return false;
+        }
+
+        return text.All(c =>
+            char.IsDigit(c) ||
+            char.IsWhiteSpace(c) ||
+            c is ',' or '.' or ':' or ';' or '/' or '-' or '–' or '—' or '+' or '(' or ')' or '[' or ']' or '!' or '?' or '\u200E' or '\u200F');
     }
 }

@@ -182,7 +182,7 @@ internal static class TranslationEchoGuard
         }
 
         var normalized = NormalizeForComparison(text);
-        if (normalized.Length == 0)
+        if (normalized.Length == 0 || !normalized.Any(char.IsLetter))
         {
             return false;
         }
