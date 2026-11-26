@@ -4,6 +4,7 @@ import type { HubConnection as SignalRHubConnection } from '@microsoft/signalr'
 export interface SignalRStore {
     state: SignalRState
     connect: (hubName: string, url: string) => Promise<Hub>
+    ensureConnected: (hubName: string) => Promise<void>
 }
 
 export interface SignalRState {
@@ -90,4 +91,6 @@ export interface Hub {
     send: (event: string, ...args: unknown[]) => Promise<void>
     on<K extends keyof EventCallbacks>(event: K, callback: EventCallbacks[K]): void
     off<K extends keyof EventCallbacks>(event: K, callback: EventCallbacks[K]): void
+    onReconnected?: (callback: () => void) => void
+    offReconnected?: (callback: () => void) => void
 }

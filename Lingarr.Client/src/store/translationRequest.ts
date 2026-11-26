@@ -1,4 +1,5 @@
 import { acceptHMRUpdate, defineStore } from 'pinia'
+import axios from 'axios'
 import {
     IFilter,
     IPagedResult,
@@ -15,6 +16,8 @@ import services from '@/services'
 
 const PROGRESS_FLUSH_DELAY_MS = 100
 const SECTION_REFRESH_DELAY_MS = 1000
+const OVERVIEW_STALE_MS = 20000
+const ACTIVE_COUNT_STALE_MS = 15000
 
 let queuedProgressUpdates = new Map<number, IRequestProgress>()
 let progressFlushTimer: ReturnType<typeof setTimeout> | null = null
@@ -24,6 +27,25 @@ let translationRequestsFetchToken = 0
 let failedFetchToken = 0
 let inProgressFetchToken = 0
 let sectionFetchToken = 0
+
+let overviewAbortController: AbortController | null = null
+let overviewStartedAt = 0
+let activeCountAbortController: AbortController | null = null
+let activeCountInFlight = false
+let activeCountStartedAt = 0
+
+const isCanceledRequest = (error: unknown): boolean => {
+    if (axios.isCancel(error)) {
+        return true
+    }
+
+    if (typeof error === 'object' && error !== null) {
+        const candidate = error as { code?: string; name?: string }
+        return candidate.code === 'ERR_CANCELED' || candidate.name === 'AbortError'
+    }
+
+    return false
+}
 
 const createRequestFromProgress = (
     requestProgress: IRequestProgress,
@@ -115,7 +137,9 @@ export const useTranslationRequestStore = defineStore('translateRequest', {
         },
         async fetch() {
             const currentToken = ++translationRequestsFetchToken
-            const result = await services.translationRequest.requests<IPagedResult<ITranslationRequest>>(
+            const result = await services.translationRequest.requests<
+                IPagedResult<ITranslationRequest>
+            >(
                 this.filter.pageNumber,
                 this.filter.searchQuery,
                 this.filter.sortBy,
@@ -130,7 +154,8 @@ export const useTranslationRequestStore = defineStore('translateRequest', {
         },
         async fetchFailedRequests() {
             const currentToken = ++failedFetchToken
-            const result = await services.translationRequest.getFailedRequests<ITranslationRequest[]>()
+            const result =
+                await services.translationRequest.getFailedRequests<ITranslationRequest[]>()
 
             if (currentToken !== failedFetchToken) {
                 return
@@ -151,10 +176,19 @@ export const useTranslationRequestStore = defineStore('translateRequest', {
             this.inProgressRequests = result
             this.inProgressTotalCount = result.length
         },
-        async fetchAllSections() {
+        async fetchAllSections(force = false) {
             if (this.overviewInFlight) {
-                return
+                const elapsedMs = Date.now() - overviewStartedAt
+                if (!force && elapsedMs < OVERVIEW_STALE_MS) {
+                    return
+                }
+
+                overviewAbortController?.abort()
             }
+
+            const controller = new AbortController()
+            overviewAbortController = controller
+            overviewStartedAt = Date.now()
 
             const currentToken = ++sectionFetchToken
             ++translationRequestsFetchToken
@@ -168,7 +202,10 @@ export const useTranslationRequestStore = defineStore('translateRequest', {
                         this.filter.pageNumber,
                         this.filter.searchQuery,
                         this.filter.sortBy,
-                        this.filter.isAscending
+                        this.filter.isAscending,
+                        20,
+                        100,
+                        { signal: controller.signal }
                     )
 
                 if (currentToken !== sectionFetchToken) {
@@ -181,9 +218,15 @@ export const useTranslationRequestStore = defineStore('translateRequest', {
                 this.failedTotalCount = overview.failed.totalCount
                 this.inProgressRequests = overview.inProgress.items
                 this.inProgressTotalCount = overview.inProgress.totalCount
+            } catch (error) {
+                if (isCanceledRequest(error) || currentToken !== sectionFetchToken) {
+                    return
+                }
+                console.error('Failed to fetch translation request sections:', error)
             } finally {
                 if (currentToken === sectionFetchToken) {
                     this.overviewInFlight = false
+                    overviewAbortController = null
                 }
             }
         },
@@ -193,7 +236,7 @@ export const useTranslationRequestStore = defineStore('translateRequest', {
                 sectionRefreshTimer = null
             }
 
-            await this.fetchAllSections()
+            await this.fetchAllSections(true)
         },
         scheduleSectionRefresh() {
             if (sectionRefreshTimer) {
@@ -208,10 +251,39 @@ export const useTranslationRequestStore = defineStore('translateRequest', {
         async setActiveCount(activeTranslationRequests: number) {
             this.activeTranslationRequests = activeTranslationRequests
         },
-        async getActiveCount() {
-            const activeTranslationRequests =
-                await services.translationRequest.getActiveCount<number>()
-            await this.setActiveCount(activeTranslationRequests)
+        async getActiveCount(force = false) {
+            if (activeCountInFlight) {
+                const elapsedMs = Date.now() - activeCountStartedAt
+                if (!force && elapsedMs < ACTIVE_COUNT_STALE_MS) {
+                    return
+                }
+
+                activeCountAbortController?.abort()
+            }
+
+            const controller = new AbortController()
+            activeCountAbortController = controller
+            activeCountInFlight = true
+            activeCountStartedAt = Date.now()
+
+            try {
+                const activeTranslationRequests =
+                    await services.translationRequest.getActiveCount<number>({
+                        signal: controller.signal
+                    })
+                if (!controller.signal.aborted) {
+                    await this.setActiveCount(activeTranslationRequests)
+                }
+            } catch (error) {
+                if (!isCanceledRequest(error)) {
+                    console.warn('Failed to fetch active translation count:', error)
+                }
+            } finally {
+                if (activeCountAbortController === controller) {
+                    activeCountInFlight = false
+                    activeCountAbortController = null
+                }
+            }
         },
         async cancel(translationRequest: ITranslationRequest) {
             await services.translationRequest.cancel<string>(translationRequest)
@@ -219,7 +291,9 @@ export const useTranslationRequestStore = defineStore('translateRequest', {
         async remove(translationRequest: ITranslationRequest) {
             await services.translationRequest.remove<string>(translationRequest)
         },
-        async retry(translationRequest: ITranslationRequest): Promise<IRetryTranslationRequestResponse> {
+        async retry(
+            translationRequest: ITranslationRequest
+        ): Promise<IRetryTranslationRequestResponse> {
             return await services.translationRequest.retry(translationRequest)
         },
         async retryAllFailed(): Promise<IRetryFailedRequestsResponse> {
@@ -250,7 +324,9 @@ export const useTranslationRequestStore = defineStore('translateRequest', {
             return result
         },
         async getLogs(translationRequestId: number): Promise<ITranslationRequestLog[]> {
-            return await services.translationRequest.logs<ITranslationRequestLog[]>(translationRequestId)
+            return await services.translationRequest.logs<ITranslationRequestLog[]>(
+                translationRequestId
+            )
         },
         queueProgressUpdate(requestProgress: IRequestProgress) {
             queuedProgressUpdates.set(requestProgress.id, requestProgress)

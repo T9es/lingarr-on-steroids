@@ -236,8 +236,7 @@
                                 :key="`failed-${item.id}`"
                                 class="border-secondary/40 bg-tertiary flex flex-col gap-2 rounded-md border px-3 py-2 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
                                 <div class="min-w-0">
-                                    <div
-                                        class="flex min-w-0 flex-wrap items-center gap-2">
+                                    <div class="flex min-w-0 flex-wrap items-center gap-2">
                                         <div class="min-w-0 flex-1 overflow-hidden">
                                             <span
                                                 v-if="item.mediaType === MEDIA_TYPE.EPISODE"
@@ -910,6 +909,32 @@ function runTestForItem(item: ITranslationRequest) {
     })
 }
 
+let lastResumeSyncAt = 0
+const RESUME_SYNC_THROTTLE_MS = 1000
+
+const syncTranslationPageState = () => {
+    const now = Date.now()
+    if (now - lastResumeSyncAt < RESUME_SYNC_THROTTLE_MS) {
+        return
+    }
+    lastResumeSyncAt = now
+
+    void signalR.ensureConnected('TranslationRequests')
+    void translationRequestStore.forceRefreshSections()
+}
+
+const handlePageVisibilityOrOnline = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return
+    }
+
+    syncTranslationPageState()
+}
+
+const handleSignalRReconnected = () => {
+    void translationRequestStore.forceRefreshSections()
+}
+
 onMounted(async () => {
     await translationRequestStore.fetchAllSections()
     hubConnection.value = await signalR.connect(
@@ -920,11 +945,20 @@ onMounted(async () => {
     await hubConnection.value.joinGroup({ group: 'TranslationRequests' })
     hubConnection.value.on('RequestProgress', handleRequestProgress)
     hubConnection.value.on('RequestActive', handleRequestActive)
+    hubConnection.value.onReconnected?.(handleSignalRReconnected)
+
+    document.addEventListener('visibilitychange', handlePageVisibilityOrOnline)
+    window.addEventListener('focus', handlePageVisibilityOrOnline)
+    window.addEventListener('online', handlePageVisibilityOrOnline)
 })
 
 onUnmounted(async () => {
     hubConnection.value?.off('RequestProgress', handleRequestProgress)
     hubConnection.value?.off('RequestActive', handleRequestActive)
+    hubConnection.value?.offReconnected?.(handleSignalRReconnected)
+    document.removeEventListener('visibilitychange', handlePageVisibilityOrOnline)
+    window.removeEventListener('focus', handlePageVisibilityOrOnline)
+    window.removeEventListener('online', handlePageVisibilityOrOnline)
 })
 
 const isSelectMode = ref(false)

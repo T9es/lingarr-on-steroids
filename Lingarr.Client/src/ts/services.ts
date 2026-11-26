@@ -75,10 +75,7 @@ export interface IBlockedMediaService {
         pageSize?: number
         state?: string
     }): Promise<IBlockedMediaPage>
-    recheck(
-        mediaType: 'movie' | 'episode',
-        mediaId: number
-    ): Promise<IBlockedMediaRecheckResult>
+    recheck(mediaType: 'movie' | 'episode', mediaId: number): Promise<IBlockedMediaRecheckResult>
 }
 
 export interface ISettingService {
@@ -176,24 +173,31 @@ export interface ITokenUsageService {
     getChutesMode<T>(): Promise<T>
 }
 
+export interface RequestCallOptions {
+    signal?: AbortSignal
+    timeout?: number
+}
+
 export interface ITranslationRequestService {
-    getActiveCount<T>(): Promise<T>
-    getFailedRequests<T>(): Promise<T>
-    getInProgressRequests<T>(): Promise<T>
+    getActiveCount<T>(options?: RequestCallOptions): Promise<T>
+    getFailedRequests<T>(options?: RequestCallOptions): Promise<T>
+    getInProgressRequests<T>(options?: RequestCallOptions): Promise<T>
     overview(
         pageNumber: number,
         searchQuery: string,
         sortBy: string,
         ascending: boolean,
         pageSize?: number,
-        sectionLimit?: number
+        sectionLimit?: number,
+        options?: RequestCallOptions
     ): Promise<ITranslationRequestsOverview>
-    getRecentCompleted<T>(offset?: number, limit?: number): Promise<T>
+    getRecentCompleted<T>(offset?: number, limit?: number, options?: RequestCallOptions): Promise<T>
     requests<T>(
         pageNumber: number,
         searchQuery: string,
         sortBy: string,
-        ascending: boolean
+        ascending: boolean,
+        options?: RequestCallOptions
     ): Promise<T>
     cancel<T>(translationRequest: ITranslationRequest): Promise<T>
     remove<T>(translationRequest: ITranslationRequest): Promise<T>
@@ -202,7 +206,10 @@ export interface ITranslationRequestService {
     removeAllFailed<T>(): Promise<T>
     reenqueueQueued<T>(includeInProgress?: boolean): Promise<T>
     cancelAll<T>(includeInProgress?: boolean): Promise<T>
-    logs<T extends ITranslationRequestLog[]>(translationRequestId: number): Promise<T>
+    logs<T extends ITranslationRequestLog[]>(
+        translationRequestId: number,
+        options?: RequestCallOptions
+    ): Promise<T>
 }
 
 export interface IScheduleService {
