@@ -129,6 +129,8 @@ See the [CHANGELOG](CHANGELOG.md#migration-notes-for-3x-v300) for the complete r
 
 For the full library workflow, you will typically want Docker, Radarr or Sonarr, and credentials for at least one translation provider. PostgreSQL is the recommended database; SQLite is convenient for a small single-user installation.
 
+**Network access:** These examples bind the web UI and API to the Docker host’s loopback interface. Lingarr does not authenticate web UI or API users; the Hangfire credentials only protect the job dashboard. For remote access, keep Lingarr behind an authenticated reverse proxy or VPN. A reverse proxy on a shared Docker network can reach the Lingarr service without publishing the Lingarr port.
+
 ### Docker image tags
 
 | Tag | Description | Architectures |
@@ -157,7 +159,7 @@ services:
       - ./tv:/tv
       - ./config:/app/config
     ports:
-      - "9876:9876"
+      - "127.0.0.1:9876:9876"
     restart: unless-stopped
     depends_on:
       postgres:
@@ -197,7 +199,7 @@ services:
       - ./tv:/tv
       - ./config:/app/config
     ports:
-      - "9876:9876"
+      - "127.0.0.1:9876:9876"
     restart: unless-stopped
 ```
 
