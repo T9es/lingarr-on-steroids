@@ -50,7 +50,9 @@ FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:9.0 AS pgstosrt
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-RUN git clone --depth 1 https://github.com/Tentacule/PgsToSrt.git /src/PgsToSrt
+RUN git init --quiet /src/PgsToSrt \
+    && git -C /src/PgsToSrt fetch --quiet --depth 1 https://github.com/Tentacule/PgsToSrt.git 00c8f09cb0d1883ef3c19ad6e459621e8080e9ca \
+    && git -C /src/PgsToSrt checkout --quiet --detach FETCH_HEAD
 WORKDIR /src/PgsToSrt/src/PgsToSrt
 RUN dotnet publish PgsToSrt.csproj -c Release -o /opt/pgstosrt
 
