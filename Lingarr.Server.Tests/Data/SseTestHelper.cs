@@ -71,13 +71,14 @@ public static class SseTestHelper
     /// <summary>
     /// Creates a Gemini-compatible SSE response.
     /// Format: data: {"candidates":[{"content":{"parts":[{"text":"..."}]}}]}\n\n
-    ///         data: [{"candidates":[{"content":{"parts":[]}}],"usageMetadata":{...}}]\n\n
+    ///         data: [{"candidates":[{"content":{"parts":[]},"finishReason":"STOP"}],"usageMetadata":{...}}]\n\n
     /// </summary>
     public static string CreateGeminiSseResponse(
         string text,
         int promptTokens = 12,
         int completionTokens = 8,
-        int totalTokens = 20)
+        int totalTokens = 20,
+        string? finishReason = "STOP")
     {
         var sb = new StringBuilder();
 
@@ -113,7 +114,8 @@ public static class SseTestHelper
                         {
                             parts = new object[0],
                             role = "model"
-                        }
+                        },
+                        finishReason
                     }
                 },
                 usageMetadata = new
@@ -243,12 +245,13 @@ public static class SseTestHelper
         string text,
         int promptTokens = 12,
         int completionTokens = 8,
-        int totalTokens = 20)
+        int totalTokens = 20,
+        string? finishReason = "STOP")
     {
         return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
         {
             Content = new StringContent(
-                CreateGeminiSseResponse(text, promptTokens, completionTokens, totalTokens),
+                CreateGeminiSseResponse(text, promptTokens, completionTokens, totalTokens, finishReason),
                 Encoding.UTF8,
                 "text/event-stream")
         };

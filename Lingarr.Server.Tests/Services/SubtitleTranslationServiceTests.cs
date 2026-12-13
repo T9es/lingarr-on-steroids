@@ -1629,21 +1629,10 @@ public class SubtitleTranslationServiceTests
                 Ranges = [new ContextRange(1, 1)]
             });
 
-        deferredRepairServiceMock
-            .Setup(service => service.ExecuteRepairAsync(
-                It.IsAny<ContextualRepairBatch>(),
-                It.IsAny<IBatchTranslationService>(),
-                It.IsAny<IBatchFallbackService>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<int>(),
-                It.IsAny<int>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<int, string>
-            {
-                [1] = "Franszczu"
-            });
+        SetupDeferredRepair(deferredRepairServiceMock, new Dictionary<int, string>
+        {
+            [1] = "Franszczu"
+        });
 
         var service = new SubtitleTranslationService(
             translationServiceMock.Object,
@@ -1731,24 +1720,14 @@ public class SubtitleTranslationServiceTests
                     .ToList(),
                 FailedPositions = failedItems.Select(item => item.Position).ToHashSet()
             });
-        deferredRepairServiceMock
-            .Setup(service => service.ExecuteRepairAsync(
-                It.IsAny<ContextualRepairBatch>(),
-                It.IsAny<IBatchTranslationService>(),
-                It.IsAny<IBatchFallbackService>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<int>(),
-                It.IsAny<int>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((ContextualRepairBatch _, IBatchTranslationService _, IBatchFallbackService _, string _, string _, int _, int _, string _, CancellationToken _) =>
-                Enumerable.Range(1, 30)
-                    .ToDictionary(
-                        position => position,
-                        position => position <= 2
-                            ? $"Subtitle line number {position}"
-                            : $"Przetłumaczona linia {position}"));
+        SetupDeferredRepair(
+            deferredRepairServiceMock,
+            Enumerable.Range(1, 30)
+                .ToDictionary(
+                    position => position,
+                    position => position <= 2
+                        ? $"Subtitle line number {position}"
+                        : $"Przetłumaczona linia {position}"));
 
         var service = new SubtitleTranslationService(
             translationServiceMock.Object,
@@ -1836,18 +1815,7 @@ public class SubtitleTranslationServiceTests
                 Ranges = [new ContextRange(1, 1)]
             });
 
-        deferredRepairServiceMock
-            .Setup(service => service.ExecuteRepairAsync(
-                It.IsAny<ContextualRepairBatch>(),
-                It.IsAny<IBatchTranslationService>(),
-                It.IsAny<IBatchFallbackService>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<int>(),
-                It.IsAny<int>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<int, string>());
+        SetupDeferredRepair(deferredRepairServiceMock, new Dictionary<int, string>());
 
         var service = new SubtitleTranslationService(
             translationServiceMock.Object,
@@ -2049,21 +2017,10 @@ public class SubtitleTranslationServiceTests
                 Ranges = [new ContextRange(1, 1)]
             });
 
-        deferredRepairServiceMock
-            .Setup(service => service.ExecuteRepairAsync(
-                It.IsAny<ContextualRepairBatch>(),
-                It.IsAny<IBatchTranslationService>(),
-                It.IsAny<IBatchFallbackService>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<int>(),
-                It.IsAny<int>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<int, string>
-            {
-                [1] = "Whoa, whoa, whoa."
-            });
+        SetupDeferredRepair(deferredRepairServiceMock, new Dictionary<int, string>
+        {
+            [1] = "Whoa, whoa, whoa."
+        });
 
         var service = new SubtitleTranslationService(
             translationServiceMock.Object,
@@ -2787,18 +2744,7 @@ public class SubtitleTranslationServiceTests
                 Ranges = [new ContextRange(1, 1)]
             });
 
-        deferredRepairServiceMock
-            .Setup(service => service.ExecuteRepairAsync(
-                It.IsAny<ContextualRepairBatch>(),
-                It.IsAny<IBatchTranslationService>(),
-                It.IsAny<IBatchFallbackService>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<int>(),
-                It.IsAny<int>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<int, string>());
+        SetupDeferredRepair(deferredRepairServiceMock, new Dictionary<int, string>());
 
         var service = new SubtitleTranslationService(
             translationServiceMock.Object,
@@ -2884,18 +2830,7 @@ public class SubtitleTranslationServiceTests
                 Ranges = [new ContextRange(1, 1)]
             });
 
-        deferredRepairServiceMock
-            .Setup(service => service.ExecuteRepairAsync(
-                It.IsAny<ContextualRepairBatch>(),
-                It.IsAny<IBatchTranslationService>(),
-                It.IsAny<IBatchFallbackService>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<int>(),
-                It.IsAny<int>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<int, string>());
+        SetupDeferredRepair(deferredRepairServiceMock, new Dictionary<int, string>());
 
         var service = new SubtitleTranslationService(
             translationServiceMock.Object,
@@ -2977,18 +2912,7 @@ public class SubtitleTranslationServiceTests
                 Ranges = [new ContextRange(1, 1)]
             });
 
-        deferredRepairServiceMock
-            .Setup(service => service.ExecuteRepairAsync(
-                It.IsAny<ContextualRepairBatch>(),
-                It.IsAny<IBatchTranslationService>(),
-                It.IsAny<IBatchFallbackService>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<int>(),
-                It.IsAny<int>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<int, string>());
+        SetupDeferredRepair(deferredRepairServiceMock, new Dictionary<int, string>());
 
         var service = new SubtitleTranslationService(
             translationServiceMock.Object,
@@ -3070,18 +2994,7 @@ public class SubtitleTranslationServiceTests
                 Ranges = [new ContextRange(1, 1)]
             });
 
-        deferredRepairServiceMock
-            .Setup(service => service.ExecuteRepairAsync(
-                It.IsAny<ContextualRepairBatch>(),
-                It.IsAny<IBatchTranslationService>(),
-                It.IsAny<IBatchFallbackService>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<int>(),
-                It.IsAny<int>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<int, string>());
+        SetupDeferredRepair(deferredRepairServiceMock, new Dictionary<int, string>());
 
         var service = new SubtitleTranslationService(
             translationServiceMock.Object,
@@ -3118,6 +3031,290 @@ public class SubtitleTranslationServiceTests
         Assert.Equal(["#1"], subtitles[0].TranslatedLines);
         Assert.Equal(["#25"], subtitles[24].TranslatedLines);
         Assert.Empty(subtitles[25].TranslatedLines);
+    }
+
+    [Fact]
+    public async Task TranslateSubtitlesBatch_WhenDeferredRepairPauses_CheckpointsValidRepairedLinesBeforePausing()
+    {
+        var (service, checkpointServiceMock, deferredRepairServiceMock) = BuildServiceWithFailingFirstPass(requestId: 121);
+        SetupDeferredRepair(
+            deferredRepairServiceMock,
+            new Dictionary<int, string>
+            {
+                [1] = "Przetłumaczona linia 1",
+                [2] = "Subtitle line number 2"
+            },
+            new ProviderPauseException("Gemini", "Quota exhausted", DateTime.UtcNow.AddHours(1)));
+
+        await Assert.ThrowsAsync<ProviderPauseException>(
+            () => TranslateThreeLinesAsync(service, requestId: 121));
+
+        checkpointServiceMock.Verify(checkpoint => checkpoint.SaveTranslationAsync(
+            121,
+            It.IsAny<string>(),
+            1,
+            "Przetłumaczona linia 1",
+            It.IsAny<CancellationToken>()), Times.Once);
+        // The echoed line fails validation exactly as it would on a completed repair.
+        checkpointServiceMock.Verify(checkpoint => checkpoint.SaveTranslationAsync(
+            121,
+            It.IsAny<string>(),
+            2,
+            It.IsAny<string>(),
+            It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task TranslateSubtitlesBatch_WhenDeferredRepairGivesUp_CheckpointsRepairedLinesAndReportsOnlyTheRest()
+    {
+        var (service, checkpointServiceMock, deferredRepairServiceMock) = BuildServiceWithFailingFirstPass(requestId: 122);
+        SetupDeferredRepair(
+            deferredRepairServiceMock,
+            new Dictionary<int, string> { [1] = "Przetłumaczona linia 1" },
+            new MissingTranslationException(
+            [
+                new MissingTranslationCue(2, "Subtitle line number 2", AutoApprovalEligible: false),
+                new MissingTranslationCue(3, "Subtitle line number 3", AutoApprovalEligible: false)
+            ]));
+
+        var exception = await Assert.ThrowsAsync<MissingTranslationException>(
+            () => TranslateThreeLinesAsync(service, requestId: 122));
+
+        Assert.Equal([2, 3], exception.MissingCues.Select(cue => cue.Position));
+        checkpointServiceMock.Verify(checkpoint => checkpoint.SaveTranslationAsync(
+            122,
+            It.IsAny<string>(),
+            1,
+            "Przetłumaczona linia 1",
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task TranslateSubtitlesBatch_WhenDeferredRepairGivesUp_ReportsRejectedRepairedLinesAsMissing()
+    {
+        var (service, checkpointServiceMock, deferredRepairServiceMock) = BuildServiceWithFailingFirstPass(requestId: 123);
+        SetupDeferredRepair(
+            deferredRepairServiceMock,
+            new Dictionary<int, string>
+            {
+                [1] = "Przetłumaczona linia 1",
+                [2] = "Subtitle line number 2"
+            },
+            new MissingTranslationException(
+            [
+                new MissingTranslationCue(3, "Subtitle line number 3", AutoApprovalEligible: false)
+            ]));
+
+        var exception = await Assert.ThrowsAsync<MissingTranslationException>(
+            () => TranslateThreeLinesAsync(service, requestId: 123));
+
+        // The repair translated line 2 but returned it unchanged; it is as missing as line 3.
+        Assert.Equal([2, 3], exception.MissingCues.Select(cue => cue.Position));
+        var rejectedCue = exception.MissingCues.Single(cue => cue.Position == 2);
+        Assert.Equal("Subtitle line number 2", rejectedCue.RejectedText);
+        Assert.NotNull(rejectedCue.RejectionReason);
+        checkpointServiceMock.Verify(checkpoint => checkpoint.SaveTranslationAsync(
+            123,
+            It.IsAny<string>(),
+            2,
+            It.IsAny<string>(),
+            It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task TranslateSubtitlesBatch_WhenCheckpointWriteFailsAfterRepairPaused_StillPauses()
+    {
+        var (service, checkpointServiceMock, deferredRepairServiceMock) = BuildServiceWithFailingFirstPass(requestId: 124);
+        var pause = new ProviderPauseException("Gemini", "Quota exhausted", DateTime.UtcNow.AddHours(1));
+        SetupDeferredRepair(
+            deferredRepairServiceMock,
+            new Dictionary<int, string> { [1] = "Przetłumaczona linia 1" },
+            pause);
+        checkpointServiceMock
+            .Setup(checkpoint => checkpoint.SaveTranslationAsync(
+                124,
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<string>(),
+                It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new IOException("Disk full"));
+
+        var thrown = await Assert.ThrowsAsync<ProviderPauseException>(
+            () => TranslateThreeLinesAsync(service, requestId: 124));
+
+        Assert.Same(pause, thrown);
+    }
+
+    [Fact]
+    public async Task TranslateSubtitlesBatch_WhenDeferredRepairHitsAnOutage_CheckpointsRepairedLinesAndRethrowsTheOutage()
+    {
+        var (service, checkpointServiceMock, deferredRepairServiceMock) = BuildServiceWithFailingFirstPass(requestId: 125);
+        var outage = new HttpRequestException("Gemini returned 503", null, HttpStatusCode.ServiceUnavailable);
+        SetupDeferredRepair(
+            deferredRepairServiceMock,
+            new Dictionary<int, string> { [1] = "Przetłumaczona linia 1" },
+            outage);
+
+        var thrown = await Assert.ThrowsAsync<HttpRequestException>(
+            () => TranslateThreeLinesAsync(service, requestId: 125));
+
+        Assert.Same(outage, thrown);
+        checkpointServiceMock.Verify(checkpoint => checkpoint.SaveTranslationAsync(
+            125,
+            It.IsAny<string>(),
+            1,
+            "Przetłumaczona linia 1",
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task TranslateSubtitlesBatch_WhenDeferredRepairIsCancelled_CheckpointsNothing()
+    {
+        var (service, checkpointServiceMock, deferredRepairServiceMock) = BuildServiceWithFailingFirstPass(requestId: 126);
+        SetupDeferredRepair(
+            deferredRepairServiceMock,
+            new Dictionary<int, string> { [1] = "Przetłumaczona linia 1" },
+            new OperationCanceledException());
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => TranslateThreeLinesAsync(service, requestId: 126));
+
+        checkpointServiceMock.Verify(checkpoint => checkpoint.SaveTranslationAsync(
+            It.IsAny<int>(),
+            It.IsAny<string>(),
+            It.IsAny<int>(),
+            It.IsAny<string>(),
+            It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task TranslateSubtitlesBatch_WhenDeferredRepairFailsUnexpectedly_ReportsTheFailureAsMissingLines()
+    {
+        var (service, _, deferredRepairServiceMock) = BuildServiceWithFailingFirstPass(requestId: 127);
+        var failure = new InvalidOperationException("Unexpected repair failure");
+        SetupDeferredRepair(
+            deferredRepairServiceMock,
+            new Dictionary<int, string> { [1] = "Przetłumaczona linia 1" },
+            failure);
+
+        var exception = await Assert.ThrowsAsync<MissingTranslationException>(
+            () => TranslateThreeLinesAsync(service, requestId: 127));
+
+        Assert.Same(failure, exception.InnerException);
+    }
+
+    private static Task<List<SubtitleItem>> TranslateThreeLinesAsync(
+        SubtitleTranslationService service,
+        int requestId)
+    {
+        var subtitles = Enumerable.Range(1, 3)
+            .Select(position => Item(position, $"Subtitle line number {position}"))
+            .ToList();
+        return service.TranslateSubtitlesBatch(
+            subtitles,
+            Request(requestId),
+            stripSubtitleFormatting: false,
+            preserveAssFormatting: false,
+            batchSize: 3,
+            batchRetryMode: "deferred",
+            cancellationToken: CancellationToken.None);
+    }
+
+    /// <summary>
+    /// A service whose first pass returns nothing, so every line goes to the mocked repair.
+    /// </summary>
+    private static (SubtitleTranslationService Service, Mock<ITranslationCheckpointService> CheckpointService, Mock<IDeferredRepairService> DeferredRepairService)
+        BuildServiceWithFailingFirstPass(int requestId)
+    {
+        var translationServiceMock = new Mock<ITranslationService>();
+        var batchServiceMock = translationServiceMock.As<IBatchTranslationService>();
+        var progressServiceMock = new Mock<IProgressService>();
+        var checkpointServiceMock = new Mock<ITranslationCheckpointService>();
+        var deferredRepairServiceMock = new Mock<IDeferredRepairService>();
+
+        progressServiceMock
+            .Setup(service => service.Emit(It.IsAny<TranslationRequest>(), It.IsAny<int>()))
+            .Returns(Task.CompletedTask);
+        batchServiceMock
+            .Setup(service => service.TranslateBatchAsync(
+                It.IsAny<List<BatchSubtitleItem>>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<int, string>());
+        checkpointServiceMock
+            .Setup(service => service.LoadAsync(requestId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((TranslationCheckpoint?)null);
+        deferredRepairServiceMock
+            .Setup(service => service.BuildContextualRepairBatch(
+                It.IsAny<List<RepairItem>>(),
+                It.IsAny<List<SubtitleItem>>(),
+                It.IsAny<int>(),
+                It.IsAny<IReadOnlyDictionary<int, string>>()))
+            .Returns((List<RepairItem> failedItems, List<SubtitleItem> _, int _, IReadOnlyDictionary<int, string> _) => new ContextualRepairBatch
+            {
+                Items = failedItems
+                    .Select(item => new BatchSubtitleItem { Position = item.Position, Line = item.OriginalLine })
+                    .ToList(),
+                FailedPositions = failedItems.Select(item => item.Position).ToHashSet()
+            });
+
+        var service = new SubtitleTranslationService(
+            translationServiceMock.Object,
+            Mock.Of<ILogger>(),
+            progressServiceMock.Object,
+            Mock.Of<IBatchFallbackService>(),
+            deferredRepairServiceMock.Object,
+            checkpointServiceMock.Object);
+
+        return (service, checkpointServiceMock, deferredRepairServiceMock);
+    }
+
+    /// <summary>
+    /// Makes the mocked repair write <paramref name="repairedLines"/> into the caller's results and
+    /// then end normally or, when given, with <paramref name="interruption"/>.
+    /// </summary>
+    private static void SetupDeferredRepair(
+        Mock<IDeferredRepairService> deferredRepairServiceMock,
+        IReadOnlyDictionary<int, string> repairedLines,
+        Exception? interruption = null)
+    {
+        deferredRepairServiceMock
+            .Setup(service => service.ExecuteRepairAsync(
+                It.IsAny<ContextualRepairBatch>(),
+                It.IsAny<IBatchTranslationService>(),
+                It.IsAny<IBatchFallbackService>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<string>(),
+                It.IsAny<IDictionary<int, string>>(),
+                It.IsAny<CancellationToken>()))
+            .Returns((ContextualRepairBatch _, IBatchTranslationService _, IBatchFallbackService _, string _, string _, int _, int _, string _, IDictionary<int, string> repairedTranslations, CancellationToken _) =>
+            {
+                foreach (var (position, line) in repairedLines)
+                {
+                    repairedTranslations[position] = line;
+                }
+
+                return interruption == null ? Task.CompletedTask : Task.FromException(interruption);
+            });
+    }
+
+    private static TranslationRequest Request(int id)
+    {
+        return new TranslationRequest
+        {
+            Id = id,
+            Title = "Episode",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = Lingarr.Core.Enum.MediaType.Show,
+            Status = Lingarr.Core.Enum.TranslationStatus.Pending
+        };
     }
 
     private static SubtitleItem Item(int position, string line)

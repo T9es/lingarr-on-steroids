@@ -656,8 +656,7 @@ public class NanoGptService : OpenAiService
 
             var requested = subtitleBatch[item.Position];
             var requestedSourceKey = BatchTranslationResponseMapper.GetSourceKey(requested);
-            if (string.IsNullOrWhiteSpace(item.SourceKey) ||
-                !string.Equals(item.SourceKey, requestedSourceKey, StringComparison.Ordinal))
+            if (!BatchTranslationResponseMapper.SourceKeyMatches(item.SourceKey, requestedSourceKey))
             {
                 return null;
             }

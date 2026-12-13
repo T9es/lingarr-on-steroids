@@ -1,4 +1,5 @@
 using Lingarr.Core.Entities;
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using Lingarr.Server.Exceptions;
 using Lingarr.Server.Interfaces.Services;
@@ -514,10 +515,14 @@ public class SubtitleTranslationService
                 repairContextRadius,
                 providerTextByPosition);
 
-            Dictionary<int, string> repairResults;
+            // The repair service writes each repaired line here as soon as its chunk returns, so
+            // lines repaired before a give-up, pause or provider outage still pass through the
+            // validation below and into the checkpoint instead of being paid for again.
+            var repairResults = new Dictionary<int, string>();
+            ExceptionDispatchInfo? repairInterruption = null;
             try
             {
-                repairResults = await _deferredRepairService.ExecuteRepairAsync(
+                await _deferredRepairService.ExecuteRepairAsync(
                     repairBatch,
                     batchTranslationService,
                     _batchFallbackService ?? throw new TranslationException("Batch fallback service is required for repair."),
@@ -526,37 +531,18 @@ public class SubtitleTranslationService
                     effectiveBatchSize,
                     repairMaxRetries,
                     fileIdentifier,
+                    repairResults,
                     cancellationToken);
             }
-            catch (OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                throw;
-            }
-            catch (ProviderPauseException)
-            {
-                throw;
-            }
-            catch (MissingTranslationException ex)
-            {
-                throw CreateRepairMissingTranslationException(
-                    structureEntries,
-                    representativeFailures,
-                    ex.MissingCues,
-                    ex,
-                    rejectedProviderTranslations);
-            }
-            catch (Exception ex) when (!TranslationFailureClassifier.IsProviderUnavailable(ex))
-            {
-                throw CreateRepairMissingTranslationException(
-                    structureEntries,
-                    representativeFailures,
-                    missingCues: null,
-                    ex,
-                    rejectedProviderTranslations);
+                repairInterruption = ExceptionDispatchInfo.Capture(ex);
             }
 
             var repairSourceItems = representativeFailures
-                .Where(failure => representativeEntriesByPosition.ContainsKey(failure.Position))
+                .Where(failure =>
+                    repairResults.ContainsKey(failure.Position) &&
+                    representativeEntriesByPosition.ContainsKey(failure.Position))
                 .Select(failure => new BatchSubtitleItem
                 {
                     Position = failure.Position,
@@ -587,6 +573,7 @@ public class SubtitleTranslationService
                     string.Join(", ", invalidRepairPositions.OrderBy(position => position)));
             }
 
+            var acceptedRepairCount = 0;
             foreach (var repairResult in repairResults)
             {
                 if (invalidRepairPositions.Contains(repairResult.Key))
@@ -596,18 +583,74 @@ public class SubtitleTranslationService
 
                 representativeProviderTranslations[repairResult.Key] =
                     SubtitleTextStructure.NormalizeProviderTranslationText(repairResult.Value);
-                await SaveTranslationCheckpointAsync(
-                    translationRequest,
-                    sourceFingerprint,
-                    repairResult.Key,
-                    repairResult.Value,
-                    cancellationToken);
+                try
+                {
+                    await SaveTranslationCheckpointAsync(
+                        translationRequest,
+                        sourceFingerprint,
+                        repairResult.Key,
+                        repairResult.Value,
+                        cancellationToken);
+                }
+                catch (Exception saveFailure) when (
+                    repairInterruption != null && saveFailure is not OperationCanceledException)
+                {
+                    // The checkpoint only spares the next run from paying again. A failed write
+                    // must not replace the repair failure, which decides whether the request
+                    // pauses or fails.
+                    _logger.LogWarning(
+                        saveFailure,
+                        "[{FileId}] Could not checkpoint the rest of the repaired lines after the repair stopped early; the repair failure still applies.",
+                        fileIdentifier);
+                    break;
+                }
+
+                acceptedRepairCount++;
+            }
+
+            if (repairInterruption != null)
+            {
+                var repairFailure = repairInterruption.SourceException;
+                _logger.LogWarning(
+                    "[{FileId}] Deferred repair stopped early ({FailureType}): kept {AcceptedCount} repaired line(s) in the checkpoint, rejected {RejectedCount}.",
+                    fileIdentifier,
+                    repairFailure.GetType().Name,
+                    acceptedRepairCount,
+                    invalidRepairPositions.Count);
+
+                if (repairFailure is MissingTranslationException missingRepair)
+                {
+                    throw CreateRepairMissingTranslationException(
+                        structureEntries,
+                        representativeFailures,
+                        IncludeRejectedRepairs(
+                            missingRepair.MissingCues,
+                            invalidRepairPositions,
+                            representativeEntriesByPosition),
+                        missingRepair,
+                        rejectedProviderTranslations);
+                }
+
+                if (repairFailure is not ProviderPauseException &&
+                    !TranslationFailureClassifier.IsProviderUnavailable(repairFailure))
+                {
+                    throw CreateRepairMissingTranslationException(
+                        structureEntries,
+                        representativeFailures,
+                        missingCues: null,
+                        repairFailure,
+                        rejectedProviderTranslations);
+                }
+
+                // Provider pauses and outages keep their own exception so the job pauses the request.
+                repairInterruption.Throw();
             }
 
             _logger.LogInformation(
-                "[{FileId}] Deferred repair completed: {RepairedCount} items repaired.",
+                "[{FileId}] Deferred repair completed: {AcceptedCount} repaired line(s) accepted, {RejectedCount} rejected.",
                 fileIdentifier,
-                repairResults.Count);
+                acceptedRepairCount,
+                invalidRepairPositions.Count);
 
             await EmitProgressDirect(translationRequest, 1.0);
         }
@@ -2144,6 +2187,35 @@ public class SubtitleTranslationService
             .DistinctBy(item => item.Position)
             .OrderBy(item => item.Position)
             .ToList();
+    }
+
+    /// <summary>
+    /// The repair service lists only the lines it could not translate. A line it translated that
+    /// the echo or language check then rejected is just as untranslated, so it is listed too; its
+    /// rejected text is attached later from the run's rejected translations.
+    /// </summary>
+    private static IReadOnlyList<MissingTranslationCue> IncludeRejectedRepairs(
+        IReadOnlyList<MissingTranslationCue> unrepairedCues,
+        IReadOnlySet<int> rejectedRepairPositions,
+        IReadOnlyDictionary<int, SubtitleTranslationNode> representativeEntriesByPosition)
+    {
+        if (unrepairedCues.Count == 0)
+        {
+            // An empty list already stands for every failed line.
+            return unrepairedCues;
+        }
+
+        var listedPositions = unrepairedCues.Select(cue => cue.Position).ToHashSet();
+        var rejectedCues = rejectedRepairPositions
+            .Where(position => !listedPositions.Contains(position))
+            .Select(position => new MissingTranslationCue(
+                position,
+                representativeEntriesByPosition.TryGetValue(position, out var entry)
+                    ? entry.ProviderText
+                    : string.Empty,
+                AutoApprovalEligible: false));
+
+        return unrepairedCues.Concat(rejectedCues).ToList();
     }
 
     internal static MissingTranslationException CreateRepairMissingTranslationException(

@@ -144,7 +144,7 @@ public class BatchFallbackServiceTests
         var service = new BatchFallbackService(_loggerMock.Object);
 
         // Act / Assert
-        await Assert.ThrowsAsync<TranslationException>(() => service.TranslateWithFallbackAsync(
+        await Assert.ThrowsAsync<BatchFallbackExhaustedException>(() => service.TranslateWithFallbackAsync(
             batch,
             batchServiceMock.Object,
             sourceLanguage: "en",
@@ -237,7 +237,7 @@ public class BatchFallbackServiceTests
 
         var service = new BatchFallbackService(_loggerMock.Object);
 
-        var exception = await Assert.ThrowsAsync<TranslationException>(() => service.TranslateWithFallbackAsync(
+        var exception = await Assert.ThrowsAsync<BatchFallbackExhaustedException>(() => service.TranslateWithFallbackAsync(
             batch,
             batchServiceMock.Object,
             sourceLanguage: "en",
@@ -302,5 +302,100 @@ public class BatchFallbackServiceTests
         Assert.Equal("repaired", result[2]);
         Assert.DoesNotContain(1, result.Keys);
         Assert.DoesNotContain(3, result.Keys);
+    }
+
+    [Fact]
+    public async Task TranslateWithFallbackAsync_ContextualChunk_SendsContextFromTheChunkEdgesOnly()
+    {
+        var batchServiceMock = new Mock<IBatchTranslationService>();
+        List<string>? capturedPreContext = null;
+        List<string>? capturedPostContext = null;
+
+        batchServiceMock
+            .Setup(service => service.TranslateBatchAsync(
+                It.IsAny<List<BatchSubtitleItem>>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((List<BatchSubtitleItem> chunk, string _, string _, List<string>? preContext, List<string>? postContext, CancellationToken _) =>
+            {
+                capturedPreContext = preContext;
+                capturedPostContext = postContext;
+                return chunk.ToDictionary(item => item.Position, item => $"T{item.Position}");
+            });
+
+        // Each line's own context reaches into its neighbours, as repair requests do.
+        var chunk = new List<BatchSubtitleItem>
+        {
+            Contextual(10, ["L8", "L9"], ["L11", "L12"]),
+            Contextual(11, ["L9", "L10"], ["L12", "L13"]),
+            Contextual(12, ["L10", "L11"], ["L13", "L14"])
+        };
+        var service = new BatchFallbackService(_loggerMock.Object);
+
+        await service.TranslateWithFallbackAsync(
+            chunk,
+            batchServiceMock.Object,
+            sourceLanguage: "en",
+            targetLanguage: "pl",
+            maxSplitAttempts: 3,
+            fileIdentifier: "TestFile",
+            batchNumber: 1,
+            totalBatches: 1,
+            cancellationToken: CancellationToken.None);
+
+        Assert.Equal(new[] { "L8", "L9" }, capturedPreContext);
+        Assert.Equal(new[] { "L13", "L14" }, capturedPostContext);
+    }
+
+    [Fact]
+    public async Task TranslateWithFallbackAsync_WhenAnItemStaysMissing_CarriesTheLinesTranslatedBeforeGivingUp()
+    {
+        var batch = Enumerable.Range(1, 4)
+            .Select(position => new BatchSubtitleItem { Position = position, Line = $"Line {position}" })
+            .ToList();
+        var batchServiceMock = new Mock<IBatchTranslationService>();
+        batchServiceMock
+            .Setup(service => service.TranslateBatchAsync(
+                It.IsAny<List<BatchSubtitleItem>>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((List<BatchSubtitleItem> chunk, string _, string _, List<string>? _, List<string>? _, CancellationToken _) =>
+                chunk.ToDictionary(
+                    item => item.Position,
+                    item => item.Position == 4 ? string.Empty : $"T{item.Position}"));
+
+        var service = new BatchFallbackService(_loggerMock.Object);
+
+        var exception = await Assert.ThrowsAsync<BatchFallbackExhaustedException>(() => service.TranslateWithFallbackAsync(
+            batch,
+            batchServiceMock.Object,
+            sourceLanguage: "en",
+            targetLanguage: "pl",
+            maxSplitAttempts: 3,
+            fileIdentifier: "TestFile",
+            batchNumber: 1,
+            totalBatches: 1,
+            cancellationToken: CancellationToken.None));
+
+        Assert.Equal(
+            new Dictionary<int, string> { [1] = "T1", [2] = "T2", [3] = "T3" },
+            exception.TranslatedBeforeExhaustion);
+    }
+
+    private static ContextualBatchSubtitleItem Contextual(
+        int position,
+        List<string> preContext,
+        List<string> postContext)
+    {
+        return new ContextualBatchSubtitleItem(
+            new BatchSubtitleItem { Position = position, Line = $"L{position}" },
+            preContext,
+            postContext);
     }
 }

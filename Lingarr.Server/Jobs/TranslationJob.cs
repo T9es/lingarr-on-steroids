@@ -998,6 +998,14 @@ SettingKeys.Translation.BatchContextAfter,
             }
             pendingWrittenOutput = null;
         }
+        catch (OperationCanceledException) when (
+            cancellationToken.IsCancellationRequested &&
+            !jobCancellationToken.IsCancellationRequested)
+        {
+            // The host is stopping; the user did not cancel. Leave the request and its checkpoint
+            // alone so the worker can put the request back to Pending for the next start.
+            throw;
+        }
         catch (ProviderPauseException ex)
         {
             await HandleProviderPause(

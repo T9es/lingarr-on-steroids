@@ -649,8 +649,9 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
             throw new TranslationException(failureMessage);
         }
 
-        var (translatedJson, promptTokens, completionTokens, totalTokens) =
-            await GeminiStreamAccumulator.AccumulateAsync(response, cancellationToken);
+        var streamResult = await GeminiStreamAccumulator.AccumulateAsync(response, cancellationToken);
+        LogAbnormalStreamEnd(streamResult, subtitleBatch.Count);
+        var translatedJson = streamResult.Content;
 
         if (string.IsNullOrEmpty(translatedJson))
         {
@@ -662,12 +663,12 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
         {
             await _dashboardService.LogApiUsage(
                 ServiceName,
-                totalTokens,
+                streamResult.TotalTokens,
                 stopwatch.ElapsedMilliseconds,
                 true,
                 null,
-                promptTokens,
-                completionTokens);
+                streamResult.PromptTokens,
+                streamResult.CompletionTokens);
         }
         try
         {
@@ -680,18 +681,6 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
             if (translatedItems == null)
             {
                 throw new TranslationException("Failed to deserialize translated subtitles");
-            }
-            // Log warning if language field doesn't match target
-            foreach (var item in translatedItems)
-            {
-                if (!string.IsNullOrWhiteSpace(item.Language) &&
-                    !string.Equals(item.Language, targetLanguage, StringComparison.OrdinalIgnoreCase))
-                {
-                    _logger.LogWarning(
-                        "Gemini reported language '{ReportedLanguage}' for position {Position}, " +
-                        "but target language is '{TargetLanguage}'. This may indicate a translation quality issue.",
-                        item.Language, item.Position, targetLanguage);
-                }
             }
 
             return BatchTranslationResponseMapper.MapAlignedTranslationsSafe(
@@ -716,17 +705,6 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
                     var translatedItems = JsonSerializer.Deserialize<List<StructuredBatchResponse>>(repairedJson);
                     if (translatedItems != null)
                     {
-                        foreach (var item in translatedItems)
-                        {
-                            if (!string.IsNullOrWhiteSpace(item.Language) &&
-                                !string.Equals(item.Language, targetLanguage, StringComparison.OrdinalIgnoreCase))
-                            {
-                                _logger.LogWarning(
-                                    "Gemini reported language '{ReportedLanguage}' for position {Position} " +
-                                    "(repaired response), but target language is '{TargetLanguage}'.",
-                                    item.Language, item.Position, targetLanguage);
-                            }
-                        }
                         _logger.LogWarning("Successfully repaired the truncated JSON response from Gemini. Please verify the result.");
                         return BatchTranslationResponseMapper.MapAlignedTranslationsSafe(
                             subtitleBatch,
@@ -744,6 +722,34 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
             _logger.LogError(ex, "Failed to parse translated JSON: {Json}", translatedJson);
             throw new TranslationException("Failed to parse translated subtitles", ex);
         }
+    }
+
+    /// <summary>
+    /// Logs why a batch reply ended when it did not end normally, so cut-off replies can be
+    /// told apart: token limit, safety stop, blocked prompt, or a stream that simply stopped.
+    /// </summary>
+    private void LogAbnormalStreamEnd(GeminiStreamResult streamResult, int requestedLineCount)
+    {
+        if (streamResult.BlockReason != null)
+        {
+            _logger.LogWarning(
+                "Gemini blocked the batch prompt for {RequestedLines} line(s): blockReason={BlockReason}",
+                requestedLineCount,
+                streamResult.BlockReason);
+            return;
+        }
+
+        if (streamResult.StoppedNormally)
+        {
+            return;
+        }
+
+        _logger.LogWarning(
+            "Gemini batch reply for {RequestedLines} line(s) ended with finishReason={FinishReason} after {CompletionTokens} output tokens ({ContentLength} chars)",
+            requestedLineCount,
+            streamResult.FinishReason ?? "<none>",
+            streamResult.CompletionTokens,
+            streamResult.Content.Length);
     }
 
     private static string TryRepairJson(string json)

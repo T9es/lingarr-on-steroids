@@ -92,7 +92,8 @@ public class DeferredRepairService : IDeferredRepairService
         {
             Items = batchItems,
             FailedPositions = failedSet,
-            Ranges = ranges
+            Ranges = ranges,
+            ContextRadius = contextRadius
         };
     }
 
@@ -113,7 +114,7 @@ public class DeferredRepairService : IDeferredRepairService
     }
 
     /// <inheritdoc />
-    public async Task<Dictionary<int, string>> ExecuteRepairAsync(
+    public async Task ExecuteRepairAsync(
         ContextualRepairBatch repairBatch,
         IBatchTranslationService batchService,
         IBatchFallbackService fallbackService,
@@ -122,18 +123,17 @@ public class DeferredRepairService : IDeferredRepairService
         int batchSize,
         int maxRetries,
         string fileIdentifier,
+        IDictionary<int, string> repairedTranslations,
         CancellationToken cancellationToken)
     {
         if (repairBatch.Items.Count == 0 || repairBatch.FailedPositions.Count == 0)
         {
-            return new Dictionary<int, string>();
+            return;
         }
 
         maxRetries = Math.Max(1, maxRetries);
         batchSize = batchSize <= 0 ? 50 : batchSize;
-        
-        var results = new Dictionary<int, string>();
-        
+
         _logger.LogInformation(
             "[{FileId}] Starting deferred repair: {FailedCount} failed items with {ContextCount} context items. Using batch size {BatchSize}.",
             fileIdentifier, repairBatch.FailedPositions.Count, 
@@ -151,7 +151,7 @@ public class DeferredRepairService : IDeferredRepairService
                 
                 // Identify which failed items are still missing
                 var stillMissingPositions = repairBatch.FailedPositions
-                    .Where(p => !results.ContainsKey(p) || string.IsNullOrWhiteSpace(results[p]))
+                    .Where(position => !IsRepaired(repairedTranslations, position))
                     .ToHashSet();
 
                 if (stillMissingPositions.Count == 0) break;
@@ -168,39 +168,47 @@ public class DeferredRepairService : IDeferredRepairService
                     var chunk = chunks[i];
                     cancellationToken.ThrowIfCancellationRequested();
 
-                    var chunkResults = await fallbackService.TranslateWithFallbackAsync(
-                        chunk,
-                        batchService,
-                        sourceLanguage,
-                        targetLanguage,
-                        3,
-                        fileIdentifier,
-                        i + 1,
-                        chunks.Count,
-                        cancellationToken);
-
-                    foreach (var repairRequest in chunk)
+                    Dictionary<int, string> chunkResults;
+                    try
                     {
-                        if (repairBatch.FailedPositions.Contains(repairRequest.Position) &&
-                            chunkResults.TryGetValue(repairRequest.Position, out var translated) &&
-                            !string.IsNullOrWhiteSpace(translated))
-                        {
-                            results[repairRequest.Position] = translated;
-                        }
+                        chunkResults = await fallbackService.TranslateWithFallbackAsync(
+                            chunk,
+                            batchService,
+                            sourceLanguage,
+                            targetLanguage,
+                            3,
+                            fileIdentifier,
+                            i + 1,
+                            chunks.Count,
+                            cancellationToken);
                     }
+                    catch (BatchFallbackExhaustedException ex)
+                    {
+                        var keptCount = KeepRepairedLines(
+                            chunk,
+                            ex.TranslatedBeforeExhaustion,
+                            repairBatch.FailedPositions,
+                            repairedTranslations);
+                        _logger.LogInformation(
+                            "[{FileId}] Kept {KeptCount} line(s) translated before the splitter gave up on repair chunk {ChunkNumber}/{ChunkCount}",
+                            fileIdentifier, keptCount, i + 1, chunks.Count);
+                        throw;
+                    }
+
+                    KeepRepairedLines(chunk, chunkResults, repairBatch.FailedPositions, repairedTranslations);
                 }
-                
+
                 // Check if all failed items were translated
                 var finalMissing = repairBatch.FailedPositions
-                    .Where(p => !results.ContainsKey(p) || string.IsNullOrWhiteSpace(results[p]))
+                    .Where(position => !IsRepaired(repairedTranslations, position))
                     .ToList();
-                
+
                 if (finalMissing.Count == 0)
                 {
                     _logger.LogInformation(
                         "[{FileId}] Deferred repair returned candidates for all {Count} failed items on attempt {Attempt}",
                         fileIdentifier, repairBatch.FailedPositions.Count, attempt);
-                    return results;
+                    return;
                 }
                 
                 if (attempt <= maxRetries)
@@ -217,7 +225,7 @@ public class DeferredRepairService : IDeferredRepairService
                     
                     throw CreateMissingTranslationException(
                         repairBatch,
-                        results,
+                        repairedTranslations,
                         $"Deferred repair failed after {attempt} attempts. " +
                         $"{finalMissing.Count} items could not be translated.");
                 }
@@ -237,7 +245,7 @@ public class DeferredRepairService : IDeferredRepairService
 
                 throw CreateMissingTranslationException(
                     repairBatch,
-                    results,
+                    repairedTranslations,
                     $"Deferred repair failed after {attempt} attempts.",
                     ex);
             }
@@ -256,7 +264,7 @@ public class DeferredRepairService : IDeferredRepairService
                         attempt);
                     throw CreateMissingTranslationException(
                         repairBatch,
-                        results,
+                        repairedTranslations,
                         $"Deferred repair failed after {attempt} attempts because the translation provider configuration is invalid.",
                         ex);
                 }
@@ -277,26 +285,52 @@ public class DeferredRepairService : IDeferredRepairService
 
                     throw CreateMissingTranslationException(
                         repairBatch,
-                        results,
+                        repairedTranslations,
                         $"Deferred repair failed after {attempt} attempts.",
                         ex);
                 }
             }
         }
-        
-        return results;
+    }
+
+    private static bool IsRepaired(IDictionary<int, string> repairedTranslations, int position) =>
+        repairedTranslations.TryGetValue(position, out var translation) &&
+        !string.IsNullOrWhiteSpace(translation);
+
+    /// <summary>
+    /// Copies the non-empty translations of the chunk's failed positions into
+    /// <paramref name="repairedTranslations"/> and returns how many were copied. Results for
+    /// context-only positions are ignored.
+    /// </summary>
+    private static int KeepRepairedLines(
+        IEnumerable<BatchSubtitleItem> chunk,
+        IReadOnlyDictionary<int, string> chunkResults,
+        IReadOnlySet<int> failedPositions,
+        IDictionary<int, string> repairedTranslations)
+    {
+        var keptCount = 0;
+        foreach (var repairRequest in chunk)
+        {
+            if (failedPositions.Contains(repairRequest.Position) &&
+                chunkResults.TryGetValue(repairRequest.Position, out var translated) &&
+                !string.IsNullOrWhiteSpace(translated))
+            {
+                repairedTranslations[repairRequest.Position] = translated;
+                keptCount++;
+            }
+        }
+
+        return keptCount;
     }
 
     private static MissingTranslationException CreateMissingTranslationException(
         ContextualRepairBatch repairBatch,
-        IReadOnlyDictionary<int, string> results,
+        IDictionary<int, string> repairedTranslations,
         string message,
         Exception? innerException = null)
     {
         var missingCues = repairBatch.FailedPositions
-            .Where(position =>
-                !results.TryGetValue(position, out var translation) ||
-                string.IsNullOrWhiteSpace(translation))
+            .Where(position => !IsRepaired(repairedTranslations, position))
             .OrderBy(position => position)
             .Select(position => new MissingTranslationCue(
                 position,
@@ -320,11 +354,19 @@ public class DeferredRepairService : IDeferredRepairService
             innerException ?? new TranslationException(message));
     }
 
+    /// <summary>
+    /// Wraps each still-failed line with up to <see cref="ContextualRepairBatch.ContextRadius"/>
+    /// lines before and after it. The fallback service sends a chunk with the earliest item's
+    /// lines before and the latest item's lines after, so a chunk's context never repeats the
+    /// lines the chunk asks to have translated.
+    /// </summary>
     private static List<BatchSubtitleItem> BuildRepairRequests(
         ContextualRepairBatch repairBatch,
         IReadOnlySet<int> failedPositions)
     {
         var itemsByPosition = repairBatch.Items.ToDictionary(item => item.Position);
+        var itemsInOrder = repairBatch.Items.OrderBy(item => item.Position).ToList();
+        var radius = repairBatch.ContextRadius;
         var requests = new List<BatchSubtitleItem>(failedPositions.Count);
 
         foreach (var position in failedPositions.OrderBy(position => position))
@@ -334,31 +376,31 @@ public class DeferredRepairService : IDeferredRepairService
                 continue;
             }
 
-            var range = repairBatch.Ranges.FirstOrDefault(candidate =>
-                position >= candidate.Start && position <= candidate.End);
-            var rangeStart = range?.Start ?? repairBatch.Items.Min(item => item.Position);
-            var rangeEnd = range?.End ?? repairBatch.Items.Max(item => item.Position);
-
-            var preContext = repairBatch.Items
-                .Where(item => item.Position >= rangeStart && item.Position < position)
-                .OrderBy(item => item.Position)
-                .Select(item => item.Line)
-                .Where(line => !string.IsNullOrWhiteSpace(line))
-                .ToList();
-            var postContext = repairBatch.Items
-                .Where(item => item.Position > position && item.Position <= rangeEnd)
-                .OrderBy(item => item.Position)
-                .Select(item => item.Line)
-                .Where(line => !string.IsNullOrWhiteSpace(line))
-                .ToList();
-
             requests.Add(new ContextualBatchSubtitleItem(
                 failedItem,
-                preContext.Count == 0 ? null : preContext,
-                postContext.Count == 0 ? null : postContext));
+                ContextLinesBetween(itemsInOrder, position - radius, position - 1),
+                ContextLinesBetween(itemsInOrder, position + 1, position + radius)));
         }
 
         return requests;
+    }
+
+    /// <summary>
+    /// The non-blank lines at positions <paramref name="firstPosition"/> through
+    /// <paramref name="lastPosition"/>, in order; null when there are none.
+    /// </summary>
+    private static List<string>? ContextLinesBetween(
+        IReadOnlyList<BatchSubtitleItem> itemsInOrder,
+        int firstPosition,
+        int lastPosition)
+    {
+        var lines = itemsInOrder
+            .Where(item => item.Position >= firstPosition && item.Position <= lastPosition)
+            .Select(item => item.Line)
+            .Where(line => !string.IsNullOrWhiteSpace(line))
+            .ToList();
+
+        return lines.Count == 0 ? null : lines;
     }
 
     private static List<List<BatchSubtitleItem>> SplitIntoChunks(List<BatchSubtitleItem> items, int chunkSize)

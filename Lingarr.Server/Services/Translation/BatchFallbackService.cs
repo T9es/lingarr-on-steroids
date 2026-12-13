@@ -252,7 +252,11 @@ public class BatchFallbackService : IBatchFallbackService
                 failureMessage += $" Last error: {lastFailureSummary}";
             }
 
-            throw new TranslationException(failureMessage);
+            throw new BatchFallbackExhaustedException(
+                failureMessage,
+                results
+                    .Where(result => !string.IsNullOrWhiteSpace(result.Value))
+                    .ToDictionary(result => result.Key, result => result.Value));
         }
         
         _logger.LogInformation("{BatchProgress}[{FileId}] Completed successfully: all {Count} items translated", 
@@ -261,16 +265,23 @@ public class BatchFallbackService : IBatchFallbackService
         return results;
     }
 
+    /// <summary>
+    /// Context surrounds the chunk and never overlaps it: the lines before its earliest item and
+    /// after its latest item. Taking both sides from a single item put the chunk's own lines into
+    /// the "do not translate" block whenever neighbouring lines were translated together.
+    /// </summary>
     private static (List<string>? PreContext, List<string>? PostContext) GetContextForChunk(
         IReadOnlyList<BatchSubtitleItem> chunk)
     {
-        var contextualItem = chunk.OfType<ContextualBatchSubtitleItem>().FirstOrDefault();
-        if (contextualItem == null)
+        var contextualItems = chunk.OfType<ContextualBatchSubtitleItem>().ToList();
+        if (contextualItems.Count == 0)
         {
             return (null, null);
         }
 
-        return (contextualItem.PreContext, contextualItem.PostContext);
+        var earliestItem = contextualItems.MinBy(item => item.Position)!;
+        var latestItem = contextualItems.MaxBy(item => item.Position)!;
+        return (earliestItem.PreContext, latestItem.PostContext);
     }
 
     /// <summary>

@@ -63,8 +63,7 @@ internal static class BatchTranslationResponseMapper
             }
 
             var requestedSourceKey = GetSourceKey(requested);
-            var sourceKeyOk = !string.IsNullOrWhiteSpace(item.SourceKey) &&
-                string.Equals(item.SourceKey, requestedSourceKey, StringComparison.Ordinal);
+            var sourceKeyOk = SourceKeyMatches(item.SourceKey, requestedSourceKey);
 
             if (!sourceKeyOk)
             {
@@ -151,8 +150,7 @@ internal static class BatchTranslationResponseMapper
             }
 
             var requestedSourceKey = GetSourceKey(requested);
-            var sourceKeyOk = !string.IsNullOrWhiteSpace(item.SourceKey) &&
-                string.Equals(item.SourceKey, requestedSourceKey, StringComparison.Ordinal);
+            var sourceKeyOk = SourceKeyMatches(item.SourceKey, requestedSourceKey);
 
             if (!sourceKeyOk)
             {
@@ -198,6 +196,19 @@ internal static class BatchTranslationResponseMapper
             UnexpectedPositions = unexpectedPositions.Distinct().ToList(),
             DuplicatePositions = duplicatePositions.ToList()
         };
+    }
+
+    /// <summary>
+    /// A sourceKey is a hex digest, so a returned key still names the requested line when it
+    /// differs only in letter case or surrounding whitespace.
+    /// </summary>
+    internal static bool SourceKeyMatches(string? returnedSourceKey, string requestedSourceKey)
+    {
+        return !string.IsNullOrWhiteSpace(returnedSourceKey) &&
+               string.Equals(
+                   returnedSourceKey.Trim(),
+                   requestedSourceKey.Trim(),
+                   StringComparison.OrdinalIgnoreCase);
     }
 
     public static string GetSourceKey(BatchSubtitleItem item)

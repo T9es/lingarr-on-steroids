@@ -560,6 +560,91 @@ public class GoogleGeminiServiceTests
             Times.Once);
     }
 
+    [Fact]
+    public async Task TranslateBatchAsync_WhenReplyStopsBeforeTheEnd_LogsTheFinishReasonAndKeepsReturnedLines()
+    {
+        UseBatchSettings();
+        var batch = new List<BatchSubtitleItem>
+        {
+            new() { Position = 1, Line = "Hello" },
+            new() { Position = 2, Line = "World" }
+        };
+        var replyJson = $"[{{\"position\":1,\"sourceKey\":\"{SourceKey(1, "Hello")}\",\"line\":\"Hola\"}}]";
+        RespondWith(SseTestHelper.CreateGeminiSseResponse(replyJson, finishReason: "MAX_TOKENS"));
+
+        var result = await _service.TranslateBatchAsync(batch, "en", "es", null, null, CancellationToken.None);
+
+        Assert.Equal("Hola", Assert.Single(result).Value);
+        _loggerMock.Verify(
+            logger => logger.Log(
+                LogLevel.Warning,
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((state, _) => state.ToString()!.Contains("finishReason=MAX_TOKENS")),
+                It.IsAny<Exception>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task TranslateBatchAsync_WhenReplyNamesTheTargetLanguageInWords_DoesNotWarnPerLine()
+    {
+        UseBatchSettings();
+        var batch = new List<BatchSubtitleItem>
+        {
+            new() { Position = 1, Line = "Hello" },
+            new() { Position = 2, Line = "World" }
+        };
+        var replyJson =
+            $"[{{\"position\":1,\"sourceKey\":\"{SourceKey(1, "Hello")}\",\"line\":\"Cześć\",\"language\":\"Polish\"}}," +
+            $"{{\"position\":2,\"sourceKey\":\"{SourceKey(2, "World")}\",\"line\":\"Świat\",\"language\":\"Polish\"}}]";
+        RespondWith(SseTestHelper.CreateGeminiSseResponse(replyJson));
+
+        var result = await _service.TranslateBatchAsync(batch, "en", "pl", null, null, CancellationToken.None);
+
+        Assert.Equal(2, result.Count);
+        _loggerMock.Verify(
+            logger => logger.Log(
+                LogLevel.Warning,
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((state, _) => state.ToString()!.Contains("reported language")),
+                It.IsAny<Exception>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Never);
+    }
+
+    private void UseBatchSettings()
+    {
+        _settingsMock.Setup(s => s.GetSettings(It.IsAny<IEnumerable<string>>()))
+            .ReturnsAsync(new Dictionary<string, string>
+            {
+                { SettingKeys.Translation.Gemini.ApiKey, "test-api-key" },
+                { SettingKeys.Translation.Gemini.Model, "gemini-pro" },
+                { SettingKeys.Translation.AiPrompt, "Translate this." },
+                { SettingKeys.Translation.AiContextPrompt, "Context." },
+                { SettingKeys.Translation.AiContextPromptEnabled, "false" },
+                { SettingKeys.Translation.CustomAiParameters, "[]" },
+                { SettingKeys.Translation.RequestTimeout, "30" },
+                { SettingKeys.Translation.MaxRetries, "3" },
+                { SettingKeys.Translation.RetryDelay, "1000" },
+                { SettingKeys.Translation.RetryDelayMultiplier, "2" }
+            });
+    }
+
+    private void RespondWith(string sseContent)
+    {
+        _httpMessageHandlerMock
+            .Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>())
+            .ReturnsAsync(() => new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.OK,
+                Content = new StringContent(sseContent, Encoding.UTF8, "text/event-stream")
+            });
+    }
+
     private static string SourceKey(int position, string line)
     {
         return BatchTranslationResponseMapper.GetSourceKey(new BatchSubtitleItem

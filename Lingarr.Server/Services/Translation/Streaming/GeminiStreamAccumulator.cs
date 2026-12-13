@@ -4,25 +4,48 @@ using System.Text.Json;
 namespace Lingarr.Server.Services.Translation.Streaming;
 
 /// <summary>
+/// One streamed Gemini response, accumulated.
+/// </summary>
+/// <param name="Content">The concatenated text of every streamed part.</param>
+/// <param name="PromptTokens">usageMetadata.promptTokenCount, when present.</param>
+/// <param name="CompletionTokens">usageMetadata.candidatesTokenCount, when present.</param>
+/// <param name="TotalTokens">usageMetadata.totalTokenCount, when present.</param>
+/// <param name="FinishReason">The first candidate's finishReason, or null when the stream ended without one.</param>
+/// <param name="BlockReason">promptFeedback.blockReason when Gemini refused the prompt, otherwise null.</param>
+public sealed record GeminiStreamResult(
+    string Content,
+    int? PromptTokens,
+    int? CompletionTokens,
+    int? TotalTokens,
+    string? FinishReason,
+    string? BlockReason)
+{
+    /// <summary>
+    /// True when Gemini reported that generation ended normally.
+    /// </summary>
+    public bool StoppedNormally => string.Equals(FinishReason, "STOP", StringComparison.Ordinal);
+}
+
+/// <summary>
 /// Accumulates Server-Sent Events from Google Gemini's streamGenerateContent endpoint
-/// into a full response content string and captures token usage.
+/// into a full response content string and captures token usage and why generation ended.
 /// Gemini returns SSE with candidates[].content.parts[].text chunks.
 /// End-of-stream is signaled by an empty parts array or end of SSE.
 /// </summary>
 public static class GeminiStreamAccumulator
 {
     /// <summary>
-    /// Accumulates a streaming Gemini response into full content and token usage.
+    /// Accumulates a streaming Gemini response into full content, token usage and finish reason.
     /// The stream is fully consumed — response.EnsureSuccessStatusCode() MUST be called first.
     /// </summary>
     /// <param name="response">The HTTP response (ResponseHeadersRead must have been used).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>
-    /// A tuple of (accumulatedContent, promptTokenCount, candidatesTokenCount, totalTokenCount).
-    /// Token values may be null if not present in the stream.
+    /// The accumulated response. Token values and reasons are null when not present in the stream.
     /// </returns>
-    public static async Task<(string Content, int? PromptTokens, int? CompletionTokens, int? TotalTokens)>
-        AccumulateAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    public static async Task<GeminiStreamResult> AccumulateAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
     {
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         await using var reader = new SseReader(stream);
@@ -31,6 +54,8 @@ public static class GeminiStreamAccumulator
         int? promptTokens = null;
         int? completionTokens = null;
         int? totalTokens = null;
+        string? finishReason = null;
+        string? blockReason = null;
 
         await foreach (var sseEvent in reader.ReadAsync(cancellationToken))
         {
@@ -64,12 +89,19 @@ public static class GeminiStreamAccumulator
                 ExtractTokenCount(usageMetadata, "totalTokenCount", out totalTokens);
             }
 
+            if (root.TryGetProperty("promptFeedback", out var promptFeedback))
+            {
+                blockReason = ReadString(promptFeedback, "blockReason") ?? blockReason;
+            }
+
             // Extract text content
             if (root.TryGetProperty("candidates", out var candidates) &&
                 candidates.ValueKind == JsonValueKind.Array &&
                 candidates.GetArrayLength() > 0)
             {
                 var candidate = candidates[0];
+                finishReason = ReadString(candidate, "finishReason") ?? finishReason;
+
                 if (candidate.TryGetProperty("content", out var content) &&
                     content.TryGetProperty("parts", out var parts) &&
                     parts.ValueKind == JsonValueKind.Array)
@@ -86,7 +118,22 @@ public static class GeminiStreamAccumulator
             }
         }
 
-        return (contentBuilder.ToString(), promptTokens, completionTokens, totalTokens);
+        return new GeminiStreamResult(
+            contentBuilder.ToString(),
+            promptTokens,
+            completionTokens,
+            totalTokens,
+            finishReason,
+            blockReason);
+    }
+
+    private static string? ReadString(JsonElement element, string propertyName)
+    {
+        return element.ValueKind == JsonValueKind.Object &&
+               element.TryGetProperty(propertyName, out var property) &&
+               property.ValueKind == JsonValueKind.String
+            ? property.GetString()
+            : null;
     }
 
     private static void ExtractTokenCount(JsonElement element, string propertyName, out int? value)

@@ -1365,6 +1365,158 @@ public class TranslationJobTests : IDisposable
     }
 
     [Fact]
+    public async Task ExecuteAsync_WhenHostStopsMidTranslation_LeavesRequestAndCheckpointForTheWorkerToRequeue()
+    {
+        var request = await AddInProgressRequestAsync("Host stops mid-translation", "worker-attempt");
+        using var hostStopping = new CancellationTokenSource();
+        using var userCancellation = new CancellationTokenSource();
+        var checkpointServiceMock = new Mock<ITranslationCheckpointService>();
+        var job = BuildJobThatIsCancelledWhileReadingSettings(
+            request,
+            "worker-attempt",
+            userCancellation,
+            cancelWhileReadingSettings: hostStopping,
+            checkpointServiceMock.Object);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => job.ExecuteAsync(
+            request.Id,
+            "worker-attempt",
+            hostStopping.Token));
+
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.InProgress, persistedRequest.Status);
+        Assert.Equal("worker-attempt", persistedRequest.JobId);
+        checkpointServiceMock.Verify(
+            service => service.DeleteAsync(It.IsAny<int>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()),
+            Times.Never);
+        checkpointServiceMock.Verify(
+            service => service.DeleteAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenUserCancelsMidTranslation_MarksRequestCancelled()
+    {
+        var request = await AddInProgressRequestAsync("User cancels mid-translation", "worker-attempt");
+        using var hostStopping = new CancellationTokenSource();
+        using var userCancellation = new CancellationTokenSource();
+        var checkpointServiceMock = new Mock<ITranslationCheckpointService>();
+        var job = BuildJobThatIsCancelledWhileReadingSettings(
+            request,
+            "worker-attempt",
+            userCancellation,
+            cancelWhileReadingSettings: userCancellation,
+            checkpointServiceMock.Object);
+
+        await job.ExecuteAsync(request.Id, "worker-attempt", hostStopping.Token);
+
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Cancelled, persistedRequest.Status);
+        checkpointServiceMock.Verify(
+            service => service.DeleteAsync(
+                request.Id,
+                It.IsAny<CancellationToken>(),
+                It.Is<string?>(token => token != null && token.StartsWith("cancellation:", StringComparison.Ordinal))),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenUserCancelsAsTheHostStops_MarksRequestCancelled()
+    {
+        var request = await AddInProgressRequestAsync("User cancels as the host stops", "worker-attempt");
+        using var hostStopping = new CancellationTokenSource();
+        using var userCancellation = new CancellationTokenSource();
+        using var userCancelsWithTheHost = hostStopping.Token.Register(userCancellation.Cancel);
+        var job = BuildJobThatIsCancelledWhileReadingSettings(
+            request,
+            "worker-attempt",
+            userCancellation,
+            cancelWhileReadingSettings: hostStopping,
+            Mock.Of<ITranslationCheckpointService>());
+
+        await job.ExecuteAsync(request.Id, "worker-attempt", hostStopping.Token);
+
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Cancelled, persistedRequest.Status);
+    }
+
+    private async Task<TranslationRequest> AddInProgressRequestAsync(string title, string ownershipToken)
+    {
+        var request = new TranslationRequest
+        {
+            Title = title,
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.InProgress,
+            IsActive = true,
+            JobId = ownershipToken
+        };
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+        return request;
+    }
+
+    /// <summary>
+    /// A job whose first settings read cancels <paramref name="cancelWhileReadingSettings"/> and
+    /// throws the resulting cancellation, as an in-flight provider call would.
+    /// </summary>
+    private TranslationJob BuildJobThatIsCancelledWhileReadingSettings(
+        TranslationRequest request,
+        string ownershipToken,
+        CancellationTokenSource userCancellation,
+        CancellationTokenSource cancelWhileReadingSettings,
+        ITranslationCheckpointService checkpointService)
+    {
+        var settingsServiceMock = new Mock<ISettingService>();
+        settingsServiceMock
+            .Setup(service => service.GetSettings(It.IsAny<IEnumerable<string>>()))
+            .Returns(() =>
+            {
+                cancelWhileReadingSettings.Cancel();
+                return Task.FromException<Dictionary<string, string>>(
+                    new OperationCanceledException(cancelWhileReadingSettings.Token));
+            });
+
+        var cancellationServiceMock = new Mock<ITranslationCancellationService>();
+        cancellationServiceMock
+            .Setup(service => service.RegisterJob(request.Id, ownershipToken))
+            .Returns(userCancellation.Token);
+        cancellationServiceMock
+            .Setup(service => service.UnregisterJob(request.Id, userCancellation.Token))
+            .Returns(true);
+
+        return new TranslationJob(
+            NullLogger<TranslationJob>.Instance,
+            settingsServiceMock.Object,
+            _dbContext,
+            Mock.Of<IProgressService>(),
+            new SubtitleService(NullLogger<SubtitleService>.Instance),
+            Mock.Of<IScheduleService>(),
+            Mock.Of<IStatisticsService>(),
+            Mock.Of<ITranslationServiceFactory>(),
+            Mock.Of<ITranslationRequestService>(),
+            Mock.Of<IBatchFallbackService>(),
+            Mock.Of<ISubtitleExtractionService>(),
+            cancellationServiceMock.Object,
+            Mock.Of<IMediaStateService>(),
+            Mock.Of<ICustomMediaStateService>(),
+            Mock.Of<IDeferredRepairService>(),
+            Mock.Of<IDashboardService>(),
+            Mock.Of<ISourceSubtitleSnapshotService>(),
+            Mock.Of<ISourceSubtitleResolver>(),
+            _embeddedSubtitleCacheService,
+            Mock.Of<IUploadWorkspaceService>(),
+            translationCheckpointService: checkpointService);
+    }
+
+    [Fact]
     public async Task TryCancelObsoleteUnsafeSource_HoldsAttemptOwnershipWhileDeletingCheckpoint()
     {
         var checkpointServiceMock = new Mock<ITranslationCheckpointService>();
