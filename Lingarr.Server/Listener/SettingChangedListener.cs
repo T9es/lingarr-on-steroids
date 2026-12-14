@@ -35,13 +35,15 @@ public class SettingChangedListener
             {
                 "radarr", ("Job", "Radarr", [
                     SettingKeys.Integration.RadarrApiKey,
-                    SettingKeys.Integration.RadarrUrl
+                    SettingKeys.Integration.RadarrUrl,
+                    SettingKeys.Integration.RadarrInstances
                 ])
             },
             {
                 "sonarr", ("Job", "Sonarr", [
                     SettingKeys.Integration.SonarrApiKey,
-                    SettingKeys.Integration.SonarrUrl
+                    SettingKeys.Integration.SonarrUrl,
+                    SettingKeys.Integration.SonarrInstances
                 ])
             },
             {
@@ -175,62 +177,60 @@ public class SettingChangedListener
     }
 
     /// <summary>
-    /// This method retrieves the required settings from the database. If all required settings have non-empty values,
-    /// it enqueues the appropriate background job based on the <paramref name="jobName"/>:
+    /// Runs the job for a settings group once that group is usable: media indexing when at least one
+    /// Radarr or Sonarr instance is configured, automation when all of its settings have values.
     /// </summary>
     /// <param name="jobName">The name of the job to run.</param>
-    /// <param name="requiredKeys">An array of setting keys that must have values in the database.</param>
+    /// <param name="requiredKeys">The setting keys that belong to the group.</param>
     /// <returns>A task that represents the asynchronous operation.</returns>
     private async Task RunJob(string jobName, string[] requiredKeys)
     {
         using var scope = _serviceProvider.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<LingarrDbContext>();
-        var settingService = scope.ServiceProvider.GetRequiredService<ISettingService>();
+        var services = scope.ServiceProvider;
 
-        var settings = await dbContext.Settings
-            .Where(s => requiredKeys.Contains(s.Key))
-            .ToDictionaryAsync(s => s.Key, s => s.Value);
-
-        bool allRequiredKeysHaveValues = requiredKeys.All(key =>
-            settings.TryGetValue(key, out var value) && !string.IsNullOrEmpty(value));
-
-        if (allRequiredKeysHaveValues)
+        switch (jobName)
         {
-            switch (jobName)
-            {
-                case "Radarr":
-                    _logger.LogInformation(
-                        $"Settings changed for |Green|{jobName}|/Green|. All settings are complete, |Orange|indexing media...|/Orange|");
+            case "Radarr":
+                var radarrInstances = await services.GetRequiredService<IInstanceConfigService>().GetRadarrConfigs();
+                if (radarrInstances.Count == 0) return;
 
-                    await _hubContext.Clients.Group("SettingUpdates").SendAsync("SettingUpdate", new
-                    {
-                        Key = SettingKeys.Integration.RadarrSettingsCompleted,
-                        Value = "true"
-                    });
+                await MarkIntegrationCompleted(services, jobName, SettingKeys.Integration.RadarrSettingsCompleted);
+                BackgroundJob.Schedule<SyncMovieJob>(job => job.Execute(), TimeSpan.FromMinutes(1));
+                break;
 
-                    await settingService.SetSetting(SettingKeys.Integration.RadarrSettingsCompleted, "true");
-                    BackgroundJob.Schedule<SyncMovieJob>(job => job.Execute(), TimeSpan.FromMinutes(1));
-                    break;
-                case "Sonarr":
-                    _logger.LogInformation(
-                        $"Settings changed for |Green|{jobName}|/Green|. All settings are complete, |Orange|indexing media...|/Orange|");
+            case "Sonarr":
+                var sonarrInstances = await services.GetRequiredService<IInstanceConfigService>().GetSonarrConfigs();
+                if (sonarrInstances.Count == 0) return;
 
-                    await _hubContext.Clients.Group("SettingUpdates").SendAsync("SettingUpdate", new
-                    {
-                        Key = SettingKeys.Integration.SonarrSettingsCompleted,
-                        Value = "true"
-                    });
+                await MarkIntegrationCompleted(services, jobName, SettingKeys.Integration.SonarrSettingsCompleted);
+                BackgroundJob.Schedule<SyncShowJob>(job => job.Execute(), TimeSpan.FromMinutes(1));
+                break;
 
-                    await settingService.SetSetting(SettingKeys.Integration.SonarrSettingsCompleted, "true");
-                    BackgroundJob.Schedule<SyncShowJob>(job => job.Execute(), TimeSpan.FromMinutes(1));
-                    break;
-                case "Automation":
-                    _logger.LogInformation(
-                        $"Settings changed for |Green|{jobName}|/Green|. Automation has been |Orange|modified|/Orange|.");
-                    await _scheduleService.SyncAutomationJobAsync();
-                    break;
-            }
+            case "Automation":
+                var settings = await services.GetRequiredService<LingarrDbContext>().Settings
+                    .Where(s => requiredKeys.Contains(s.Key))
+                    .ToDictionaryAsync(s => s.Key, s => s.Value);
+                if (!requiredKeys.All(key => !string.IsNullOrEmpty(settings.GetValueOrDefault(key)))) return;
+
+                _logger.LogInformation(
+                    $"Settings changed for |Green|{jobName}|/Green|. Automation has been |Orange|modified|/Orange|.");
+                await _scheduleService.SyncAutomationJobAsync();
+                break;
         }
+    }
+
+    private async Task MarkIntegrationCompleted(IServiceProvider services, string integration, string completedKey)
+    {
+        _logger.LogInformation(
+            $"Settings changed for |Green|{integration}|/Green|. All settings are complete, |Orange|indexing media...|/Orange|");
+
+        await _hubContext.Clients.Group("SettingUpdates").SendAsync("SettingUpdate", new
+        {
+            Key = completedKey,
+            Value = "true"
+        });
+
+        await services.GetRequiredService<ISettingService>().SetSetting(completedKey, "true");
     }
 
     /// <summary>

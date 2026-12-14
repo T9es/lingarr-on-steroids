@@ -7,19 +7,16 @@ namespace Lingarr.Migrations.SQLite.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.InsertData(
-                table: "settings",
-                columns: new[] { "key", "value" },
-                values: new object[] { "subtitle_integrity_validation_enabled", "false" });
+            // Plain SQL: this migration's Designer file has no model, which InsertData requires.
+            migrationBuilder.Sql(
+                "INSERT OR IGNORE INTO settings (key, value) VALUES ('subtitle_integrity_validation_enabled', 'false');");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DeleteData(
-                table: "settings",
-                keyColumn: "key",
-                keyValue: "subtitle_integrity_validation_enabled");
+            migrationBuilder.Sql(
+                "DELETE FROM settings WHERE key = 'subtitle_integrity_validation_enabled';");
         }
     }
 }
