@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
+## [Unreleased]
+
+### Fixed
+
+- **New installs start again.** An empty PostgreSQL database failed on a duplicate
+  `embedded_subtitles` table, and an empty SQLite database failed partway through its migrations.
+  Existing databases are not changed. CI now boots the image against both before publishing.
+- **Scheduled jobs are set up on first start.** Library sync, cleanup, statistics, retry and the
+  other default jobs were never enabled. Jobs you switched off stay off; jobs that were never
+  switched on or off are enabled on the next start.
+- **The Movies and TV Shows pages unlock when you add a Radarr or Sonarr instance** in Settings,
+  and posters load for instances configured that way.
+
 ## [3.0.0] - 2026-07-06
 
 Major release. 33 new features and 102+ fixes since v2.5.0. This is a substantial
