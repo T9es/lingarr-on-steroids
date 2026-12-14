@@ -23,16 +23,6 @@
                     @click="setActiveTab('blocked')">
                     {{ translate('translations.tabBlocked') }}
                 </button>
-                <button
-                    class="px-6 py-3 font-medium transition-colors"
-                    :class="
-                        activeTab === 'uploadWorkspace'
-                            ? 'border-accent text-accent border-b-2'
-                            : 'text-secondary-content hover:text-primary-content'
-                    "
-                    @click="setActiveTab('uploadWorkspace')">
-                    {{ translate('navigation.uploadWorkspace') }}
-                </button>
             </div>
 
             <!-- List Tab Content -->
@@ -563,9 +553,6 @@
                 <BlockedMediaTab :active="activeTab === 'blocked'" />
             </div>
 
-            <div v-if="hasOpenedUploadWorkspaceTab" v-show="activeTab === 'uploadWorkspace'">
-                <UploadWorkspaceTab />
-            </div>
 
             <!-- Logs Modal -->
             <div
@@ -666,7 +653,6 @@ import BadgeComponent from '@/components/common/BadgeComponent.vue'
 import PageLayout from '@/components/layout/PageLayout.vue'
 import CheckboxComponent from '@/components/common/CheckboxComponent.vue'
 import TestIcon from '@/components/icons/TestIcon.vue'
-import UploadWorkspaceTab from '@/components/features/upload-workspace/UploadWorkspaceTab.vue'
 import BlockedMediaTab from '@/components/features/blocked-media/BlockedMediaTab.vue'
 import CompletedTranslationCompareModal from '@/components/features/translation-compare/CompletedTranslationCompareModal.vue'
 import { useRouter } from 'vue-router'
@@ -692,11 +678,10 @@ const failedCompareModalOpen = ref(false)
 const selectedFailedRequestId = ref<number | null>(null)
 const REQUEST_RENDER_PAGE_SIZE = 50
 
-type TranslationTab = 'list' | 'blocked' | 'uploadWorkspace'
+type TranslationTab = 'list' | 'blocked'
 
 const activeTab = ref<TranslationTab>('list')
 const hasOpenedBlockedTab = ref(false)
-const hasOpenedUploadWorkspaceTab = ref(false)
 
 const translationRequests: ComputedRef<IPagedResult<ITranslationRequest>> = computed(
     () => translationRequestStore.getTranslationRequests
@@ -764,9 +749,6 @@ function setActiveTab(tab: TranslationTab) {
     activeTab.value = tab
     if (tab === 'blocked') {
         hasOpenedBlockedTab.value = true
-    }
-    if (tab === 'uploadWorkspace') {
-        hasOpenedUploadWorkspaceTab.value = true
     }
 }
 

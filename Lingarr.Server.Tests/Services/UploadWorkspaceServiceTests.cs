@@ -220,6 +220,51 @@ public class UploadWorkspaceServiceTests
         Assert.Equal(UploadBatchFileStatus.Failed, unreadable.Status);
     }
 
+    [Theory]
+    [InlineData(true, false, false)] // default unchanged: the file's own choice stays
+    [InlineData(false, true, false)] // default switched off: the file follows
+    public async Task UpdateBatchAsync_PushesTheRemuxDefaultToFiles_OnlyWhenItChanged(
+        bool requestedDefault,
+        bool fileChoice,
+        bool expectedEmbed)
+    {
+        await using var context = BuildContext();
+
+        var batch = new UploadBatch
+        {
+            Name = "Upload Batch",
+            TargetLanguage = "pl",
+            StoragePath = "/uploads/batch-remux",
+            DefaultRemuxEnabled = true,
+            Status = UploadBatchStatus.Ready
+        };
+        var file = SubtitleFile(batch, "movie.mkv", UploadBatchFileStatus.Ready, "en");
+        file.FileKind = UploadBatchFileKind.Media;
+        file.SelectedEmbeddedStreamIndex = 2;
+        file.EmbedTranslatedSubtitle = fileChoice;
+        batch.Files.Add(file);
+        context.UploadBatches.Add(batch);
+        await context.SaveChangesAsync();
+
+        var service = new UploadWorkspaceService(
+            context,
+            Mock.Of<ISettingService>(),
+            Mock.Of<ISubtitleService>(),
+            Mock.Of<ISubtitleExtractionService>(),
+            new Lazy<ITranslationRequestService>(Mock.Of<ITranslationRequestService>),
+            NullLogger<UploadWorkspaceService>.Instance);
+
+        await service.UpdateBatchAsync(batch.Id, new UpdateUploadBatchRequest
+        {
+            Name = batch.Name,
+            TargetLanguage = "de",
+            DefaultRemuxEnabled = requestedDefault
+        });
+
+        var updated = await context.UploadBatchFiles.SingleAsync();
+        Assert.Equal(expectedEmbed, updated.EmbedTranslatedSubtitle);
+    }
+
     private static UploadBatchFile SubtitleFile(
         UploadBatch batch,
         string fileName,

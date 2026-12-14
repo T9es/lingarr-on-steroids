@@ -22,6 +22,11 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/pages/TranslationPage.vue')
     },
     {
+        name: 'upload',
+        path: '/upload',
+        component: () => import('@/pages/UploadPage.vue')
+    },
+    {
         name: 'translation-test',
         path: '/translation-test',
         component: () => import('@/pages/TranslationTestPage.vue')
@@ -62,9 +67,9 @@ const routes: RouteRecordRaw[] = [
                 redirect: { name: 'integration-settings' }
             },
             {
-                name: 'upload-workspace-settings',
+                // the upload settings live on the Upload page now
                 path: 'upload-workspace',
-                component: () => import('@/pages/settings/UploadWorkspacePage.vue')
+                redirect: { name: 'upload' }
             },
             {
                 name: 'tasks-settings',

@@ -156,7 +156,9 @@ const service = (http: AxiosStatic, resource = '/api/uploadworkspace'): IUploadW
 
         completeChunkSession(batchId: number, uploadId: string): Promise<IUploadBatch> {
             return new Promise((resolve, reject) => {
-                http.post(`${batchesResource}/${batchId}/files/chunked/${encodeURIComponent(uploadId)}/complete`)
+                http.post(
+                    `${batchesResource}/${batchId}/files/chunked/${encodeURIComponent(uploadId)}/complete`
+                )
                     .then((response: AxiosResponse<IUploadBatch>) => resolve(response.data))
                     .catch((error: AxiosError) => reject(toRejection(error)))
             })
@@ -164,7 +166,9 @@ const service = (http: AxiosStatic, resource = '/api/uploadworkspace'): IUploadW
 
         cancelChunkSession(batchId: number, uploadId: string): Promise<void> {
             return new Promise((resolve, reject) => {
-                http.delete(`${batchesResource}/${batchId}/files/chunked/${encodeURIComponent(uploadId)}`)
+                http.delete(
+                    `${batchesResource}/${batchId}/files/chunked/${encodeURIComponent(uploadId)}`
+                )
                     .then(() => resolve())
                     .catch((error: AxiosError) => reject(toRejection(error)))
             })
@@ -192,7 +196,12 @@ const service = (http: AxiosStatic, resource = '/api/uploadworkspace'): IUploadW
                             return
                         }
 
-                        const progress = toProgressSnapshot(event, startedAt, lastLoaded, lastMeasuredAt)
+                        const progress = toProgressSnapshot(
+                            event,
+                            startedAt,
+                            lastLoaded,
+                            lastMeasuredAt
+                        )
                         lastLoaded = progress.loaded
                         lastMeasuredAt = progress.measuredAt
                         onProgress(progress.snapshot)
@@ -223,9 +232,9 @@ const service = (http: AxiosStatic, resource = '/api/uploadworkspace'): IUploadW
             })
         },
 
-        startBatch<T = number>(batchId: number): Promise<T> {
+        startBatch<T = number>(batchId: number, onlyUnfinished = false): Promise<T> {
             return new Promise((resolve, reject) => {
-                http.post(`${batchesResource}/${batchId}/start`)
+                http.post(`${batchesResource}/${batchId}/start?onlyUnfinished=${onlyUnfinished}`)
                     .then((response: AxiosResponse<T>) => resolve(response.data))
                     .catch((error: AxiosError) => reject(toRejection(error)))
             })

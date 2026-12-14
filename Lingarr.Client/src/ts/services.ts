@@ -276,7 +276,7 @@ export interface IUploadWorkspaceService {
         fileId: number,
         request: IUpdateUploadBatchFileRequest
     ): Promise<IUploadBatchFile>
-    startBatch<T = number>(batchId: number): Promise<T>
+    startBatch<T = number>(batchId: number, onlyUnfinished?: boolean): Promise<T>
     cancelBatch<T = boolean>(batchId: number): Promise<T>
     listArtifacts(batchId: number, fileId?: number): Promise<IUploadArtifact[]>
     downloadArtifact(artifactId: number): Promise<Blob>

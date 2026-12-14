@@ -11,12 +11,12 @@
     "subtitle": "Untertitel",
     "integrity": "Integrität",
     "automation": "Automatisierung",
-    "uploadWorkspace": "Upload-Arbeitsbereich",
     "tasks": "Aufgaben",
     "logs": "Protokolle",
     "help": "Hilfe",
     "onboarding": "Einrichtungsassistent",
-    "about": "Über Lingarr"
+    "about": "Über Lingarr",
+    "upload": "Upload"
   },
   "embedded": {
     "title": "Eingebettete Untertitel",
@@ -1032,5 +1032,54 @@
     "queued": "Eingereiht: {count}",
     "nothingToDo": "Nichts mehr zu übersetzen",
     "translateFailed": "Konnte nicht eingereiht werden"
+  },
+  "upload": {
+    "settings": "Upload-Einstellungen",
+    "dropTitle": "Untertitel- oder Videodateien hier ablegen",
+    "chooseFiles": "Dateien auswählen",
+    "translateInto": "Übersetzen in",
+    "chooseLanguage": "Sprache wählen",
+    "embed": "Untertitel in das Video einfügen",
+    "uploadFailed": "Der Upload ist fehlgeschlagen.",
+    "actionFailed": "Das hat nicht funktioniert.",
+    "keptUntil": "wird bis {date} aufbewahrt",
+    "andMore": "{name} und {count} weitere",
+    "translateFiles": "Dateien übersetzen: {count}",
+    "translateAgain": "Erneut übersetzen",
+    "deleteConfirm": "„{name}“ mit den hochgeladenen und übersetzten Dateien löschen?",
+    "deleteOutputConfirm": "Datei „{name}“ löschen?",
+    "subtitleTrack": "Untertitelspur",
+    "noTrack": "Keine ausgewählt",
+    "fileLanguage": "Sprache in der Datei",
+    "notDetected": "Nicht erkannt",
+    "skip": "Diese Datei überspringen",
+    "checkAgain": "Erneut prüfen",
+    "download": "Herunterladen",
+    "options": "Optionen",
+    "storageRoot": "Ordner für Uploads",
+    "retentionDays": "Uploads aufbewahren (Tage)",
+    "maxFiles": "Höchstzahl Dateien pro Upload",
+    "maxFileSize": "Größte Datei (GB)",
+    "reservedWorkers": "Für Uploads reservierte Worker",
+    "saved": "Gespeichert",
+    "status": {
+      "uploaded": "Hochgeladen",
+      "needsChoice": "Auswahl nötig",
+      "ready": "Bereit",
+      "queued": "Eingereiht",
+      "translating": "Wird übersetzt",
+      "done": "Übersetzt",
+      "failed": "Fehlgeschlagen",
+      "cancelled": "Abgebrochen",
+      "skipped": "Übersprungen"
+    },
+    "problem": {
+      "noTextTracks": "Keine Text-Untertitelspur in diesem Video gefunden. Bilduntertitel (PGS, VobSub) können hier nicht übersetzt werden; lade stattdessen eine Untertiteldatei hoch.",
+      "sameLanguage": "Die Datei ist bereits in der Zielsprache.",
+      "chooseTrack": "Wähle die Untertitelspur, die übersetzt werden soll.",
+      "chooseLanguage": "Wähle die Sprache dieser Datei.",
+      "failed": "Diese Datei konnte nicht übersetzt werden."
+    },
+    "original": "Original"
   }
 }

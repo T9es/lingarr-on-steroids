@@ -11,12 +11,12 @@
     "subtitle": "Subtítulos",
     "integrity": "Integridad",
     "automation": "Automatización",
-    "uploadWorkspace": "Espacio de carga",
     "tasks": "Tareas",
     "logs": "Registros",
     "help": "Ayuda",
     "onboarding": "Asistente de configuración",
-    "about": "Acerca de Lingarr"
+    "about": "Acerca de Lingarr",
+    "upload": "Subir"
   },
   "embedded": {
     "title": "Subtítulos incrustados",
@@ -1032,5 +1032,54 @@
     "queued": "En cola: {count}",
     "nothingToDo": "No queda nada por traducir",
     "translateFailed": "No se pudo poner en cola"
+  },
+  "upload": {
+    "settings": "Ajustes de subida",
+    "dropTitle": "Suelta aquí archivos de subtítulos o vídeo",
+    "chooseFiles": "Elegir archivos",
+    "translateInto": "Traducir a",
+    "chooseLanguage": "Elige un idioma",
+    "embed": "Añadir el subtítulo al vídeo",
+    "uploadFailed": "La subida ha fallado.",
+    "actionFailed": "No ha funcionado.",
+    "keptUntil": "se guarda hasta el {date}",
+    "andMore": "{name} y {count} más",
+    "translateFiles": "Traducir archivos: {count}",
+    "translateAgain": "Traducir de nuevo",
+    "deleteConfirm": "¿Eliminar “{name}” con sus archivos subidos y traducidos?",
+    "deleteOutputConfirm": "¿Eliminar el archivo “{name}”?",
+    "subtitleTrack": "Pista de subtítulos",
+    "noTrack": "Ninguna",
+    "fileLanguage": "Idioma del archivo",
+    "notDetected": "No detectado",
+    "skip": "Omitir este archivo",
+    "checkAgain": "Comprobar de nuevo",
+    "download": "Descargar",
+    "options": "Opciones",
+    "storageRoot": "Carpeta de subidas",
+    "retentionDays": "Conservar las subidas (días)",
+    "maxFiles": "Máximo de archivos por subida",
+    "maxFileSize": "Tamaño máximo de archivo (GB)",
+    "reservedWorkers": "Procesos reservados para subidas",
+    "saved": "Guardado",
+    "status": {
+      "uploaded": "Subido",
+      "needsChoice": "Falta elegir",
+      "ready": "Listo",
+      "queued": "En cola",
+      "translating": "Traduciendo",
+      "done": "Traducido",
+      "failed": "Error",
+      "cancelled": "Cancelado",
+      "skipped": "Omitido"
+    },
+    "problem": {
+      "noTextTracks": "No hay pistas de subtítulos de texto en este vídeo. Los subtítulos de imagen (PGS, VobSub) no se pueden traducir aquí; sube un archivo de subtítulos.",
+      "sameLanguage": "El archivo ya está en el idioma de destino.",
+      "chooseTrack": "Elige qué pista de subtítulos traducir.",
+      "chooseLanguage": "Elige el idioma de este archivo.",
+      "failed": "No se pudo traducir este archivo."
+    },
+    "original": "Original"
   }
 }

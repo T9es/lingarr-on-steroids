@@ -129,11 +129,14 @@ public class UploadWorkspaceService : IUploadWorkspaceService, IUploadWorkspaceC
         batch.Name = request.Name.Trim();
         batch.TargetLanguage = NormalizeLanguage(request.TargetLanguage)
             ?? throw new InvalidOperationException("Target language is required.");
+        // Only a changed default is pushed down; renaming or retargeting keeps per-file choices.
+        var isRemuxDefaultChanged = batch.DefaultRemuxEnabled != request.DefaultRemuxEnabled;
         batch.DefaultRemuxEnabled = request.DefaultRemuxEnabled;
 
         foreach (var file in batch.Files)
         {
-            if (file.FileKind == UploadBatchFileKind.Media &&
+            if (isRemuxDefaultChanged &&
+                file.FileKind == UploadBatchFileKind.Media &&
                 file.Status is (UploadBatchFileStatus.Uploaded or
                     UploadBatchFileStatus.NeedsConfiguration or
                     UploadBatchFileStatus.Ready or
