@@ -4792,7 +4792,8 @@ public class TranslationJobTests : IDisposable
     private TranslationJob BuildStateTransitionJob(
         ITranslationRequestService translationRequestService,
         IProgressService progressService,
-        ITranslationCheckpointService? translationCheckpointService = null)
+        ITranslationCheckpointService? translationCheckpointService = null,
+        ISubtitleExtractionService? extractionService = null)
     {
         return new TranslationJob(
             NullLogger<TranslationJob>.Instance,
@@ -4805,7 +4806,7 @@ public class TranslationJobTests : IDisposable
             Mock.Of<ITranslationServiceFactory>(),
             translationRequestService,
             Mock.Of<IBatchFallbackService>(),
-            Mock.Of<ISubtitleExtractionService>(),
+            extractionService ?? Mock.Of<ISubtitleExtractionService>(),
             Mock.Of<ITranslationCancellationService>(),
             Mock.Of<IMediaStateService>(),
             Mock.Of<ICustomMediaStateService>(),
@@ -4816,6 +4817,64 @@ public class TranslationJobTests : IDisposable
             _embeddedSubtitleCacheService,
             Mock.Of<IUploadWorkspaceService>(),
             translationCheckpointService);
+    }
+
+    [Fact]
+    public async Task TryExtractCustomSourceSubtitle_ReportsTheEmbeddedTrackItUsed()
+    {
+        var source = new CustomSource
+        {
+            Name = "Folder",
+            SourceType = CustomSourceType.MovieRoot,
+            RootPath = _tempDirectory
+        };
+        var item = new CustomMediaItem
+        {
+            CustomSourceId = 0,
+            CustomSource = source,
+            ItemKind = CustomMediaItemKind.Movie,
+            Title = "Clip",
+            FileName = "clip.mkv",
+            Path = Path.Combine(_tempDirectory, "clip.mkv"),
+            RelativePath = "clip.mkv"
+        };
+        _dbContext.CustomMediaItems.Add(item);
+        await _dbContext.SaveChangesAsync();
+
+        var track = new EmbeddedSubtitle
+        {
+            StreamIndex = 2,
+            Language = "eng",
+            CodecName = "subrip",
+            IsTextBased = true
+        };
+        var extractedPath = Path.Combine(_tempDirectory, "clip.eng.srt");
+        var extraction = new Mock<ISubtitleExtractionService>();
+        extraction.Setup(service => service.ProbeEmbeddedSubtitles(item.Path))
+            .ReturnsAsync([track]);
+        extraction.Setup(service => service.ExtractSubtitle(item.Path, 2, _tempDirectory, "subrip", "eng"))
+            .ReturnsAsync(extractedPath);
+        var job = BuildStateTransitionJob(
+            Mock.Of<ITranslationRequestService>(),
+            Mock.Of<IProgressService>(),
+            extractionService: extraction.Object);
+
+        var result = await job.TryExtractCustomSourceSubtitleAsync(
+            new TranslationRequest
+            {
+                Title = item.Title,
+                SourceLanguage = "en",
+                TargetLanguage = "pl",
+                MediaType = MediaType.Movie,
+                Status = TranslationStatus.InProgress,
+                CustomMediaItemId = item.Id,
+                SourceSnapshotStreamIndex = 2
+            },
+            CancellationToken.None);
+
+        Assert.Equal(extractedPath, result.Path);
+        Assert.Same(track, result.Track);
+        Assert.True(TranslationJob.ShouldUseEmbeddedSourceSubtitle(result.Path, result.Track));
     }
 
     private TranslationJob BuildUnsafeKillJob(Mock<IMediaSubtitleProcessor> mediaSubtitleProcessorMock)
