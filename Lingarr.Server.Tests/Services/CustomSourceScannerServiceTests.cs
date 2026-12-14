@@ -89,6 +89,40 @@ public class CustomSourceScannerServiceTests : IDisposable
         Assert.NotNull(await context.Movies.FindAsync(libraryMovie.Id));
     }
 
+    [Fact]
+    public async Task ScanSourceAsync_EvaluatesNewItemsAndLeavesSettledOnesAloneUnlessAsked()
+    {
+        Directory.CreateDirectory(_rootDirectory);
+        await File.WriteAllTextAsync(Path.Combine(_rootDirectory, "Movie.mkv"), "movie");
+        await using var context = BuildContext();
+        context.CustomSources.Add(new CustomSource
+        {
+            Id = 1,
+            Name = "Movies",
+            SourceType = CustomSourceType.MovieRoot,
+            RootPath = _rootDirectory
+        });
+        await context.SaveChangesAsync();
+
+        var stateService = new Mock<ICustomMediaStateService>();
+        stateService
+            .Setup(state => state.UpdateStateAsync(It.IsAny<CustomMediaItem>(), It.IsAny<bool>()))
+            .Callback((CustomMediaItem item, bool _) => item.TranslationState = TranslationState.Pending)
+            .ReturnsAsync(TranslationState.Pending);
+        var service = CreateService(context, stateService.Object);
+
+        await service.ScanSourceAsync(1);
+        await service.ScanSourceAsync(1);
+        stateService.Verify(
+            state => state.UpdateStateAsync(It.IsAny<CustomMediaItem>(), It.IsAny<bool>()),
+            Times.Once);
+
+        await service.ScanSourceAsync(1, evaluateAll: true);
+        stateService.Verify(
+            state => state.UpdateStateAsync(It.IsAny<CustomMediaItem>(), It.IsAny<bool>()),
+            Times.Exactly(2));
+    }
+
     private static LingarrDbContext BuildContext()
     {
         var options = new DbContextOptionsBuilder<LingarrDbContext>()
@@ -97,12 +131,15 @@ public class CustomSourceScannerServiceTests : IDisposable
         return new LingarrDbContext(options);
     }
 
-    private static CustomSourceScannerService CreateService(LingarrDbContext context)
+    private static CustomSourceScannerService CreateService(
+        LingarrDbContext context,
+        ICustomMediaStateService? stateService = null)
     {
         return new CustomSourceScannerService(
             context,
             new DirectoryService(),
             Mock.Of<ISettingService>(),
+            stateService ?? Mock.Of<ICustomMediaStateService>(),
             NullLogger<CustomSourceScannerService>.Instance);
     }
 
