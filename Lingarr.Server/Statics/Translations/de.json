@@ -11,7 +11,6 @@
     "subtitle": "Untertitel",
     "integrity": "Integrität",
     "automation": "Automatisierung",
-    "customSources": "Benutzerdefinierte Quellen",
     "uploadWorkspace": "Upload-Arbeitsbereich",
     "tasks": "Aufgaben",
     "logs": "Protokolle",
@@ -423,12 +422,13 @@
     "statusPending": "Ausstehend",
     "unsavedChanges": "Sie haben ungespeicherte Änderungen",
     "updateAvailable": "Update {version} ist verfügbar",
-    "waitFewMinutes": "Warten Sie ein paar Minuten, bis die Anwendung Ihre Medien gesammelt hat"
+    "waitFewMinutes": "Warten Sie ein paar Minuten, bis die Anwendung Ihre Medien gesammelt hat",
+    "delete": "Löschen"
   },
   "settings": {
     "integrations": {
       "title": "Integrationen",
-      "description": "Konfigurieren Sie die Einstellungen für Radarr- und Sonarr-Integrationen.",
+      "description": "Verbinde Radarr und Sonarr oder gib Lingarr einen Ordner mit Videos.",
       "radarrHeader": "Radarr-Einstellungen:",
       "radarrAddress": "Adresse",
       "radarrAddressError": "Bitte geben Sie eine gültige URL ein (z.B. http://localhost:3000 oder https://api.beispiel.com)",
@@ -998,5 +998,39 @@
     "translationSettingsDesc": "Stellen Sie Stapelübersetzung und Untertitelverarbeitung ein",
     "setupComplete": "Einrichtung abgeschlossen",
     "setupCompleteDesc": "Sie sind bereit, mit der Übersetzung zu beginnen"
+  },
+  "folders": {
+    "folder": "Ordner",
+    "folders": "Ordner",
+    "librarySource": "Bibliotheksquelle",
+    "addFolder": "Ordner hinzufügen",
+    "newFolder": "Neuer Ordner",
+    "name": "Name",
+    "contains": "Enthält",
+    "kindMovies": "Filme",
+    "kindShows": "Serien",
+    "path": "Pfad auf dem Server",
+    "browse": "Durchsuchen",
+    "recursive": "Unterordner einbeziehen",
+    "includeInAutomation": "Neue Videos automatisch übersetzen",
+    "enabled": "Diesen Ordner regelmäßig scannen",
+    "automationOn": "Automatische Übersetzung an",
+    "automationOff": "Automatische Übersetzung aus",
+    "scanNow": "Jetzt scannen",
+    "scanning": "Wird gescannt…",
+    "notScanned": "Noch nicht gescannt",
+    "videoCount": "Videos: {count}",
+    "translatedCount": "übersetzt: {count}",
+    "failedCount": "fehlgeschlagen: {count}",
+    "lastScan": "Letzter Scan {time}",
+    "deleteConfirm": "Ordnerquelle „{name}“ entfernen? Deine Dateien bleiben erhalten.",
+    "saveFailed": "Der Ordner konnte nicht gespeichert werden.",
+    "manage": "Ordner verwalten",
+    "empty": "Noch keine Videos gefunden. Scanne den Ordner unter Integrationen.",
+    "noMatches": "Keine Treffer für deine Suche.",
+    "recreate": "Neu erstellen",
+    "queued": "Eingereiht: {count}",
+    "nothingToDo": "Nichts mehr zu übersetzen",
+    "translateFailed": "Konnte nicht eingereiht werden"
   }
 }

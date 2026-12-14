@@ -11,7 +11,6 @@
     "subtitle": "Sous-titres",
     "integrity": "Intégrité",
     "automation": "Automatisation",
-    "customSources": "Sources personnalisées",
     "uploadWorkspace": "Espace de téléversement",
     "tasks": "Tâches",
     "logs": "Journaux",
@@ -423,12 +422,13 @@
     "statusPending": "En attente",
     "unsavedChanges": "Vous avez des modifications non enregistrées",
     "updateAvailable": "La mise à jour {version} est disponible",
-    "waitFewMinutes": "Attendez quelques minutes pour que l'application collecte vos médias"
+    "waitFewMinutes": "Attendez quelques minutes pour que l'application collecte vos médias",
+    "delete": "Supprimer"
   },
   "settings": {
     "integrations": {
       "title": "Intégrations",
-      "description": "Configurez les paramètres pour les intégrations Radarr et Sonarr.",
+      "description": "Connectez Radarr et Sonarr, ou indiquez à Lingarr un dossier de vidéos.",
       "radarrHeader": "Paramètres Radarr :",
       "radarrAddress": "Adresse",
       "radarrAddressError": "Veuillez entrer une URL valide (ex: http://localhost:3000 ou https://api.exemple.com)",
@@ -998,5 +998,39 @@
     "translationSettingsDesc": "Configurez la traduction par lots et le traitement des sous-titres",
     "setupComplete": "Configuration terminée",
     "setupCompleteDesc": "Vous êtes prêt à commencer à traduire"
+  },
+  "folders": {
+    "folder": "Dossier",
+    "folders": "Dossiers",
+    "librarySource": "Source de la bibliothèque",
+    "addFolder": "Ajouter un dossier",
+    "newFolder": "Nouveau dossier",
+    "name": "Nom",
+    "contains": "Contient",
+    "kindMovies": "Films",
+    "kindShows": "Séries",
+    "path": "Chemin sur le serveur",
+    "browse": "Parcourir",
+    "recursive": "Inclure les sous-dossiers",
+    "includeInAutomation": "Traduire automatiquement les nouvelles vidéos",
+    "enabled": "Analyser ce dossier régulièrement",
+    "automationOn": "Traduction automatique activée",
+    "automationOff": "Traduction automatique désactivée",
+    "scanNow": "Analyser",
+    "scanning": "Analyse en cours…",
+    "notScanned": "Pas encore analysé",
+    "videoCount": "Vidéos : {count}",
+    "translatedCount": "traduites : {count}",
+    "failedCount": "échecs : {count}",
+    "lastScan": "Dernière analyse {time}",
+    "deleteConfirm": "Supprimer la source « {name} » ? Vos fichiers restent en place.",
+    "saveFailed": "Impossible d’enregistrer le dossier.",
+    "manage": "Gérer les dossiers",
+    "empty": "Aucune vidéo trouvée. Lancez une analyse depuis Intégrations.",
+    "noMatches": "Aucun résultat pour cette recherche.",
+    "recreate": "Recréer",
+    "queued": "Mis en file : {count}",
+    "nothingToDo": "Rien à traduire",
+    "translateFailed": "Mise en file impossible"
   }
 }
