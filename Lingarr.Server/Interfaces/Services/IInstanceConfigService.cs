@@ -11,6 +11,11 @@ public interface IInstanceConfigService
     /// are collapsed to the first entry.
     /// </summary>
     Task<List<InstanceConfig>> GetSonarrConfigs();
+
+    /// <summary>
+    /// Returns every configured Radarr instance, falling back to the legacy single instance
+    /// </summary>
+    Task<List<InstanceConfig>> GetRadarrConfigs();
 }
 
 public record InstanceConfig(string Url, string ApiKey, string InstanceId);
