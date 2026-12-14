@@ -90,7 +90,7 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
             return false;
         }
         var allSubtitles = await _subtitleService.GetAllSubtitles(media.Path);
-        var knownGeneratedPaths = await GetKnownGeneratedSubtitlePathsAsync(media.Id, mediaType);
+        var knownGeneratedPaths = await GetKnownGeneratedSubtitlePathsAsync(_dbContext, media.Id, mediaType);
         var matchingSubtitles = MediaSubtitleMatcher.FilterMatchingSubtitles(
             media.FileName,
             allSubtitles,
@@ -552,30 +552,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
         int? maxTranslationsToQueue = null,
         bool forceRequeue = false)
     {
-        return await ProcessMediaForceAsync(
-            media,
-            mediaType,
-            forceProcess,
-            forceTranslation,
-            forcePriority,
-            queueTranslations,
-            maxTranslationsToQueue,
-            new List<SubtitleIntegrityFinding>(),
-            forceRequeue);
-    }
-
-    /// <inheritdoc />
-    public async Task<int> ProcessMediaForceAsync(
-        IMedia media,
-        MediaType mediaType,
-        bool forceProcess,
-        bool forceTranslation,
-        bool forcePriority,
-        bool queueTranslations,
-        int? maxTranslationsToQueue,
-        ICollection<SubtitleIntegrityFinding> integrityFindings,
-        bool forceRequeue = false)
-    {
         return await ProcessMediaForceCoreAsync(
             media,
             mediaType,
@@ -584,7 +560,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
             forcePriority,
             queueTranslations,
             maxTranslationsToQueue,
-            integrityFindings,
             targetLanguageFilter: null,
             forceRequeue: forceRequeue);
     }
@@ -608,7 +583,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
             forcePriority,
             queueTranslations,
             maxTranslationsToQueue,
-            new List<SubtitleIntegrityFinding>(),
             [targetLanguage]);
     }
 
@@ -620,7 +594,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
         bool forcePriority,
         bool queueTranslations,
         int? maxTranslationsToQueue,
-        ICollection<SubtitleIntegrityFinding> integrityFindings,
         IReadOnlyCollection<string>? targetLanguageFilter,
         bool forceRequeue = false)
     {
@@ -633,7 +606,7 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
         var matchingSubtitles = MediaSubtitleMatcher.FilterMatchingSubtitles(
             media.FileName,
             allSubtitles,
-            await GetKnownGeneratedSubtitlePathsAsync(media.Id, mediaType));
+            await GetKnownGeneratedSubtitlePathsAsync(_dbContext, media.Id, mediaType));
 
         _logger.LogDebug(
             "ProcessMediaForceAsync for {FileName}: Found {AllCount} subtitles in directory, {MatchCount} matching media file",
@@ -654,7 +627,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                 forcePriority,
                 queueTranslations,
                 maxTranslationsToQueue,
-                integrityFindings,
                 forceRequeue);
         }
 
@@ -699,7 +671,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
             forcePriority,
             queueTranslations,
             maxTranslationsToQueue,
-            integrityFindings,
             forceRequeue);
         // return 0;
     }
@@ -719,13 +690,12 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
         bool forcePriority = false,
         bool queueTranslations = true,
         int? maxTranslationsToQueue = null,
-        ICollection<SubtitleIntegrityFinding>? integrityFindings = null,
         bool forceRequeue = false,
         bool allowEmbeddedFallback = true)
     {
         var existingLanguages = ExtractLanguageCodes(subtitles);
         var knownForcedDialogueGeneratedPaths =
-            await GetKnownForcedDialogueGeneratedSubtitlePathsAsync(media.Id, mediaType);
+            await GetKnownForcedDialogueGeneratedSubtitlePathsAsync(_dbContext, media.Id, mediaType);
         var translationsQueued = 0;
 
         _logger.LogDebug(
@@ -796,31 +766,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                             targetLanguage))
                         .ToList();
 
-                if (!forceTranslation)
-                {
-                    foreach (var targetLanguage in languagesToTranslate)
-                    {
-                        if (isAutoMode &&
-                            SubtitleLanguageHelper.LanguageMatches(sourceLanguage, targetLanguage))
-                        {
-                            continue;
-                        }
-
-                        AddIntegrityFinding(
-                            integrityFindings,
-                            media,
-                            mediaType,
-                            sourceLanguage,
-                            targetLanguage,
-                            $"Missing required output format(s): {string.Join(", ", requiredOutputFormats)}.",
-                            resolvedExternalSource.Snapshot,
-                            sourceSubtitle.Path,
-                            SelectMainTargetSubtitle(
-                                subtitles,
-                                targetLanguage,
-                                knownForcedDialogueGeneratedPaths));
-                    }
-                }
                 
                 // Check integrity of existing target subtitles and add corrupt ones for re-translation
                 var foundCorruption = false;
@@ -844,22 +789,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                     {
                         foundCorruption = true;
                         languagesToTranslate = languagesToTranslate.Union(staleTargets).ToList();
-                        foreach (var targetLanguage in staleTargets)
-                        {
-                            AddIntegrityFinding(
-                                integrityFindings,
-                                media,
-                                mediaType,
-                                sourceLanguage,
-                                targetLanguage,
-                                "Target subtitle was translated from an older or different selected source.",
-                                resolvedExternalSource.Snapshot,
-                                sourceSubtitle.Path,
-                                SelectMainTargetSubtitle(
-                                    subtitles,
-                                    targetLanguage,
-                                    knownForcedDialogueGeneratedPaths));
-                        }
 
                         _logger.LogInformation(
                             "Detected stale target subtitles for {FileName}: {Targets}. Scheduling re-translation.",
@@ -894,17 +823,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                                 _logger.LogWarning(
                                     "Integrity check failed for {TargetLang} subtitle: {Path} - scheduling re-translation",
                                     targetLang, targetSubtitle.Path);
-                                AddIntegrityFinding(
-                                    integrityFindings,
-                                    media,
-                                    mediaType,
-                                    sourceLanguage,
-                                    targetLang,
-                                    integrityResult.Reason,
-                                    resolvedExternalSource.Snapshot,
-                                    sourceSubtitle.Path,
-                                    targetSubtitle,
-                                    integrityResult);
                                 corruptLanguages.Add(targetLang);
                             }
                         }
@@ -985,7 +903,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                             media.FileName,
                             sourceLanguage,
                             targetLanguage);
-                        MarkIntegrityFindingQueued(integrityFindings, media, mediaType, targetLanguage);
                         continue;
                     }
                     if (!forcePriority && !forceProcess &&
@@ -995,7 +912,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                         _logger.LogInformation(
                             "Skipping enqueue for {FileName} {Source}->{Target}: completed translation request already exists and forcePriority is not set.",
                             media.FileName, sourceLanguage, targetLanguage);
-                        MarkIntegrityFindingQueued(integrityFindings, media, mediaType, targetLanguage);
                         continue;
                     }
 
@@ -1012,7 +928,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                         SourceSubtitleType = SubtitleLanguageHelper.DetermineSubtitleTypeFromFilename(sourceSubtitle.Path),
                         SourceSnapshot = resolvedExternalSource.Snapshot
                     }, forcePriority);
-                    MarkIntegrityFindingQueued(integrityFindings, media, mediaType, targetLanguage);
                     translationsQueued++;
                     _logger.LogInformation(
                         "Initiating translation from |Orange|{sourceLanguage}|/Orange| to |Orange|{targetLanguage}|/Orange| for |Green|{subtitleFile}|/Green|",
@@ -1061,7 +976,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
             forcePriority,
             queueTranslations,
             maxTranslationsToQueue,
-            integrityFindings,
             forceRequeue);
     }
     
@@ -1075,7 +989,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
     /// <param name="forcePriority">If true, forces jobs to use the priority queue</param>
     /// <param name="queueTranslations">If false, reports queueable translations without creating requests.</param>
     /// <param name="maxTranslationsToQueue">Optional maximum number of requests to create.</param>
-    /// <param name="integrityFindings">Optional collection that receives detailed integrity findings.</param>
     /// <param name="forceRequeue">If true, excludes Failed translation requests from the active-request dedupe gate.</param>
     /// <returns>The number of translation requests queued</returns>
     private async Task<int> TryQueueEmbeddedSubtitleTranslation(
@@ -1086,7 +999,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
         bool forcePriority = false,
         bool queueTranslations = true,
         int? maxTranslationsToQueue = null,
-        ICollection<SubtitleIntegrityFinding>? integrityFindings = null,
         bool forceRequeue = false)
     {
         if (media.Path == null)
@@ -1302,7 +1214,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                     forcePriority,
                     queueTranslations,
                     maxTranslationsToQueue,
-                    integrityFindings,
                     forceRequeue,
                     allowEmbeddedFallback: false);
             }
@@ -1478,7 +1389,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                         forcePriority,
                         queueTranslations,
                         maxTranslationsToQueue,
-                        integrityFindings,
                         allowEmbeddedFallback: false);
                 }
 
@@ -1519,9 +1429,9 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
 
         // Get external subtitles to check which target languages already exist and validate them
         var allExternalSubtitles = await _subtitleService.GetAllSubtitles(media.Path!);
-        var knownGeneratedPaths = await GetKnownGeneratedSubtitlePathsAsync(media.Id, mediaType);
+        var knownGeneratedPaths = await GetKnownGeneratedSubtitlePathsAsync(_dbContext, media.Id, mediaType);
         var knownForcedDialogueGeneratedPaths =
-            await GetKnownForcedDialogueGeneratedSubtitlePathsAsync(media.Id, mediaType);
+            await GetKnownForcedDialogueGeneratedSubtitlePathsAsync(_dbContext, media.Id, mediaType);
         var matchingExternalSubtitles = MediaSubtitleMatcher.FilterMatchingSubtitles(
             media.FileName,
             allExternalSubtitles,
@@ -1623,31 +1533,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                         SubtitleLanguageHelper.NormalizeLanguageCode(targetLanguage)))
                 .ToList();
 
-        if (!forceTranslation)
-        {
-            foreach (var targetLanguage in languagesToTranslate)
-            {
-                if (isAutoMode &&
-                    SubtitleLanguageHelper.LanguageMatches(selectedSourceLanguage, targetLanguage))
-                {
-                    continue;
-                }
-
-                AddIntegrityFinding(
-                    integrityFindings,
-                    media,
-                    mediaType,
-                    selectedSourceLanguage,
-                    targetLanguage,
-                    $"Missing required output format(s): {string.Join(", ", requiredOutputFormats)}.",
-                    selectedSourceSnapshot,
-                    null,
-                    SelectMainTargetSubtitle(
-                        matchingExternalSubtitles,
-                        targetLanguage,
-                        knownForcedDialogueGeneratedPaths));
-            }
-        }
 
         // For integrity validation (forceTranslation=false), we need to extract temp source and check existing targets
         string? tempSourcePath = null;
@@ -1674,22 +1559,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
             {
                 foundCorruption = true;
                 languagesToTranslate = languagesToTranslate.Union(staleTargets).ToList();
-                foreach (var targetLanguage in staleTargets)
-                {
-                    AddIntegrityFinding(
-                        integrityFindings,
-                        media,
-                        mediaType,
-                        selectedSourceLanguage,
-                        targetLanguage,
-                        "Target subtitle was translated from an older or different selected embedded source.",
-                        selectedSourceSnapshot,
-                        null,
-                        SelectMainTargetSubtitle(
-                            matchingExternalSubtitles,
-                            targetLanguage,
-                            knownForcedDialogueGeneratedPaths));
-                }
 
                 _logger.LogInformation(
                     "Detected stale embedded target subtitles for {FileName}: {Targets}. Scheduling re-translation.",
@@ -1753,17 +1622,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                                 _logger.LogWarning(
                                     "Integrity check failed for {TargetLang} subtitle: {Path} - scheduling re-translation (embedded source)",
                                     targetLang, targetSubtitle.Path);
-                                AddIntegrityFinding(
-                                    integrityFindings,
-                                    media,
-                                    mediaType,
-                                    selectedSourceLanguage,
-                                    targetLang,
-                                    integrityResult.Reason,
-                                    selectedSourceSnapshot,
-                                    null,
-                                    targetSubtitle,
-                                    integrityResult);
                                 corruptLanguages.Add(targetLang);
                             }
                         }
@@ -1820,7 +1678,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                         media.FileName,
                         selectedSourceLanguage,
                         targetLanguage);
-                    MarkIntegrityFindingQueued(integrityFindings, media, mediaType, targetLanguage);
                     continue;
                 }
                 if (!forcePriority && !forceProcess &&
@@ -1830,7 +1687,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                     _logger.LogInformation(
                         "Skipping embedded enqueue for {FileName} {Source}->{Target}: completed translation request already exists and forcePriority is not set.",
                         media.FileName, selectedSourceLanguage, targetLanguage);
-                    MarkIntegrityFindingQueued(integrityFindings, media, mediaType, targetLanguage);
                     continue;
                 }
 
@@ -1849,7 +1705,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                     IsForcedSubtitle = selectedSubtitle.IsForced,
                     SourceSnapshot = sourceSnapshot
                 }, forcePriority);
-                MarkIntegrityFindingQueued(integrityFindings, media, mediaType, targetLanguage);
                 translationsQueued++;
                 _logger.LogInformation(
                     "Queued embedded subtitle translation from |Orange|{sourceLanguage}|/Orange| to |Orange|{targetLanguage}|/Orange| for |Green|{FileName}|/Green|",
@@ -2165,76 +2020,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
             SubtitleLanguageHelper.DetermineSubtitleType(subtitle));
     }
 
-    private static void AddIntegrityFinding(
-        ICollection<SubtitleIntegrityFinding>? findings,
-        IMedia media,
-        MediaType mediaType,
-        string sourceLanguage,
-        string targetLanguage,
-        string reason,
-        SourceSubtitleSnapshot? sourceSnapshot = null,
-        string? sourcePath = null,
-        Subtitles? targetSubtitle = null,
-        SubtitleIntegrityCheckResult? integrityResult = null)
-    {
-        if (findings == null)
-        {
-            return;
-        }
-
-        var normalizedTarget = SubtitleLanguageHelper.NormalizeLanguageCode(targetLanguage);
-        var targetPath = targetSubtitle?.Path;
-        if (findings.Any(f =>
-                f.MediaId == media.Id &&
-                string.Equals(f.MediaType, mediaType.ToString(), StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(f.TargetLanguage, normalizedTarget, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(f.TargetPath ?? string.Empty, targetPath ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(f.Reason, reason, StringComparison.Ordinal)))
-        {
-            return;
-        }
-
-        findings.Add(new SubtitleIntegrityFinding
-        {
-            MediaId = media.Id,
-            MediaType = mediaType.ToString(),
-            MediaTitle = media.Title,
-            SourceLanguage = SubtitleLanguageHelper.NormalizeLanguageCode(sourceLanguage),
-            TargetLanguage = normalizedTarget,
-            SourceRole = "primary",
-            Reason = reason,
-            SourcePath = sourcePath ?? sourceSnapshot?.SourcePath,
-            TargetPath = targetPath,
-            SourceEntries = integrityResult?.SourceEntryCount,
-            TargetEntries = integrityResult?.TargetEntryCount,
-            MinimumTargetEntries = integrityResult?.MinimumTargetEntryCount,
-            SourceSnapshotType = sourceSnapshot?.SourceType,
-            SourceSnapshotIdentity = sourceSnapshot?.Identity,
-            SourceSnapshotStreamIndex = sourceSnapshot?.StreamIndex
-        });
-    }
-
-    private static void MarkIntegrityFindingQueued(
-        ICollection<SubtitleIntegrityFinding>? findings,
-        IMedia media,
-        MediaType mediaType,
-        string targetLanguage)
-    {
-        if (findings == null)
-        {
-            return;
-        }
-
-        var normalizedTarget = SubtitleLanguageHelper.NormalizeLanguageCode(targetLanguage);
-        foreach (var finding in findings.Where(f =>
-                     f.MediaId == media.Id &&
-                     string.Equals(f.MediaType, mediaType.ToString(), StringComparison.OrdinalIgnoreCase) &&
-                     string.Equals(f.TargetLanguage, normalizedTarget, StringComparison.OrdinalIgnoreCase)))
-        {
-            finding.IsQueued = true;
-        }
-    }
-
 	    /// <summary>
     /// Probes and retrieves embedded subtitles for the currently processing media.
     /// Ensures the database is synced with the file's current state.
@@ -2374,11 +2159,12 @@ query = isSupplemental
         return await query.AnyAsync();
     }
 
-    private async Task<HashSet<string>> GetKnownGeneratedSubtitlePathsAsync(
+    internal static async Task<HashSet<string>> GetKnownGeneratedSubtitlePathsAsync(
+        LingarrDbContext dbContext,
         int mediaId,
         MediaType mediaType)
     {
-        var requests = await _dbContext.TranslationRequests
+        var requests = await dbContext.TranslationRequests
             .AsNoTracking()
             .Where(request => request.WorkloadKind == TranslationWorkloadKind.Library)
             .Where(request => request.MediaId == mediaId && request.MediaType == mediaType)
@@ -2389,11 +2175,12 @@ query = isSupplemental
         return MediaSubtitleMatcher.ExtractGeneratedPaths(requests);
     }
 
-    private async Task<HashSet<string>> GetKnownForcedDialogueGeneratedSubtitlePathsAsync(
+    internal static async Task<HashSet<string>> GetKnownForcedDialogueGeneratedSubtitlePathsAsync(
+        LingarrDbContext dbContext,
         int mediaId,
         MediaType mediaType)
     {
-        var requests = await _dbContext.TranslationRequests
+        var requests = await dbContext.TranslationRequests
             .AsNoTracking()
             .Where(request => request.WorkloadKind == TranslationWorkloadKind.Library)
             .Where(request => request.MediaId == mediaId && request.MediaType == mediaType)
@@ -2782,7 +2569,7 @@ query = isSupplemental
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
-    private static Subtitles? SelectMainTargetSubtitle(
+    internal static Subtitles? SelectMainTargetSubtitle(
         IEnumerable<Subtitles> subtitles,
         string targetLanguage,
         IReadOnlySet<string>? knownGeneratedPrimaryTargetPaths = null)

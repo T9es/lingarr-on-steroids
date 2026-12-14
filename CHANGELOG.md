@@ -21,6 +21,19 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
   A saved instance shows its connection, last sync and webhook URL, with **Sync now** and **Edit**.
 - Form fields and toggles have neutral borders, so themes with a red accent no longer make every
   field look like an error. Path mapping is now linked from Integrations.
+- **Subtitle settings** are four short sections (Source, Scanned, Output files, Checks) with one
+  line of help per option and the rest behind **Details**. The quality gate moved there from Services.
+- **Integrity** has one **Check my library** button. It reads every finished movie and episode and
+  lists what is missing, outdated, incomplete, in the wrong language, badly formatted or built on a
+  bad source. It changes and queues nothing; each row can be translated again, given another source
+  or ignored.
+
+### Removed
+
+- The separate bulk integrity check, subtitle type validation, quality audit and **Apply Safe
+  Settings** tools, with their API endpoints (`/api/media/bulk-integrity-check`,
+  `/api/subtitle/validate-subtitle-type(s)`, `/api/subtitle/quality-audit`,
+  `/api/diagnostics/safety-settings`). ASS repair is still there as **Repair files**.
 
 ### Fixed
 

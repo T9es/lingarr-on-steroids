@@ -361,11 +361,9 @@
       "languageDetection": "Spracherkennung",
       "subtitleLanguageCheck": "Untertitel-Sprachprüfung",
       "subtitleOcr": "Untertitel-OCR",
-      "bulkIntegrityCheck": "Massen-Integritätsprüfung",
       "verifyAssIntegrity": "ASS-Integritätsprüfung",
-      "subtitleTypeValidation": "Untertitel-Typ-Validierung",
-      "subtitleQualityAudit": "Untertitel-Qualitätsprüfung",
-      "webhook": "Webhook-Verarbeitung"
+      "webhook": "Webhook-Verarbeitung",
+      "libraryCheck": "Bibliotheksprüfung"
     }
   },
   "common": {
@@ -831,9 +829,7 @@
       "addParameter": "Parameter hinzufügen"
     },
     "validation": {
-      "description": "Konfigurieren Sie Validierungsregeln für Untertitel. Diese Regeln werden bei der Verarbeitung von Untertiteldateien angewendet. Wenn eine Validierung fehlschlägt, wird die Übersetzung abgebrochen.",
-      "integrityEnabled": "Integritätsvalidierung aktivieren:",
-      "integrityDescription": "Erkennen und Wiederherstellen von teilweisen/korrupten Übersetzungen. Wenn aktiviert, vergleicht Lingarr die Zeilenanzahl vorhandener übersetzter Untertitel mit der Quelle. Wenn weniger Zeilen gefunden wurden (was auf eine fehlgeschlagene Übersetzung hindeutet), wird der Untertitel erneut übersetzt. Nützlich, wenn Übersetzungen durch Abstürze oder API-Fehler unterbrochen wurden."
+      "description": "Konfigurieren Sie Validierungsregeln für Untertitel. Diese Regeln werden bei der Verarbeitung von Untertiteldateien angewendet. Wenn eine Validierung fehlschlägt, wird die Übersetzung abgebrochen."
     },
     "prompt": {
       "title": "System- & Kontext-Prompts",
@@ -899,28 +895,6 @@
       "autoScroll": "Auto-Scroll",
       "enabled": "Aktiviert",
       "disabled": "Deaktiviert"
-    },
-    "integrity": {
-      "title": "Massen-Integritätsprüfung",
-      "description": "Validiert alle Medien im Status Abgeschlossen, um teilweise oder beschaedigte Untertiteluebersetzungen zu erkennen. Standardmaessig werden Funde nur gemeldet und keine Reparaturen eingereiht.",
-      "startButton": "Integritätsprüfung starten",
-      "running": "Prüfe...",
-      "progress": "Fortschritt",
-      "completed": "Integritätsprüfung erfolgreich abgeschlossen!",
-      "stats": {
-        "processed": "Verarbeitet",
-        "valid": "Gültig",
-        "corrupt": "Korrupt",
-        "queued": "In Warteschlange",
-        "total": "Gesamt",
-        "movies": "Filme",
-        "episodes": "Episoden"
-      },
-      "autoQueue": "Reparaturuebersetzungen automatisch einreihen:",
-      "autoQueueDescription": "Fuer reine Berichtsscans deaktiviert lassen. Wenn aktiviert, reiht Lingarr Reparaturen bis zum Limit pro Lauf ein.",
-      "maxAutoQueuePerRun": "Maximale Reparaturen pro Lauf:",
-      "completedReportOnly": "Integritaetspruefung abgeschlossen. Funde wurden gemeldet, ohne Reparaturen einzureihen.",
-      "completedWithQueue": "Integritaetspruefung abgeschlossen. Reparaturuebersetzungen wurden fuer die gemeldeten Funde eingereiht."
     }
   },
   "translationState": {
@@ -1078,16 +1052,13 @@
     }
   },
   "subtitleSelector": {
-    "title": "Untertitelquelle auswählen",
-    "loadingSubtitles": "Untertitel werden geladen...",
-    "stream": "Spur",
-    "incompleteSubtitle": "Dieser Untertitel ist möglicherweise unvollständig (Erzwungen/Nur Zeichen)",
-    "selectSubtitle": "Untertitel auswählen",
-    "selectSubtitleDescription": "Wählen Sie einen Untertitel-Stream zur Verwendung für die Übersetzung:",
-    "extractAndTranslate": "Extrahieren & Übersetzen",
-    "queuing": "Wird eingereiht...",
-    "selected": "Ausgewählt:",
-    "cancel": "Abbrechen"
+    "title": "Quelluntertitel wählen",
+    "none": "Dieses Video hat keine eingebetteten Untertitel.",
+    "forced": "Forced: enthält vielleicht nur fremdsprachige Dialoge.",
+    "sparse": "Sehr wenige Zeilen: vielleicht nur Schilder und Lieder.",
+    "needsOcr": "Bildbasiert: zuerst OCR nötig.",
+    "lines": "{count} Zeilen",
+    "use": "Hieraus übersetzen"
   },
   "contextMenu": {
     "translateTo": "Übersetzen nach ..."
@@ -1191,5 +1162,85 @@
       "failed": "Diese Datei konnte nicht übersetzt werden."
     },
     "original": "Original"
+  },
+  "libraryCheck": {
+    "title": "Bibliothek prüfen",
+    "description": "Sucht bei jedem fertigen Film und jeder Folge nach fehlenden oder fehlerhaften Übersetzungen. Es wird nur gelesen: nichts wird geändert oder eingereiht.",
+    "running": "Prüfe {processed} von {total}…",
+    "checking": "Prüfe…",
+    "stopped": "Die letzte Prüfung wurde vorzeitig beendet. Siehe Protokolle.",
+    "never": "Noch nicht geprüft.",
+    "summary": "Zuletzt geprüft {date}. Einträge: {checked}, Probleme: {count}.",
+    "notCompared": "{count} konnten nicht verglichen werden, da keine Quelle lesbar war.",
+    "unreadable": "{count} konnten nicht gelesen werden; siehe Protokolle.",
+    "noProblems": "Keine Probleme gefunden.",
+    "all": "Alle",
+    "translateAgain": "Neu übersetzen",
+    "translateShown": "Diese neu übersetzen",
+    "queued": "Eingereiht",
+    "chooseSource": "Quelle wählen",
+    "ignore": "Ignorieren",
+    "confirm": "{count} neue Übersetzungen einreihen? Das nutzt deinen Übersetzungsanbieter und kann Geld kosten.",
+    "queuedCount": "Eingereihte Übersetzungen: {count}.",
+    "nothingQueued": "Nichts eingereiht. Es wartet vielleicht schon, oder es gibt keine nutzbare Quelle.",
+    "ignoredCount": "{count} ignoriert.",
+    "restore": "Wieder anzeigen",
+    "failed": "Das hat nicht geklappt. Siehe Protokolle.",
+    "group": {
+      "Missing": {
+        "name": "Fehlt",
+        "hint": "Eine erwartete Übersetzung ist nicht vorhanden."
+      },
+      "Outdated": {
+        "name": "Veraltet",
+        "hint": "Die Quelle wurde nach dem Übersetzen geändert."
+      },
+      "Incomplete": {
+        "name": "Unvollständig",
+        "hint": "Deutlich weniger Zeilen als die Quelle."
+      },
+      "WrongLanguage": {
+        "name": "Falsche Sprache",
+        "hint": "Nicht in der Zielsprache oder unübersetzt."
+      },
+      "Formatting": {
+        "name": "Formatierung",
+        "hint": "Beschädigte Formatierung, Zeichenreste, zusätzliche Zeilen oder unlesbare Datei."
+      },
+      "BadSource": {
+        "name": "Schlechte Quelle",
+        "hint": "Die Quelle selbst ist zu kurz, um richtig zu sein."
+      }
+    },
+    "problem": {
+      "no_file": "Es gibt keinen Untertitel in {language}.",
+      "no_format": "Die {format}-Kopie in {language} fehlt.",
+      "source_changed": "Aus einem inzwischen geänderten Untertitel übersetzt.",
+      "too_short": "{target} Zeilen, die Quelle hat {source}.",
+      "too_long": "{target} Zeilen, die Quelle hat nur {source}.",
+      "unchanged_source_text": "Ein großer Teil des Texts blieb unübersetzt.",
+      "target_language_mismatch": "Das sieht nicht nach {language} aus.",
+      "drawing_artifact": "Enthält übrig gebliebene Zeichenbefehle.",
+      "unexpected_ass_tags": "Ein einfacher Untertitel enthält ASS-Formatcodes.",
+      "ass_tag_mismatch": "Die Formatierung passt nicht zur Quelle.",
+      "inline_ass_tag_placement": "Formatcodes stehen an der falschen Stelle.",
+      "validation_error": "Die Datei konnte nicht gelesen werden.",
+      "sparse_source": "Die Quelle hat nur {source} Zeilen."
+    },
+    "automatic": {
+      "title": "Automatische Prüfung",
+      "label": "Fehlerhafte Übersetzungen selbst neu machen",
+      "hint": "Wenn Lingarr einen fertigen Eintrag erneut ansieht, wird eine Übersetzung mit zu wenigen Zeilen, falscher Sprache oder überwiegend unübersetztem Text erneut eingereiht."
+    },
+    "repair": {
+      "title": "Dateien reparieren",
+      "label": "Beschädigte ASS-Untertitel reparieren",
+      "hint": "Dabei werden Untertiteldateien aus noch gespeicherten Übersetzungen neu geschrieben. Nichts geht an deinen Anbieter.",
+      "start": "Reparieren",
+      "confirm": "Beschädigte Untertiteldateien neu schreiben? Von Lingarr übersetzte Dateien können ersetzt werden.",
+      "running": "Repariere {processed} von {total}…",
+      "done": "Letzter Lauf: {scanned} Dateien gelesen, {repaired} neu geschrieben, {damaged} noch beschädigt."
+    },
+    "translatedSince": "Seitdem übersetzt. Zur Bestätigung erneut prüfen."
   }
 }

@@ -361,11 +361,9 @@
       "languageDetection": "Détection de Langue",
       "subtitleLanguageCheck": "Vérification de Langue des Sous-titres",
       "subtitleOcr": "OCR de Sous-titres",
-      "bulkIntegrityCheck": "Vérification d'Intégrité en Masse",
       "verifyAssIntegrity": "Vérification d'Intégrité ASS",
-      "subtitleTypeValidation": "Validation du Type de Sous-titres",
-      "subtitleQualityAudit": "Audit de Qualité des Sous-titres",
-      "webhook": "Traitement Webhook"
+      "webhook": "Traitement Webhook",
+      "libraryCheck": "Vérification de la bibliothèque"
     }
   },
   "common": {
@@ -831,9 +829,7 @@
       "addParameter": "Ajouter un paramètre"
     },
     "validation": {
-      "description": "Configurez les règles de validation pour les sous-titres. Ces règles seront appliquées lors du traitement des fichiers de sous-titres. Si une validation échoue, la traduction sera annulée.",
-      "integrityEnabled": "Activer la validation d'intégrité :",
-      "integrityDescription": "Détecter et récupérer les traductions partielles/corrompues. Si activé, Lingarr compare le nombre de lignes des sous-titres traduits existants avec la source. Si moins de lignes sont trouvées (indiquant une traduction échouée), le sous-titre sera retraduit. Utile lorsque les traductions sont interrompues par des crashes ou des échecs API."
+      "description": "Configurez les règles de validation pour les sous-titres. Ces règles seront appliquées lors du traitement des fichiers de sous-titres. Si une validation échoue, la traduction sera annulée."
     },
     "prompt": {
       "title": "Prompts système et de contexte",
@@ -899,28 +895,6 @@
       "autoScroll": "Défilement automatique",
       "enabled": "Activé",
       "disabled": "Désactivé"
-    },
-    "integrity": {
-      "title": "Vérification d'intégrité en masse",
-      "description": "Valide tous les medias en etat Termine afin de detecter les traductions de sous-titres partielles ou corrompues. Par defaut, les resultats sont seulement signales sans mise en file de reparations.",
-      "startButton": "Démarrer la vérification d'intégrité",
-      "running": "Vérification...",
-      "progress": "Progression",
-      "completed": "Vérification d'intégrité terminée avec succès !",
-      "stats": {
-        "processed": "Traité",
-        "valid": "Valide",
-        "corrupt": "Corrompu",
-        "queued": "En file",
-        "total": "Total général",
-        "movies": "films",
-        "episodes": "épisodes"
-      },
-      "autoQueue": "Mettre automatiquement les traductions de reparation en file :",
-      "autoQueueDescription": "Laissez desactive pour les analyses en mode rapport uniquement. Quand active, Lingarr met les reparations en file jusqu au plafond par execution.",
-      "maxAutoQueuePerRun": "Nombre maximal de reparations par execution :",
-      "completedReportOnly": "Verification d integrite terminee. Les resultats ont ete signales sans mettre de reparations en file.",
-      "completedWithQueue": "Verification d integrite terminee. Les traductions de reparation ont ete mises en file pour les resultats listes."
     }
   },
   "translationState": {
@@ -1078,16 +1052,13 @@
     }
   },
   "subtitleSelector": {
-    "title": "Sélectionner la source des sous-titres",
-    "loadingSubtitles": "Chargement des sous-titres...",
-    "stream": "Piste",
-    "incompleteSubtitle": "Ce sous-titre peut être incomplet (Forcé/Signes uniquement)",
-    "selectSubtitle": "Sélectionner un sous-titre",
-    "selectSubtitleDescription": "Sélectionnez un flux de sous-titres à utiliser pour la traduction:",
-    "extractAndTranslate": "Extraire & Traduire",
-    "queuing": "Mise en file d'attente...",
-    "selected": "Sélectionné:",
-    "cancel": "Annuler"
+    "title": "Choisir le sous-titre source",
+    "none": "Cette vidéo n’a pas de sous-titres intégrés.",
+    "forced": "Forcé : ne couvre peut-être que les dialogues étrangers.",
+    "sparse": "Très peu de répliques : peut-être seulement panneaux et chansons.",
+    "needsOcr": "En images : OCR nécessaire.",
+    "lines": "{count} répliques",
+    "use": "Traduire depuis celui-ci"
   },
   "contextMenu": {
     "translateTo": "Traduire vers ..."
@@ -1191,5 +1162,85 @@
       "failed": "Ce fichier n’a pas pu être traduit."
     },
     "original": "Original"
+  },
+  "libraryCheck": {
+    "title": "Vérifier ma bibliothèque",
+    "description": "Cherche les traductions manquantes ou abîmées dans chaque film et épisode terminé. Lecture seule : rien n’est modifié ni mis en file.",
+    "running": "Vérification {processed} sur {total}…",
+    "checking": "Vérification…",
+    "stopped": "La dernière vérification s’est arrêtée. Consultez les journaux.",
+    "never": "Pas encore vérifiée.",
+    "summary": "Dernière vérification {date}. Éléments : {checked}, problèmes : {count}.",
+    "notCompared": "{count} n’ont pas pu être comparés : aucune source lisible.",
+    "unreadable": "{count} illisibles ; consultez les journaux.",
+    "noProblems": "Aucun problème trouvé.",
+    "all": "Tout",
+    "translateAgain": "Retraduire",
+    "translateShown": "Retraduire ceux-ci",
+    "queued": "En file",
+    "chooseSource": "Choisir la source",
+    "ignore": "Ignorer",
+    "confirm": "Mettre {count} nouvelles traductions en file ? Cela sollicite votre fournisseur et peut coûter de l’argent.",
+    "queuedCount": "Traductions mises en file : {count}.",
+    "nothingQueued": "Rien n’a été mis en file. C’est peut-être déjà en attente, ou aucune source n’est utilisable.",
+    "ignoredCount": "{count} ignorés.",
+    "restore": "Les réafficher",
+    "failed": "L’opération a échoué. Consultez les journaux.",
+    "group": {
+      "Missing": {
+        "name": "Manquant",
+        "hint": "Une traduction attendue est absente."
+      },
+      "Outdated": {
+        "name": "Obsolète",
+        "hint": "La source a changé après la traduction."
+      },
+      "Incomplete": {
+        "name": "Incomplet",
+        "hint": "Bien moins de répliques que la source."
+      },
+      "WrongLanguage": {
+        "name": "Mauvaise langue",
+        "hint": "Pas dans la langue cible, ou non traduit."
+      },
+      "Formatting": {
+        "name": "Mise en forme",
+        "hint": "Mise en forme abîmée, restes de dessin, répliques en trop ou fichier illisible."
+      },
+      "BadSource": {
+        "name": "Source inadaptée",
+        "hint": "La source elle-même est trop courte pour être correcte."
+      }
+    },
+    "problem": {
+      "no_file": "Aucun sous-titre en {language}.",
+      "no_format": "La copie {format} en {language} manque.",
+      "source_changed": "Traduit d’un sous-titre modifié depuis.",
+      "too_short": "{target} répliques contre {source} dans la source.",
+      "too_long": "{target} répliques alors que la source n’en a que {source}.",
+      "unchanged_source_text": "Une grande partie du texte n’est pas traduite.",
+      "target_language_mismatch": "Cela ne ressemble pas à du {language}.",
+      "drawing_artifact": "Contient des restes de commandes de dessin.",
+      "unexpected_ass_tags": "Un sous-titre simple contient des codes ASS.",
+      "ass_tag_mismatch": "La mise en forme ne correspond pas à la source.",
+      "inline_ass_tag_placement": "Des codes de style sont mal placés.",
+      "validation_error": "Le fichier n’a pas pu être lu.",
+      "sparse_source": "La source n’a que {source} répliques."
+    },
+    "automatic": {
+      "title": "Vérification automatique",
+      "label": "Refaire seul les traductions abîmées",
+      "hint": "Quand Lingarr réexamine un élément terminé, une traduction trop courte, dans la mauvaise langue ou surtout non traduite est remise en file."
+    },
+    "repair": {
+      "title": "Réparer les fichiers",
+      "label": "Réparer les sous-titres ASS abîmés",
+      "hint": "Réécrit des fichiers de sous-titres à partir des traductions encore conservées. Rien n’est envoyé au fournisseur.",
+      "start": "Réparer",
+      "confirm": "Réécrire les fichiers abîmés ? Des fichiers traduits par Lingarr peuvent être remplacés.",
+      "running": "Réparation {processed} sur {total}…",
+      "done": "Dernier passage : {scanned} fichiers lus, {repaired} réécrits, {damaged} encore abîmés."
+    },
+    "translatedSince": "Traduit depuis. Revérifiez pour confirmer."
   }
 }

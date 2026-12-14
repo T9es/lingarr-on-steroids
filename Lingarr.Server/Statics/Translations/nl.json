@@ -361,11 +361,9 @@
       "languageDetection": "Taaldetectie",
       "subtitleLanguageCheck": "Controle van Ondertiteltaal",
       "subtitleOcr": "Ondertitel-OCR",
-      "bulkIntegrityCheck": "Bulk Integriteitscontrole",
       "verifyAssIntegrity": "ASS Integriteitscontrole",
-      "subtitleTypeValidation": "Validatie van Ondertiteltype",
-      "subtitleQualityAudit": "Kwaliteitscontrole van Ondertitels",
-      "webhook": "Webhook-verwerking"
+      "webhook": "Webhook-verwerking",
+      "libraryCheck": "Bibliotheekcontrole"
     }
   },
   "common": {
@@ -831,9 +829,7 @@
       "addParameter": "Parameter toevoegen"
     },
     "validation": {
-      "description": "Configureer validatieregels voor ondertitels. Deze regels worden toegepast bij het verwerken van ondertitelbestanden. Als een validatie mislukt, wordt de vertaling geannuleerd.",
-      "integrityEnabled": "Integriteitsvalidatie inschakelen:",
-      "integrityDescription": "Detecteer en herstel gedeeltelijke/corrupte vertalingen. Wanneer ingeschakeld, vergelijkt Lingarr het aantal regels van bestaande vertaalde ondertitels met de bron. Als er minder regels worden gevonden (wat duidt op een mislukte vertaling), wordt de ondertitel opnieuw vertaald. Nuttig wanneer vertalingen worden onderbroken door crashes of API-storingen."
+      "description": "Configureer validatieregels voor ondertitels. Deze regels worden toegepast bij het verwerken van ondertitelbestanden. Als een validatie mislukt, wordt de vertaling geannuleerd."
     },
     "prompt": {
       "title": "Systeem- en Contextprompts",
@@ -899,28 +895,6 @@
       "autoScroll": "Automatisch scrollen",
       "enabled": "Ingeschakeld",
       "disabled": "Uitgeschakeld"
-    },
-    "integrity": {
-      "title": "Bulk integriteitscontrole",
-      "description": "Valideer alle media met status Voltooid om gedeeltelijke of beschadigde ondertitelvertalingen te vinden. Standaard worden bevindingen alleen gerapporteerd zonder reparaties in de wachtrij te zetten.",
-      "startButton": "Start integriteitscontrole",
-      "running": "Controleren...",
-      "progress": "Voortgang",
-      "completed": "Integriteitscontrole succesvol voltooid!",
-      "stats": {
-        "processed": "Verwerkt",
-        "valid": "Geldig",
-        "corrupt": "Beschadigd",
-        "queued": "In wachtrij",
-        "total": "Totaal",
-        "movies": "films",
-        "episodes": "afleveringen"
-      },
-      "autoQueue": "Reparatievertalingen automatisch in de wachtrij zetten:",
-      "autoQueueDescription": "Laat uitgeschakeld voor scans die alleen rapporteren. Als dit is ingeschakeld, zet Lingarr reparaties in de wachtrij tot de limiet per run.",
-      "maxAutoQueuePerRun": "Maximaal aantal reparaties per run:",
-      "completedReportOnly": "Integriteitscontrole voltooid. Bevindingen zijn gerapporteerd zonder reparaties in de wachtrij te zetten.",
-      "completedWithQueue": "Integriteitscontrole voltooid. Reparatievertalingen zijn in de wachtrij gezet voor de vermelde bevindingen."
     }
   },
   "translationState": {
@@ -1078,16 +1052,13 @@
     }
   },
   "subtitleSelector": {
-    "title": "Ondertitelbron selecteren",
-    "loadingSubtitles": "Ondertitels laden...",
-    "stream": "Spoor",
-    "incompleteSubtitle": "Deze ondertitel is mogelijk onvolledig (Geforceerd/Alleen tekens)",
-    "selectSubtitle": "Selecteer een ondertitel",
-    "selectSubtitleDescription": "Selecteer een ondertitelstream om te gebruiken voor vertaling:",
-    "extractAndTranslate": "Extraheren & Vertalen",
-    "queuing": "In de wacht plaatsen...",
-    "selected": "Geselecteerd:",
-    "cancel": "Annuleren"
+    "title": "Bronondertitel kiezen",
+    "none": "Deze video heeft geen ingebouwde ondertitels.",
+    "forced": "Forced: mogelijk alleen anderstalige dialoog.",
+    "sparse": "Heel weinig regels: mogelijk alleen borden en liedjes.",
+    "needsOcr": "Uit plaatjes: eerst OCR nodig.",
+    "lines": "{count} regels",
+    "use": "Hiervan vertalen"
   },
   "contextMenu": {
     "translateTo": "Vertalen naar ..."
@@ -1191,5 +1162,85 @@
       "failed": "Dit bestand kon niet worden vertaald."
     },
     "original": "Origineel"
+  },
+  "libraryCheck": {
+    "title": "Mijn bibliotheek controleren",
+    "description": "Kijkt bij elke afgeronde film en aflevering naar ontbrekende of kapotte vertalingen. Er wordt alleen gelezen: niets wordt gewijzigd of in de wachtrij gezet.",
+    "running": "Bezig met {processed} van {total}…",
+    "checking": "Bezig…",
+    "stopped": "De laatste controle is voortijdig gestopt. Zie de logs.",
+    "never": "Nog niet gecontroleerd.",
+    "summary": "Laatst gecontroleerd {date}. Items: {checked}, problemen: {count}.",
+    "notCompared": "{count} konden niet vergeleken worden: geen leesbare bronondertitel.",
+    "unreadable": "{count} konden niet gelezen worden; zie de logs.",
+    "noProblems": "Geen problemen gevonden.",
+    "all": "Alles",
+    "translateAgain": "Opnieuw vertalen",
+    "translateShown": "Deze opnieuw vertalen",
+    "queued": "In wachtrij",
+    "chooseSource": "Bron kiezen",
+    "ignore": "Negeren",
+    "confirm": "{count} nieuwe vertalingen in de wachtrij zetten? Dit gebruikt je vertaalprovider en kan geld kosten.",
+    "queuedCount": "Vertalingen in de wachtrij: {count}.",
+    "nothingQueued": "Niets in de wachtrij gezet. Mogelijk staat het al klaar, of is er geen bruikbare bron.",
+    "ignoredCount": "{count} genegeerd.",
+    "restore": "Weer tonen",
+    "failed": "Dat is niet gelukt. Zie de logs.",
+    "group": {
+      "Missing": {
+        "name": "Ontbreekt",
+        "hint": "Een vertaling die er hoort te zijn, ontbreekt."
+      },
+      "Outdated": {
+        "name": "Verouderd",
+        "hint": "De bron is na het vertalen gewijzigd."
+      },
+      "Incomplete": {
+        "name": "Onvolledig",
+        "hint": "Veel minder regels dan de bron."
+      },
+      "WrongLanguage": {
+        "name": "Verkeerde taal",
+        "hint": "Niet in de doeltaal, of onvertaald gebleven."
+      },
+      "Formatting": {
+        "name": "Opmaak",
+        "hint": "Beschadigde opmaak, tekenresten, extra regels of een onleesbaar bestand."
+      },
+      "BadSource": {
+        "name": "Slechte bron",
+        "hint": "De bron zelf is te kort om te kloppen."
+      }
+    },
+    "problem": {
+      "no_file": "Er is geen {language} ondertitel.",
+      "no_format": "De {format}-kopie in het {language} ontbreekt.",
+      "source_changed": "Vertaald uit een ondertitel die sindsdien is gewijzigd.",
+      "too_short": "{target} regels terwijl de bron er {source} heeft.",
+      "too_long": "{target} regels terwijl de bron er maar {source} heeft.",
+      "unchanged_source_text": "Veel tekst is onvertaald gebleven.",
+      "target_language_mismatch": "Dit lijkt geen {language}.",
+      "drawing_artifact": "Bevat achtergebleven tekencommando’s.",
+      "unexpected_ass_tags": "Een gewone ondertitel bevat ASS-opmaakcodes.",
+      "ass_tag_mismatch": "De opmaak komt niet overeen met de bron.",
+      "inline_ass_tag_placement": "Opmaakcodes staan op de verkeerde plek.",
+      "validation_error": "Het bestand kon niet gelezen worden.",
+      "sparse_source": "De bron heeft maar {source} regels."
+    },
+    "automatic": {
+      "title": "Automatisch controleren",
+      "label": "Kapotte vertalingen vanzelf opnieuw doen",
+      "hint": "Als Lingarr een afgerond item opnieuw bekijkt, gaat een vertaling met te weinig regels, de verkeerde taal of vooral onvertaalde tekst opnieuw de wachtrij in."
+    },
+    "repair": {
+      "title": "Bestanden herstellen",
+      "label": "Beschadigde ASS-ondertitels herstellen",
+      "hint": "Dit herschrijft ondertitelbestanden met vertalingen die Lingarr nog bewaart. Er gaat niets naar je provider.",
+      "start": "Herstellen",
+      "confirm": "Beschadigde ondertitelbestanden herschrijven? Door Lingarr vertaalde bestanden kunnen worden vervangen.",
+      "running": "Herstellen {processed} van {total}…",
+      "done": "Laatste keer: {scanned} bestanden gelezen, {repaired} herschreven, {damaged} nog beschadigd."
+    },
+    "translatedSince": "Sindsdien vertaald. Controleer opnieuw ter bevestiging."
   }
 }

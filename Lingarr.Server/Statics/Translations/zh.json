@@ -361,11 +361,9 @@
       "languageDetection": "语言检测",
       "subtitleLanguageCheck": "字幕语言检查",
       "subtitleOcr": "字幕OCR",
-      "bulkIntegrityCheck": "批量完整性检查",
       "verifyAssIntegrity": "ASS完整性检查",
-      "subtitleTypeValidation": "字幕类型验证",
-      "subtitleQualityAudit": "字幕质量审计",
-      "webhook": "Webhook处理"
+      "webhook": "Webhook处理",
+      "libraryCheck": "媒体库检查"
     }
   },
   "common": {
@@ -831,9 +829,7 @@
       "addParameter": "添加参数"
     },
     "validation": {
-      "description": "配置字幕验证规则。这些规则将在处理字幕文件时应用。如果验证失败，翻译将被取消。",
-      "integrityEnabled": "启用完整性验证：",
-      "integrityDescription": "检测并恢复部分/损坏的翻译。启用后，Lingarr将现有翻译字幕的行数与源进行比较。如果发现较少的行（表示翻译失败），字幕将被重新翻译。当翻译被崩溃或API失败中断时很有用。"
+      "description": "配置字幕验证规则。这些规则将在处理字幕文件时应用。如果验证失败，翻译将被取消。"
     },
     "prompt": {
       "title": "系统和上下文提示",
@@ -899,28 +895,6 @@
       "autoScroll": "自动滚动",
       "enabled": "已启用",
       "disabled": "已禁用"
-    },
-    "integrity": {
-      "title": "批量完整性检查",
-      "description": "验证所有处于 Complete 状态的媒体，以检测部分或损坏的字幕翻译。默认情况下，此检查只报告问题，不会自动排队修复。",
-      "startButton": "开始完整性检查",
-      "running": "检查中...",
-      "progress": "进度",
-      "completed": "完整性检查成功完成！",
-      "stats": {
-        "processed": "已处理",
-        "valid": "有效",
-        "corrupt": "损坏",
-        "queued": "已排队",
-        "total": "总计",
-        "movies": "电影",
-        "episodes": "剧集"
-      },
-      "autoQueue": "自动排队修复翻译：",
-      "autoQueueDescription": "如果只想生成报告，请保持禁用。启用后，Lingarr 会在每次运行的上限内自动排队修复任务。",
-      "maxAutoQueuePerRun": "每次运行最多排队的修复数量：",
-      "completedReportOnly": "完整性检查已完成。问题已报告，但未排队修复。",
-      "completedWithQueue": "完整性检查已完成。已为列出的问题排队修复翻译。"
     }
   },
   "translationState": {
@@ -1078,16 +1052,13 @@
     }
   },
   "subtitleSelector": {
-    "title": "选择字幕来源",
-    "loadingSubtitles": "正在加载字幕...",
-    "stream": "字幕轨",
-    "incompleteSubtitle": "此字幕可能不完整（强制/仅符号）",
-    "selectSubtitle": "选择字幕",
-    "selectSubtitleDescription": "选择要用于翻译的字幕流：",
-    "extractAndTranslate": "提取并翻译",
-    "queuing": "正在排队...",
-    "selected": "已选择：",
-    "cancel": "取消"
+    "title": "选择源字幕",
+    "none": "该视频没有内嵌字幕。",
+    "forced": "强制字幕：可能只含外语对白。",
+    "sparse": "行数很少：可能仅含标牌和歌曲。",
+    "needsOcr": "图像字幕：需要先进行 OCR。",
+    "lines": "{count} 行",
+    "use": "以此翻译"
   },
   "contextMenu": {
     "translateTo": "翻译为 ..."
@@ -1191,5 +1162,85 @@
       "failed": "无法翻译此文件。"
     },
     "original": "原文件"
+  },
+  "libraryCheck": {
+    "title": "检查媒体库",
+    "description": "检查所有已完成的电影和剧集是否缺少译文或译文损坏。仅读取，不修改任何内容，也不排队翻译。",
+    "running": "正在检查 {processed}/{total}…",
+    "checking": "检查中…",
+    "stopped": "上次检查提前中止，请查看日志。",
+    "never": "尚未检查。",
+    "summary": "上次检查 {date}。项目：{checked}，问题：{count}。",
+    "notCompared": "{count} 项因没有可读的源字幕而无法比较。",
+    "unreadable": "{count} 项无法读取，请查看日志。",
+    "noProblems": "未发现问题。",
+    "all": "全部",
+    "translateAgain": "重新翻译",
+    "translateShown": "重新翻译这些",
+    "queued": "已排队",
+    "chooseSource": "选择源字幕",
+    "ignore": "忽略",
+    "confirm": "要排队 {count} 个新翻译吗？这会调用翻译提供商，可能产生费用。",
+    "queuedCount": "已排队的翻译：{count}。",
+    "nothingQueued": "没有排队任何翻译。可能已在队列中，或没有可用的源字幕。",
+    "ignoredCount": "已忽略 {count} 项。",
+    "restore": "重新显示",
+    "failed": "操作失败，请查看日志。",
+    "group": {
+      "Missing": {
+        "name": "缺失",
+        "hint": "应有的译文不存在。"
+      },
+      "Outdated": {
+        "name": "过期",
+        "hint": "翻译之后源字幕发生了变化。"
+      },
+      "Incomplete": {
+        "name": "不完整",
+        "hint": "行数远少于源字幕。"
+      },
+      "WrongLanguage": {
+        "name": "语言错误",
+        "hint": "不是目标语言，或未被翻译。"
+      },
+      "Formatting": {
+        "name": "格式",
+        "hint": "样式损坏、绘图残留、多余的行或文件无法读取。"
+      },
+      "BadSource": {
+        "name": "源字幕有问题",
+        "hint": "源字幕本身过短，明显有误。"
+      }
+    },
+    "problem": {
+      "no_file": "没有{language}字幕。",
+      "no_format": "缺少{language} {format} 副本。",
+      "source_changed": "翻译所用的字幕此后已更改。",
+      "too_short": "仅 {target} 行，源字幕有 {source} 行。",
+      "too_long": "有 {target} 行，而源字幕只有 {source} 行。",
+      "unchanged_source_text": "大量文本未被翻译。",
+      "target_language_mismatch": "内容看起来不是{language}。",
+      "drawing_artifact": "含有残留的绘图指令。",
+      "unexpected_ass_tags": "纯文本字幕中含有 ASS 样式代码。",
+      "ass_tag_mismatch": "样式与源字幕不一致。",
+      "inline_ass_tag_placement": "样式代码位置错误。",
+      "validation_error": "无法读取该文件。",
+      "sparse_source": "源字幕只有 {source} 行。"
+    },
+    "automatic": {
+      "title": "自动检查",
+      "label": "自动重做损坏的译文",
+      "hint": "当 Lingarr 再次查看已完成的项目时，行数过少、语言错误或大部分未翻译的译文会重新排队。"
+    },
+    "repair": {
+      "title": "修复文件",
+      "label": "修复损坏的 ASS 字幕",
+      "hint": "会用 Lingarr 仍保留的译文重写字幕文件，不会向提供商发送任何内容。",
+      "start": "开始修复",
+      "confirm": "要重写损坏的字幕文件吗？Lingarr 翻译的文件可能会被替换。",
+      "running": "正在修复 {processed}/{total}…",
+      "done": "上次运行：读取 {scanned} 个文件，重写 {repaired} 个，仍有 {damaged} 个损坏。"
+    },
+    "translatedSince": "此后已重新翻译。请再次检查以确认。"
   }
 }

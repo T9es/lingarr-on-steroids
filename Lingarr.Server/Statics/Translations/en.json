@@ -361,11 +361,9 @@
       "languageDetection": "Language Detection",
       "subtitleLanguageCheck": "Subtitle Language Check",
       "subtitleOcr": "Subtitle OCR",
-      "bulkIntegrityCheck": "Bulk Integrity Check",
       "verifyAssIntegrity": "ASS Integrity Check",
-      "subtitleTypeValidation": "Subtitle Type Validation",
-      "subtitleQualityAudit": "Subtitle Quality Audit",
-      "webhook": "Webhook Processing"
+      "webhook": "Webhook Processing",
+      "libraryCheck": "Library Check"
     }
   },
   "common": {
@@ -833,9 +831,7 @@
       "addParameter": "Add Parameter"
     },
     "validation": {
-      "description": "Configure validation rules for subtitles. These rules will be applied when processing subtitle files. If a validation fails, the translation will be canceled.",
-      "integrityEnabled": "Enable integrity validation:",
-      "integrityDescription": "Detect and recover partial/corrupted translations. When enabled, Lingarr compares the line count of existing translated subtitles against the source. If fewer lines are found (indicating a failed translation), the subtitle will be re-translated. Useful when translations are interrupted by crashes or API failures."
+      "description": "Configure validation rules for subtitles. These rules will be applied when processing subtitle files. If a validation fails, the translation will be canceled."
     },
     "prompt": {
       "title": "System & Context Prompts",
@@ -901,28 +897,6 @@
       "autoScroll": "Auto-scroll",
       "enabled": "Enabled",
       "disabled": "Disabled"
-    },
-    "integrity": {
-      "title": "Bulk Integrity Check",
-      "description": "Validate all Complete-state media to detect partial or corrupted subtitle translations. By default this reports findings without queueing repairs.",
-      "autoQueue": "Automatically queue repair translations:",
-      "autoQueueDescription": "Keep disabled for report-only scans. When enabled, Lingarr queues repairs up to the per-run cap.",
-      "maxAutoQueuePerRun": "Maximum repairs to queue per run:",
-      "startButton": "Start Integrity Check",
-      "running": "Checking...",
-      "progress": "Progress",
-      "completed": "Integrity check completed successfully!",
-      "completedReportOnly": "Integrity check completed. Findings were reported without queueing repairs.",
-      "completedWithQueue": "Integrity check completed. Repair translations were queued for the listed findings.",
-      "stats": {
-        "processed": "Processed",
-        "valid": "Valid",
-        "corrupt": "Corrupt",
-        "queued": "Queued",
-        "total": "Total",
-        "movies": "movies",
-        "episodes": "episodes"
-      }
     }
   },
   "translationState": {
@@ -1080,16 +1054,13 @@
     }
   },
   "subtitleSelector": {
-    "title": "Select Subtitle Source",
-    "loadingSubtitles": "Loading subtitles...",
-    "stream": "Stream",
-    "incompleteSubtitle": "This subtitle may be incomplete (Forced/Signs-only)",
-    "selectSubtitle": "Select a subtitle",
-    "selectSubtitleDescription": "Select a subtitle stream to use for translation:",
-    "extractAndTranslate": "Extract & Translate",
-    "queuing": "Queuing...",
-    "selected": "Selected:",
-    "cancel": "Cancel"
+    "title": "Choose the source subtitle",
+    "none": "This video has no built-in subtitles.",
+    "forced": "Forced: may only cover foreign dialogue.",
+    "sparse": "Very few lines: may be signs and songs only.",
+    "needsOcr": "Picture-based: needs OCR first.",
+    "lines": "{count} lines",
+    "use": "Translate from this"
   },
   "contextMenu": {
     "translateTo": "Translate to ..."
@@ -1193,5 +1164,85 @@
       "failed": "This file could not be translated."
     },
     "original": "Original"
+  },
+  "libraryCheck": {
+    "title": "Check my library",
+    "description": "Looks at every finished movie and episode for missing or broken translations. It only reads: nothing is changed or queued.",
+    "running": "Checking {processed} of {total}…",
+    "checking": "Checking…",
+    "stopped": "The last check stopped early. See the logs.",
+    "never": "Not checked yet.",
+    "summary": "Last checked {date}. Items: {checked}, problems: {count}.",
+    "notCompared": "{count} could not be compared because no source subtitle was readable.",
+    "unreadable": "{count} could not be read; see the logs.",
+    "noProblems": "No problems found.",
+    "all": "All",
+    "translateAgain": "Translate again",
+    "translateShown": "Translate these again",
+    "queued": "Queued",
+    "chooseSource": "Choose source",
+    "ignore": "Ignore",
+    "confirm": "Queue {count} new translations? This uses your translation provider, which may cost money.",
+    "queuedCount": "Translations queued: {count}.",
+    "nothingQueued": "Nothing was queued. It may already be waiting, or have no source that can be used.",
+    "ignoredCount": "{count} ignored.",
+    "restore": "Show them again",
+    "failed": "That did not work. See the logs.",
+    "group": {
+      "Missing": {
+        "name": "Missing",
+        "hint": "A translation that should be there is not."
+      },
+      "Outdated": {
+        "name": "Outdated",
+        "hint": "The source changed after it was translated."
+      },
+      "Incomplete": {
+        "name": "Incomplete",
+        "hint": "Far fewer lines than the source."
+      },
+      "WrongLanguage": {
+        "name": "Wrong language",
+        "hint": "Not in the target language, or left untranslated."
+      },
+      "Formatting": {
+        "name": "Formatting",
+        "hint": "Damaged styling, drawing residue, extra lines or an unreadable file."
+      },
+      "BadSource": {
+        "name": "Bad source",
+        "hint": "The source itself is too short to be right."
+      }
+    },
+    "problem": {
+      "no_file": "There is no {language} subtitle.",
+      "no_format": "The {language} {format} copy is missing.",
+      "source_changed": "Translated from a subtitle that has since changed.",
+      "too_short": "{target} lines where the source has {source}.",
+      "too_long": "{target} lines where the source has only {source}.",
+      "unchanged_source_text": "Much of the text was left untranslated.",
+      "target_language_mismatch": "It does not look like {language}.",
+      "drawing_artifact": "Contains leftover drawing commands.",
+      "unexpected_ass_tags": "A plain subtitle contains ASS styling codes.",
+      "ass_tag_mismatch": "The styling does not match the source.",
+      "inline_ass_tag_placement": "Styling codes sit in the wrong place.",
+      "validation_error": "The file could not be read.",
+      "sparse_source": "The source has only {source} lines."
+    },
+    "automatic": {
+      "title": "Automatic checking",
+      "label": "Redo broken translations on its own",
+      "hint": "When Lingarr looks at a finished item again, a translation with too few lines, the wrong language or mostly untranslated text is queued again."
+    },
+    "repair": {
+      "title": "Repair files",
+      "label": "Repair damaged ASS subtitles",
+      "hint": "This rewrites subtitle files, using translations Lingarr still has on record. Nothing is sent to your provider.",
+      "start": "Repair files",
+      "confirm": "Rewrite damaged subtitle files? Files Lingarr translated may be replaced.",
+      "running": "Repairing {processed} of {total}…",
+      "done": "Last run: {scanned} files read, {repaired} rewritten, {damaged} still damaged."
+    },
+    "translatedSince": "Translated since. Check again to confirm."
   }
 }

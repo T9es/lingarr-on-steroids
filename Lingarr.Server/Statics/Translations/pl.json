@@ -361,11 +361,9 @@
       "languageDetection": "Wykrywanie Języka",
       "subtitleLanguageCheck": "Sprawdzanie Języka Napisów",
       "subtitleOcr": "OCR Napisów",
-      "bulkIntegrityCheck": "Masowa Kontrola Integralności",
       "verifyAssIntegrity": "Kontrola Integralności ASS",
-      "subtitleTypeValidation": "Walidacja Typu Napisów",
-      "subtitleQualityAudit": "Audyt Jakości Napisów",
-      "webhook": "Przetwarzanie Webhook"
+      "webhook": "Przetwarzanie Webhook",
+      "libraryCheck": "Sprawdzanie biblioteki"
     }
   },
   "common": {
@@ -831,9 +829,7 @@
       "addParameter": "Dodaj parametr"
     },
     "validation": {
-      "description": "Skonfiguruj reguły walidacji dla napisów. Reguły te będą stosowane podczas przetwarzania plików napisów. Jeśli walidacja nie powiedzie się, tłumaczenie zostanie anulowane.",
-      "integrityEnabled": "Włącz walidację integralności:",
-      "integrityDescription": "Wykryj i odzyskaj częściowe/uszkodzone tłumaczenia. Gdy włączone, Lingarr porównuje liczbę linii istniejących przetłumaczonych napisów ze źródłem. Jeśli zostanie znalezionych mniej linii (wskazując nieudane tłumaczenie), napisy zostaną ponownie przetłumaczone. Przydatne, gdy tłumaczenia są przerywane przez awarie lub błędy API."
+      "description": "Skonfiguruj reguły walidacji dla napisów. Reguły te będą stosowane podczas przetwarzania plików napisów. Jeśli walidacja nie powiedzie się, tłumaczenie zostanie anulowane."
     },
     "prompt": {
       "title": "Prompty systemowe i kontekstowe",
@@ -899,28 +895,6 @@
       "autoScroll": "Automatyczne przewijanie",
       "enabled": "Włączone",
       "disabled": "Wyłączone"
-    },
-    "integrity": {
-      "title": "Masowe sprawdzanie integralności",
-      "description": "Sprawdza wszystkie media w stanie Ukonczone, aby wykryc czesciowe lub uszkodzone tlumaczenia napisow. Domyslnie wyniki sa tylko raportowane, bez kolejkowania napraw.",
-      "startButton": "Rozpocznij sprawdzanie integralności",
-      "running": "Sprawdzanie...",
-      "progress": "Postęp",
-      "completed": "Sprawdzanie integralności zakończone pomyślnie!",
-      "stats": {
-        "processed": "Przetworzone",
-        "valid": "Prawidłowe",
-        "corrupt": "Uszkodzone",
-        "queued": "W kolejce",
-        "total": "Łącznie",
-        "movies": "filmy",
-        "episodes": "odcinki"
-      },
-      "autoQueue": "Automatycznie kolejkuj tlumaczenia naprawcze:",
-      "autoQueueDescription": "Pozostaw wylaczone dla skanow tylko raportujacych. Po wlaczeniu Lingarr kolejkuje naprawy do limitu na jedno uruchomienie.",
-      "maxAutoQueuePerRun": "Maksymalna liczba napraw na uruchomienie:",
-      "completedReportOnly": "Sprawdzanie integralnosci zakonczone. Wyniki zgloszono bez kolejkowania napraw.",
-      "completedWithQueue": "Sprawdzanie integralnosci zakonczone. Tlumaczenia naprawcze zostaly dodane do kolejki dla wykrytych pozycji."
     }
   },
   "translationState": {
@@ -1078,16 +1052,13 @@
     }
   },
   "subtitleSelector": {
-    "title": "Wybierz źródło napisów",
-    "loadingSubtitles": "Ładowanie napisów...",
-    "stream": "Ścieżka",
-    "incompleteSubtitle": "Te napisy mogą być niekompletne (Wymuszone/Tylko znaki)",
-    "selectSubtitle": "Wybierz napisy",
-    "selectSubtitleDescription": "Wybierz strumień napisów do użycia do tłumaczenia:",
-    "extractAndTranslate": "Wyodrębnij i przetłumacz",
-    "queuing": "Kolejkowanie...",
-    "selected": "Wybrane:",
-    "cancel": "Anuluj"
+    "title": "Wybierz napisy źródłowe",
+    "none": "Ten film nie ma wbudowanych napisów.",
+    "forced": "Wymuszone: mogą obejmować tylko obcojęzyczne kwestie.",
+    "sparse": "Bardzo mało linii: być może tylko napisy na ekranie i piosenki.",
+    "needsOcr": "Obrazkowe: najpierw potrzebny OCR.",
+    "lines": "linii: {count}",
+    "use": "Tłumacz z tych"
   },
   "contextMenu": {
     "translateTo": "Tłumacz na ..."
@@ -1191,5 +1162,85 @@
       "failed": "Nie udało się przetłumaczyć tego pliku."
     },
     "original": "Oryginał"
+  },
+  "libraryCheck": {
+    "title": "Sprawdź bibliotekę",
+    "description": "Szuka brakujących lub uszkodzonych tłumaczeń w każdym ukończonym filmie i odcinku. Tylko odczytuje: nic nie zmienia i nie dodaje do kolejki.",
+    "running": "Sprawdzanie {processed} z {total}…",
+    "checking": "Sprawdzanie…",
+    "stopped": "Ostatnie sprawdzanie zostało przerwane. Zajrzyj do logów.",
+    "never": "Jeszcze nie sprawdzano.",
+    "summary": "Ostatnio sprawdzono {date}. Pozycji: {checked}, problemów: {count}.",
+    "notCompared": "Nie porównano {count}: brak czytelnych napisów źródłowych.",
+    "unreadable": "Nie odczytano {count}; zajrzyj do logów.",
+    "noProblems": "Nie znaleziono problemów.",
+    "all": "Wszystkie",
+    "translateAgain": "Przetłumacz ponownie",
+    "translateShown": "Przetłumacz te ponownie",
+    "queued": "W kolejce",
+    "chooseSource": "Wybierz źródło",
+    "ignore": "Ignoruj",
+    "confirm": "Dodać {count} nowych tłumaczeń do kolejki? Użyje to dostawcy tłumaczeń i może kosztować.",
+    "queuedCount": "Dodano do kolejki tłumaczeń: {count}.",
+    "nothingQueued": "Nic nie dodano. Być może już czeka albo nie ma użytecznego źródła.",
+    "ignoredCount": "Zignorowane: {count}.",
+    "restore": "Pokaż ponownie",
+    "failed": "Nie udało się. Zajrzyj do logów.",
+    "group": {
+      "Missing": {
+        "name": "Brakuje",
+        "hint": "Brakuje tłumaczenia, które powinno być."
+      },
+      "Outdated": {
+        "name": "Nieaktualne",
+        "hint": "Źródło zmieniło się po tłumaczeniu."
+      },
+      "Incomplete": {
+        "name": "Niepełne",
+        "hint": "Znacznie mniej linii niż w źródle."
+      },
+      "WrongLanguage": {
+        "name": "Zły język",
+        "hint": "Nie w języku docelowym albo nieprzetłumaczone."
+      },
+      "Formatting": {
+        "name": "Formatowanie",
+        "hint": "Uszkodzone style, resztki rysunków, nadmiarowe linie lub nieczytelny plik."
+      },
+      "BadSource": {
+        "name": "Złe źródło",
+        "hint": "Samo źródło jest zbyt krótkie, by było poprawne."
+      }
+    },
+    "problem": {
+      "no_file": "Brak napisów w języku {language}.",
+      "no_format": "Brakuje kopii {format} w języku {language}.",
+      "source_changed": "Przetłumaczone z napisów, które się od tego czasu zmieniły.",
+      "too_short": "Linii: {target}, a w źródle {source}.",
+      "too_long": "Linii: {target}, a w źródle tylko {source}.",
+      "unchanged_source_text": "Duża część tekstu została nieprzetłumaczona.",
+      "target_language_mismatch": "To nie wygląda na język {language}.",
+      "drawing_artifact": "Zawiera pozostałości poleceń rysowania.",
+      "unexpected_ass_tags": "Zwykłe napisy zawierają kody stylów ASS.",
+      "ass_tag_mismatch": "Style nie zgadzają się ze źródłem.",
+      "inline_ass_tag_placement": "Kody stylów są w złym miejscu.",
+      "validation_error": "Nie udało się odczytać pliku.",
+      "sparse_source": "Źródło ma tylko {source} linii."
+    },
+    "automatic": {
+      "title": "Automatyczne sprawdzanie",
+      "label": "Sam poprawiaj uszkodzone tłumaczenia",
+      "hint": "Gdy Lingarr ponownie przegląda ukończoną pozycję, tłumaczenie ze zbyt małą liczbą linii, w złym języku lub w większości nieprzetłumaczone wraca do kolejki."
+    },
+    "repair": {
+      "title": "Naprawa plików",
+      "label": "Napraw uszkodzone napisy ASS",
+      "hint": "Przepisuje pliki napisów na podstawie przechowywanych jeszcze tłumaczeń. Nic nie jest wysyłane do dostawcy.",
+      "start": "Napraw",
+      "confirm": "Przepisać uszkodzone pliki napisów? Pliki przetłumaczone przez Lingarr mogą zostać zastąpione.",
+      "running": "Naprawianie {processed} z {total}…",
+      "done": "Ostatnio: odczytano {scanned} plików, przepisano {repaired}, nadal uszkodzonych {damaged}."
+    },
+    "translatedSince": "Przetłumaczone od tego czasu. Sprawdź ponownie, aby potwierdzić."
   }
 }

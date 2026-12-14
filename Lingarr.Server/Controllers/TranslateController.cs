@@ -396,6 +396,8 @@ public class TranslateController : ControllerBase
             var targetLanguages = targetLanguageModels
                 .Select(lang => lang.Code.ToLowerInvariant())
                 .Where(code => !string.IsNullOrWhiteSpace(code))
+                .Where(code => string.IsNullOrWhiteSpace(request.TargetLanguage) ||
+                               SubtitleLanguageHelper.LanguageMatches(code, request.TargetLanguage))
                 .ToList();
 
             if (targetLanguages.Count == 0)

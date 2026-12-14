@@ -1,3 +1,4 @@
+import type { ILibraryCheckService } from './libraryCheck'
 import {
     DirectoryItem,
     IBlockedMediaPage,
@@ -47,6 +48,7 @@ export interface Services {
     statistics: IStatisticsService
     logs: ILogsService
     dashboard: IDashboardService
+    libraryCheck: ILibraryCheckService
 }
 
 export interface IMediaService {

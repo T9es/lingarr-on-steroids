@@ -207,10 +207,8 @@ const jobDisplayNames: Record<string, string> = {
     RetryFailedRequestsJob: 'schedule.jobDisplay.retryFailed',
     UnknownLanguageDetectionJob: 'schedule.jobDisplay.languageDetection',
     SubtitleOcrJob: 'schedule.jobDisplay.subtitleOcr',
-    BulkIntegrityCheckJob: 'schedule.jobDisplay.bulkIntegrityCheck',
+    LibraryCheckJob: 'schedule.jobDisplay.libraryCheck',
     VerifyAssIntegrityJob: 'schedule.jobDisplay.verifyAssIntegrity',
-    SubtitleTypeValidationJob: 'schedule.jobDisplay.subtitleTypeValidation',
-    SubtitleQualityAuditJob: 'schedule.jobDisplay.subtitleQualityAudit',
     WebhookJob: 'schedule.jobDisplay.webhook'
 }
 

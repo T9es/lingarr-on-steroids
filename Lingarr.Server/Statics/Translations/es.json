@@ -361,11 +361,9 @@
       "languageDetection": "Detección de Idioma",
       "subtitleLanguageCheck": "Comprobación de Idioma de Subtítulos",
       "subtitleOcr": "OCR de Subtítulos",
-      "bulkIntegrityCheck": "Verificación de Integridad Masiva",
       "verifyAssIntegrity": "Verificación de Integridad ASS",
-      "subtitleTypeValidation": "Validación de Tipo de Subtítulo",
-      "subtitleQualityAudit": "Auditoría de Calidad de Subtítulos",
-      "webhook": "Procesamiento de Webhook"
+      "webhook": "Procesamiento de Webhook",
+      "libraryCheck": "Revisión de la biblioteca"
     }
   },
   "common": {
@@ -831,9 +829,7 @@
       "addParameter": "Añadir parámetro"
     },
     "validation": {
-      "description": "Configura reglas de validación para subtítulos. Estas reglas se aplicarán al procesar archivos de subtítulos. Si una validación falla, la traducción será cancelada.",
-      "integrityEnabled": "Habilitar validación de integridad:",
-      "integrityDescription": "Detectar y recuperar traducciones parciales/corruptas. Cuando está habilitado, Lingarr compara el número de líneas de los subtítulos traducidos existentes con la fuente. Si se encuentran menos líneas (indicando una traducción fallida), el subtítulo será re-traducido. Útil cuando las traducciones son interrumpidas por fallos o errores de API."
+      "description": "Configura reglas de validación para subtítulos. Estas reglas se aplicarán al procesar archivos de subtítulos. Si una validación falla, la traducción será cancelada."
     },
     "prompt": {
       "title": "Prompts de sistema y contexto",
@@ -899,28 +895,6 @@
       "autoScroll": "Desplazamiento automático",
       "enabled": "Habilitado",
       "disabled": "Deshabilitado"
-    },
-    "integrity": {
-      "title": "Verificación de integridad masiva",
-      "description": "Valida todos los medios en estado Completo para detectar traducciones de subtitulos parciales o danadas. De forma predeterminada, solo informa los hallazgos sin poner reparaciones en cola.",
-      "startButton": "Iniciar verificación de integridad",
-      "running": "Verificando...",
-      "progress": "Progreso",
-      "completed": "¡Verificación de integridad completada exitosamente!",
-      "stats": {
-        "processed": "Procesado",
-        "valid": "Válido",
-        "corrupt": "Corrupto",
-        "queued": "En cola",
-        "total": "En total",
-        "movies": "películas",
-        "episodes": "episodios"
-      },
-      "autoQueue": "Poner traducciones de reparacion en cola automaticamente:",
-      "autoQueueDescription": "Dejalo desactivado para escaneos solo de informe. Cuando esta activado, Lingarr pone reparaciones en cola hasta el limite por ejecucion.",
-      "maxAutoQueuePerRun": "Reparaciones maximas en cola por ejecucion:",
-      "completedReportOnly": "Comprobacion de integridad completada. Los hallazgos se informaron sin poner reparaciones en cola.",
-      "completedWithQueue": "Comprobacion de integridad completada. Se pusieron traducciones de reparacion en cola para los hallazgos listados."
     }
   },
   "translationState": {
@@ -1078,16 +1052,13 @@
     }
   },
   "subtitleSelector": {
-    "title": "Seleccionar fuente de subtítulos",
-    "loadingSubtitles": "Cargando subtítulos...",
-    "stream": "Pista",
-    "incompleteSubtitle": "Este subtítulo puede estar incompleto (Forzado/Sólo signos)",
-    "selectSubtitle": "Seleccionar un subtítulo",
-    "selectSubtitleDescription": "Seleccione un flujo de subtítulos para usar en la traducción:",
-    "extractAndTranslate": "Extraer y traducir",
-    "queuing": "Encolando...",
-    "selected": "Seleccionado:",
-    "cancel": "Cancelar"
+    "title": "Elegir el subtítulo de origen",
+    "none": "Este vídeo no tiene subtítulos integrados.",
+    "forced": "Forzado: puede cubrir solo diálogos en otro idioma.",
+    "sparse": "Muy pocas líneas: quizá solo carteles y canciones.",
+    "needsOcr": "En imagen: primero necesita OCR.",
+    "lines": "{count} líneas",
+    "use": "Traducir desde este"
   },
   "contextMenu": {
     "translateTo": "Traducir a ..."
@@ -1191,5 +1162,85 @@
       "failed": "No se pudo traducir este archivo."
     },
     "original": "Original"
+  },
+  "libraryCheck": {
+    "title": "Revisar mi biblioteca",
+    "description": "Busca traducciones que faltan o están dañadas en cada película y episodio terminado. Solo lee: no cambia ni encola nada.",
+    "running": "Revisando {processed} de {total}…",
+    "checking": "Revisando…",
+    "stopped": "La última revisión se detuvo antes de tiempo. Revisa los registros.",
+    "never": "Todavía sin revisar.",
+    "summary": "Última revisión {date}. Elementos: {checked}, problemas: {count}.",
+    "notCompared": "{count} no se pudieron comparar: no hay subtítulo de origen legible.",
+    "unreadable": "{count} no se pudieron leer; revisa los registros.",
+    "noProblems": "No se encontraron problemas.",
+    "all": "Todo",
+    "translateAgain": "Traducir de nuevo",
+    "translateShown": "Traducir estos de nuevo",
+    "queued": "En cola",
+    "chooseSource": "Elegir origen",
+    "ignore": "Ignorar",
+    "confirm": "¿Encolar {count} traducciones nuevas? Usa tu proveedor de traducción y puede costar dinero.",
+    "queuedCount": "Traducciones en cola: {count}.",
+    "nothingQueued": "No se encoló nada. Puede que ya esté en espera o que no haya un origen utilizable.",
+    "ignoredCount": "{count} ignorados.",
+    "restore": "Volver a mostrarlos",
+    "failed": "No ha funcionado. Revisa los registros.",
+    "group": {
+      "Missing": {
+        "name": "Falta",
+        "hint": "Falta una traducción que debería estar."
+      },
+      "Outdated": {
+        "name": "Obsoleto",
+        "hint": "El origen cambió después de traducirlo."
+      },
+      "Incomplete": {
+        "name": "Incompleto",
+        "hint": "Muchas menos líneas que el origen."
+      },
+      "WrongLanguage": {
+        "name": "Idioma equivocado",
+        "hint": "No está en el idioma de destino o quedó sin traducir."
+      },
+      "Formatting": {
+        "name": "Formato",
+        "hint": "Formato dañado, restos de dibujo, líneas de más o archivo ilegible."
+      },
+      "BadSource": {
+        "name": "Origen deficiente",
+        "hint": "El propio origen es demasiado corto para ser correcto."
+      }
+    },
+    "problem": {
+      "no_file": "No hay subtítulo en {language}.",
+      "no_format": "Falta la copia {format} en {language}.",
+      "source_changed": "Traducido de un subtítulo que ha cambiado desde entonces.",
+      "too_short": "{target} líneas frente a {source} en el origen.",
+      "too_long": "{target} líneas cuando el origen solo tiene {source}.",
+      "unchanged_source_text": "Gran parte del texto quedó sin traducir.",
+      "target_language_mismatch": "No parece {language}.",
+      "drawing_artifact": "Contiene restos de comandos de dibujo.",
+      "unexpected_ass_tags": "Un subtítulo simple contiene códigos ASS.",
+      "ass_tag_mismatch": "El formato no coincide con el origen.",
+      "inline_ass_tag_placement": "Hay códigos de estilo mal colocados.",
+      "validation_error": "No se pudo leer el archivo.",
+      "sparse_source": "El origen solo tiene {source} líneas."
+    },
+    "automatic": {
+      "title": "Revisión automática",
+      "label": "Rehacer solo las traducciones dañadas",
+      "hint": "Cuando Lingarr vuelve a revisar un elemento terminado, se encola de nuevo una traducción con pocas líneas, en otro idioma o casi sin traducir."
+    },
+    "repair": {
+      "title": "Reparar archivos",
+      "label": "Reparar subtítulos ASS dañados",
+      "hint": "Reescribe archivos de subtítulos con las traducciones que Lingarr aún conserva. No se envía nada al proveedor.",
+      "start": "Reparar",
+      "confirm": "¿Reescribir los archivos dañados? Se pueden reemplazar archivos traducidos por Lingarr.",
+      "running": "Reparando {processed} de {total}…",
+      "done": "Última vez: {scanned} archivos leídos, {repaired} reescritos, {damaged} aún dañados."
+    },
+    "translatedSince": "Traducido desde entonces. Revisa de nuevo para confirmarlo."
   }
 }
