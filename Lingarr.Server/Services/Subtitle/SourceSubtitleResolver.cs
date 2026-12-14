@@ -860,7 +860,7 @@ public class SourceSubtitleResolver : ISourceSubtitleResolver
             return false;
         }
 
-        var preparationPrefix = $"{Path.GetFileNameWithoutExtension(canonicalPath)}.prepare-";
+        var preparationPrefix = $"{Path.GetFileNameWithoutExtension(canonicalPath)}{PreparedSubtitleCopy.Marker}";
         var pathBaseName = Path.GetFileNameWithoutExtension(path);
         return pathBaseName.StartsWith(preparationPrefix, StringComparison.OrdinalIgnoreCase) &&
                Guid.TryParseExact(pathBaseName[preparationPrefix.Length..], "N", out _);
@@ -888,13 +888,10 @@ public class SourceSubtitleResolver : ISourceSubtitleResolver
             subtitle.StreamIndex,
             subtitle.CodecName,
             subtitle.Language);
-        var extension = Path.GetExtension(canonicalPath);
         string outputPath;
         do
         {
-            outputPath = Path.Combine(
-                Path.GetDirectoryName(canonicalPath)!,
-                $"{Path.GetFileNameWithoutExtension(canonicalPath)}.prepare-{Guid.NewGuid():N}{extension}");
+            outputPath = PreparedSubtitleCopy.CreatePath(canonicalPath);
         }
         while (File.Exists(outputPath));
 

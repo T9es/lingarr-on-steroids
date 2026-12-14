@@ -350,10 +350,7 @@ public class TranslationSiblingSequenceApprovalService : ITranslationSiblingSequ
                     SourceFingerprint = sourceFingerprint
                 };
 
-            if (!string.Equals(
-                    checkpoint.SourceFingerprint,
-                    sourceFingerprint,
-                    StringComparison.Ordinal))
+            if (!TranslationCheckpointService.IsSameSource(checkpoint.SourceFingerprint, sourceFingerprint))
             {
                 checkpoint = new TranslationCheckpoint
                 {
@@ -476,10 +473,7 @@ public class TranslationSiblingSequenceApprovalService : ITranslationSiblingSequ
         var checkpoint = await _checkpointService.LoadByRequestIdAsync(requestId, cancellationToken);
         var sourcePreservedPositionsChanged = false;
         if (checkpoint != null &&
-            !string.Equals(
-                checkpoint.SourceFingerprint,
-                sourceFingerprint,
-                StringComparison.Ordinal))
+            !TranslationCheckpointService.IsSameSource(checkpoint.SourceFingerprint, sourceFingerprint))
         {
             checkpoint = new TranslationCheckpoint
             {

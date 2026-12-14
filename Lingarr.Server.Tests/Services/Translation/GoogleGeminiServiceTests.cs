@@ -586,6 +586,44 @@ public class GoogleGeminiServiceTests
     }
 
     [Fact]
+    public async Task TranslateBatchAsync_WhenGeminiSendsAnErrorInsideTheStream_LogsItAndKeepsReturnedLines()
+    {
+        UseBatchSettings();
+        var batch = new List<BatchSubtitleItem>
+        {
+            new() { Position = 1, Line = "Hello" },
+            new() { Position = 2, Line = "World" }
+        };
+        var replyJson = $"[{{\"position\":1,\"sourceKey\":\"{SourceKey(1, "Hello")}\",\"line\":\"Hola\"}}]";
+        RespondWith(
+            SseTestHelper.CreateGeminiSseResponse(replyJson, finishReason: null) +
+            "data: {\"error\":{\"code\":503,\"message\":\"The model is overloaded.\",\"status\":\"UNAVAILABLE\"}}\n\n");
+
+        var result = await _service.TranslateBatchAsync(batch, "en", "es", null, null, CancellationToken.None);
+
+        Assert.Equal("Hola", Assert.Single(result).Value);
+        _loggerMock.Verify(
+            logger => logger.Log(
+                LogLevel.Warning,
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((state, _) =>
+                    state.ToString()!.Contains("sent an error inside the batch reply") &&
+                    state.ToString()!.Contains("finishReason=<none>") &&
+                    state.ToString()!.Contains("code=503 status=UNAVAILABLE")),
+                It.IsAny<Exception>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Once);
+        _loggerMock.Verify(
+            logger => logger.Log(
+                LogLevel.Warning,
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((state, _) => state.ToString()!.Contains("ended with finishReason")),
+                It.IsAny<Exception>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Never);
+    }
+
+    [Fact]
     public async Task TranslateBatchAsync_WhenReplyNamesTheTargetLanguageInWords_DoesNotWarnPerLine()
     {
         UseBatchSettings();

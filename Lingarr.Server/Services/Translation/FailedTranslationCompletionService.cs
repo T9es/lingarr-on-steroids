@@ -916,10 +916,9 @@ public class FailedTranslationCompletionService : IFailedTranslationCompletionSe
         string sourceFingerprint,
         TranslationCheckpoint checkpoint)
     {
-        return string.Equals(
+        return TranslationCheckpointService.IsSameSource(
             sourceFingerprint,
-            checkpoint.SourceFingerprint,
-            StringComparison.Ordinal);
+            checkpoint.SourceFingerprint);
     }
 
     private static async Task<string> GetCheckpointFingerprintAsync(
@@ -2288,10 +2287,9 @@ internal static class FailedTranslationCheckpointRules
             checkpoint.OwnershipToken = ownershipToken;
             checkpointChanged = true;
         }
-        var checkpointMatches = string.Equals(
+        var checkpointMatches = TranslationCheckpointService.IsSameSource(
                 checkpoint.SourceFingerprint,
-                currentFingerprints.Canonical,
-                StringComparison.Ordinal) ||
+                currentFingerprints.Canonical) ||
             (currentFingerprints.LegacyAllowed &&
              string.Equals(
                  checkpoint.SourceFingerprint,

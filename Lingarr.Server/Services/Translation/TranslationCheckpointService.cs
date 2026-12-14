@@ -2,11 +2,13 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Lingarr.Core.Data;
 using Lingarr.Core.Entities;
 using Lingarr.Core.Enum;
 using Lingarr.Server.Interfaces.Services.Translation;
 using Lingarr.Server.Models.Translation;
+using Lingarr.Server.Services.Subtitle;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -15,6 +17,15 @@ namespace Lingarr.Server.Services.Translation;
 public class TranslationCheckpointService : ITranslationCheckpointService
 {
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> _checkpointLocks = new(StringComparer.OrdinalIgnoreCase);
+
+    private const string SnapshotIdentityVersion = "checkpoint-source-v2";
+    private const string SnapshotIdentityPathPrefix = SnapshotIdentityVersion + "|path:";
+    private const string ContentHashMarker = "|content-sha256:";
+
+    // BuildCheckpointFingerprint appends the hex SHA-256 of the source text as the last field.
+    private static readonly Regex ContentHashSuffix = new(
+        Regex.Escape(ContentHashMarker) + @"[0-9A-Fa-f]{64}\z",
+        RegexOptions.CultureInvariant);
 
     internal static string GetFallbackCheckpointFingerprint(TranslationRequest request)
     {
@@ -36,7 +47,72 @@ public class TranslationCheckpointService : ITranslationCheckpointService
         var identity = HasSourceSnapshotMetadata(request)
             ? BuildSnapshotIdentity(request)
             : GetFallbackCheckpointFingerprint(request);
-        return $"{identity}|content-sha256:{contentHash}";
+        return $"{identity}{ContentHashMarker}{contentHash}";
+    }
+
+    /// <summary>
+    /// True when two checkpoint fingerprints describe the same source. Every extraction of an
+    /// embedded track gets a new <see cref="PreparedSubtitleCopy"/> file name, so when both
+    /// fingerprints end with a content hash that random part of the path is ignored: the hash
+    /// still proves the text is the same. Fingerprints without a content hash must match exactly.
+    /// </summary>
+    internal static bool IsSameSource(string? first, string? second)
+    {
+        if (string.Equals(first, second, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (first == null || second == null)
+        {
+            return false;
+        }
+
+        return string.Equals(
+            WithCacheEntryPath(first),
+            WithCacheEntryPath(second),
+            StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The fingerprint with a prepared copy's path replaced by the cache entry it was copied from.
+    /// Returns the fingerprint unchanged when it has no content hash or its path is not a copy.
+    /// </summary>
+    private static string WithCacheEntryPath(string fingerprint)
+    {
+        if (!fingerprint.StartsWith(SnapshotIdentityPathPrefix, StringComparison.Ordinal) ||
+            !ContentHashSuffix.IsMatch(fingerprint))
+        {
+            return fingerprint;
+        }
+
+        var lengthStart = SnapshotIdentityPathPrefix.Length;
+        var lengthEnd = fingerprint.IndexOf(':', lengthStart);
+        if (lengthEnd < 0 ||
+            !int.TryParse(
+                fingerprint.AsSpan(lengthStart, lengthEnd - lengthStart),
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out var pathLength))
+        {
+            return fingerprint;
+        }
+
+        var pathStart = lengthEnd + 1;
+        if (pathLength > fingerprint.Length - pathStart)
+        {
+            return fingerprint;
+        }
+
+        var pathEnd = pathStart + pathLength;
+        var path = fingerprint[pathStart..pathEnd];
+        var cacheEntryPath = PreparedSubtitleCopy.ToCacheEntryPath(path);
+        if (cacheEntryPath.Length == path.Length)
+        {
+            return fingerprint;
+        }
+
+        return $"{SnapshotIdentityVersion}|{FormatField("path", cacheEntryPath)}{fingerprint[pathEnd..]}";
     }
 
     private static bool HasSourceSnapshotMetadata(TranslationRequest request)
@@ -59,7 +135,7 @@ public class TranslationCheckpointService : ITranslationCheckpointService
     {
         return string.Join(
             "|",
-            "checkpoint-source-v2",
+            SnapshotIdentityVersion,
             FormatField("path", request.SubtitleToTranslate),
             FormatField("source-language", request.SourceLanguage),
             FormatField("target-language", request.TargetLanguage),
@@ -768,7 +844,7 @@ public class TranslationCheckpointService : ITranslationCheckpointService
 
             if (checkpoint == null ||
                 (sourceFingerprint != null &&
-                 !string.Equals(checkpoint.SourceFingerprint, sourceFingerprint, StringComparison.Ordinal)))
+                 !IsSameSource(checkpoint.SourceFingerprint, sourceFingerprint)))
             {
                 return null;
             }
@@ -791,20 +867,14 @@ public class TranslationCheckpointService : ITranslationCheckpointService
             out var baseline);
         if (hasBaseline &&
             baseline != null &&
-            !string.Equals(
-                baseline.SourceFingerprint,
-                incomingCheckpoint.SourceFingerprint,
-                StringComparison.Ordinal))
+            !IsSameSource(baseline.SourceFingerprint, incomingCheckpoint.SourceFingerprint))
         {
             return CreateSourceResetCheckpoint(incomingCheckpoint);
         }
 
         if (currentCheckpoint == null ||
             currentCheckpoint.TranslationRequestId != incomingCheckpoint.TranslationRequestId ||
-            !string.Equals(
-                currentCheckpoint.SourceFingerprint,
-                incomingCheckpoint.SourceFingerprint,
-                StringComparison.Ordinal) ||
+            !IsSameSource(currentCheckpoint.SourceFingerprint, incomingCheckpoint.SourceFingerprint) ||
             !hasBaseline ||
             baseline == null)
         {

@@ -8,6 +8,7 @@ using Lingarr.Core.Data;
 using Lingarr.Core.Entities;
 using Lingarr.Core.Enum;
 using Lingarr.Server.Models.Translation;
+using Lingarr.Server.Services.Subtitle;
 using Lingarr.Server.Services.Translation;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -349,5 +350,189 @@ public class TranslationCheckpointServiceTests
                 Directory.Delete(root, recursive: true);
             }
         }
+    }
+
+    private const string TrackCacheEntry = "/app/config/embedded-subtitle-cache/movie-7-stream-0-en";
+    private const string FirstCopyId = "0123456789abcdef0123456789abcdef";
+    private const string SecondCopyId = "fedcba9876543210fedcba9876543210";
+    private static readonly string TextHash = new('A', 64);
+    private static readonly string OtherTextHash = new('B', 64);
+
+    [Fact]
+    public void IsSameSource_WhenTheSameTrackIsPreparedAgain_MatchesOnTheContentHash()
+    {
+        var cacheEntry = Path.Combine(Path.GetTempPath(), "embedded-subtitle-cache", "movie-7-stream-0-en.srt");
+        var firstCopy = FingerprintWithContentHash(PreparedSubtitleCopy.CreatePath(cacheEntry), TextHash);
+        var secondCopy = FingerprintWithContentHash(PreparedSubtitleCopy.CreatePath(cacheEntry), TextHash);
+
+        Assert.NotEqual(firstCopy, secondCopy);
+        Assert.True(TranslationCheckpointService.IsSameSource(firstCopy, secondCopy));
+        Assert.True(TranslationCheckpointService.IsSameSource(
+            FingerprintWithContentHash(cacheEntry, TextHash),
+            secondCopy));
+    }
+
+    [Fact]
+    public void IsSameSource_WhenThePathHoldsFieldSeparators_StillMatches()
+    {
+        const string cacheEntry = @"C:\cache|7:x\movie-7-stream-0-en";
+
+        Assert.True(TranslationCheckpointService.IsSameSource(
+            FingerprintWithContentHash($"{cacheEntry}.prepare-{FirstCopyId}.srt", TextHash),
+            FingerprintWithContentHash($"{cacheEntry}.prepare-{SecondCopyId}.srt", TextHash)));
+    }
+
+    [Theory]
+    [InlineData("movie-7-stream-0-en", false)]
+    [InlineData("movie-7-stream-1-en", true)]
+    public void IsSameSource_WhenTheTextOrTheTrackDiffers_DoesNotMatch(
+        string secondCacheEntryName,
+        bool sameText)
+    {
+        var firstCopy = FingerprintWithContentHash($"{TrackCacheEntry}.prepare-{FirstCopyId}.srt", TextHash);
+        var secondCopy = FingerprintWithContentHash(
+            $"/app/config/embedded-subtitle-cache/{secondCacheEntryName}.prepare-{SecondCopyId}.srt",
+            sameText ? TextHash : OtherTextHash);
+
+        Assert.False(TranslationCheckpointService.IsSameSource(firstCopy, secondCopy));
+    }
+
+    [Fact]
+    public void IsSameSource_WithoutAContentHashOnBothSides_NeedsTheExactPath()
+    {
+        var firstRequest = SnapshotSourceRequest($"{TrackCacheEntry}.prepare-{FirstCopyId}.srt");
+        var secondRequest = SnapshotSourceRequest($"{TrackCacheEntry}.prepare-{SecondCopyId}.srt");
+        firstRequest.SelectedStreamTitle = $"|content-sha256:{TextHash}";
+        secondRequest.SelectedStreamTitle = firstRequest.SelectedStreamTitle;
+        var firstCopy = TranslationCheckpointService.GetFallbackCheckpointFingerprint(firstRequest);
+        var secondCopy = TranslationCheckpointService.GetFallbackCheckpointFingerprint(secondRequest);
+
+        Assert.False(TranslationCheckpointService.IsSameSource(firstCopy, secondCopy));
+        Assert.False(TranslationCheckpointService.IsSameSource(
+            TranslationCheckpointService.BuildCheckpointFingerprint(firstRequest, TextHash),
+            secondCopy));
+    }
+
+    [Theory]
+    [InlineData("999")]
+    [InlineData("x")]
+    public void IsSameSource_WhenThePathLengthIsMalformed_NeedsAnExactMatch(string pathLength)
+    {
+        string Fingerprint(string copyId) =>
+            $"checkpoint-source-v2|path:{pathLength}:{TrackCacheEntry}.prepare-{copyId}.srt|content-sha256:{TextHash}";
+
+        Assert.False(TranslationCheckpointService.IsSameSource(Fingerprint(FirstCopyId), Fingerprint(SecondCopyId)));
+    }
+
+    [Fact]
+    public void IsSameSource_ForTwoDifferentSubtitleFiles_DoesNotMatch()
+    {
+        var firstFile = FingerprintWithContentHash("/media/filmy/Movie/Movie.en.srt", TextHash);
+        var secondFile = FingerprintWithContentHash("/media/filmy/Movie/Movie.eng.srt", TextHash);
+
+        Assert.False(TranslationCheckpointService.IsSameSource(firstFile, secondFile));
+    }
+
+    [Fact]
+    public async Task SaveTranslationAsync_WhenTheSourceWasPreparedAgain_KeepsEarlierLines()
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var service = new TranslationCheckpointService(
+            NullLogger<TranslationCheckpointService>.Instance,
+            root);
+        var firstCopy = FingerprintWithContentHash($"{TrackCacheEntry}.prepare-{FirstCopyId}.srt", TextHash);
+        var secondCopy = FingerprintWithContentHash($"{TrackCacheEntry}.prepare-{SecondCopyId}.srt", TextHash);
+
+        try
+        {
+            await service.SaveTranslationAsync(45, firstCopy, 1, "first line", CancellationToken.None);
+            await service.SaveTranslationAsync(45, secondCopy, 2, "second line", CancellationToken.None);
+
+            var checkpoint = await service.LoadAsync(45, secondCopy, CancellationToken.None);
+
+            Assert.NotNull(checkpoint);
+            Assert.Equal("first line", checkpoint!.Translations[1]);
+            Assert.Equal("second line", checkpoint.Translations[2]);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task SaveCheckpointAsync_WhenTheSourceWasPreparedAgain_MergesWithLinesSavedMeanwhile()
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var service = new TranslationCheckpointService(
+            NullLogger<TranslationCheckpointService>.Instance,
+            root);
+        var firstCopy = FingerprintWithContentHash($"{TrackCacheEntry}.prepare-{FirstCopyId}.srt", TextHash);
+        var secondCopy = FingerprintWithContentHash($"{TrackCacheEntry}.prepare-{SecondCopyId}.srt", TextHash);
+
+        try
+        {
+            await service.SaveCheckpointAsync(
+                new TranslationCheckpoint
+                {
+                    TranslationRequestId = 46,
+                    SourceFingerprint = firstCopy,
+                    Translations = new Dictionary<int, string>
+                    {
+                        [7] = "opening source text"
+                    },
+                    SourcePreservedPositions = [7]
+                },
+                CancellationToken.None);
+
+            var checkpoint = await service.LoadAsync(46, secondCopy, CancellationToken.None);
+            Assert.NotNull(checkpoint);
+            await service.SaveTranslationAsync(46, secondCopy, 9, "line nine", CancellationToken.None);
+            checkpoint!.SourceFingerprint = secondCopy;
+            checkpoint.Translations[8] = "line eight";
+            await service.SaveCheckpointAsync(checkpoint, CancellationToken.None);
+
+            var savedCheckpoint = await service.LoadAsync(46, secondCopy, CancellationToken.None);
+
+            Assert.NotNull(savedCheckpoint);
+            Assert.Equal("opening source text", savedCheckpoint!.Translations[7]);
+            Assert.Equal("line eight", savedCheckpoint.Translations[8]);
+            Assert.Equal("line nine", savedCheckpoint.Translations[9]);
+            Assert.Equal([7], savedCheckpoint.SourcePreservedPositions.Order());
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    private static string FingerprintWithContentHash(string subtitlePath, string contentHash)
+    {
+        return TranslationCheckpointService.BuildCheckpointFingerprint(
+            SnapshotSourceRequest(subtitlePath),
+            contentHash);
+    }
+
+    private static TranslationRequest SnapshotSourceRequest(string subtitlePath)
+    {
+        return new TranslationRequest
+        {
+            Title = "Movie",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.Pending,
+            SubtitleToTranslate = subtitlePath,
+            SourceSubtitleFormat = "srt",
+            SourceSnapshotType = "embedded",
+            SourceSnapshotIdentity = "embedded|en|stream:0|codec:subrip|title:english|forced:False",
+            SourceSnapshotStreamIndex = 0
+        };
     }
 }

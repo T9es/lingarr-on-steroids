@@ -309,10 +309,9 @@ public class TranslationCompareController : ControllerBase
                 });
             }
 
-            if (!string.Equals(
+            if (!TranslationCheckpointService.IsSameSource(
                     editRequest.SourceFingerprint,
-                    sourceFingerprint,
-                    StringComparison.Ordinal))
+                    sourceFingerprint))
             {
                 return Conflict(new
                 {
@@ -455,10 +454,9 @@ public class TranslationCompareController : ControllerBase
                 });
             }
 
-            if (!string.Equals(
+            if (!TranslationCheckpointService.IsSameSource(
                     editRequest.SourceFingerprint,
-                    sourceFingerprint,
-                    StringComparison.Ordinal))
+                    sourceFingerprint))
             {
                 return Conflict(new
                 {

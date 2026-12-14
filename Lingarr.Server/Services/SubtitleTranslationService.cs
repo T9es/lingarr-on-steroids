@@ -1353,7 +1353,7 @@ public class SubtitleTranslationService
     {
         if (checkpoint == null ||
             checkpoint.TranslationRequestId != translationRequestId ||
-            !string.Equals(checkpoint.SourceFingerprint, sourceFingerprint, StringComparison.Ordinal))
+            !TranslationCheckpointService.IsSameSource(checkpoint.SourceFingerprint, sourceFingerprint))
         {
             return null;
         }

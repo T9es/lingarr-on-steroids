@@ -12,13 +12,16 @@ namespace Lingarr.Server.Services.Translation.Streaming;
 /// <param name="TotalTokens">usageMetadata.totalTokenCount, when present.</param>
 /// <param name="FinishReason">The first candidate's finishReason, or null when the stream ended without one.</param>
 /// <param name="BlockReason">promptFeedback.blockReason when Gemini refused the prompt, otherwise null.</param>
+/// <param name="StreamError">The last error Gemini sent inside the stream, described as
+/// "code=… status=… message=…", or null when it sent none.</param>
 public sealed record GeminiStreamResult(
     string Content,
     int? PromptTokens,
     int? CompletionTokens,
     int? TotalTokens,
     string? FinishReason,
-    string? BlockReason)
+    string? BlockReason,
+    string? StreamError)
 {
     /// <summary>
     /// True when Gemini reported that generation ended normally.
@@ -34,6 +37,8 @@ public sealed record GeminiStreamResult(
 /// </summary>
 public static class GeminiStreamAccumulator
 {
+    private const int MaxStreamErrorMessageLength = 300;
+
     /// <summary>
     /// Accumulates a streaming Gemini response into full content, token usage and finish reason.
     /// The stream is fully consumed — response.EnsureSuccessStatusCode() MUST be called first.
@@ -56,6 +61,7 @@ public static class GeminiStreamAccumulator
         int? totalTokens = null;
         string? finishReason = null;
         string? blockReason = null;
+        string? streamError = null;
 
         await foreach (var sseEvent in reader.ReadAsync(cancellationToken))
         {
@@ -94,6 +100,11 @@ public static class GeminiStreamAccumulator
                 blockReason = ReadString(promptFeedback, "blockReason") ?? blockReason;
             }
 
+            if (root.TryGetProperty("error", out var error))
+            {
+                streamError = DescribeStreamError(error) ?? streamError;
+            }
+
             // Extract text content
             if (root.TryGetProperty("candidates", out var candidates) &&
                 candidates.ValueKind == JsonValueKind.Array &&
@@ -124,7 +135,52 @@ public static class GeminiStreamAccumulator
             completionTokens,
             totalTokens,
             finishReason,
-            blockReason);
+            blockReason,
+            streamError);
+    }
+
+    /// <summary>
+    /// "code=… status=… message=…" for a Gemini error object, keeping the parts it has. The
+    /// message is cut at <see cref="MaxStreamErrorMessageLength"/> characters. Null for a null or
+    /// empty error, which reports nothing.
+    /// </summary>
+    private static string? DescribeStreamError(JsonElement error)
+    {
+        if (error.ValueKind == JsonValueKind.Null ||
+            (error.ValueKind == JsonValueKind.Object && !error.EnumerateObject().Any()))
+        {
+            return null;
+        }
+
+        if (error.ValueKind != JsonValueKind.Object)
+        {
+            return Truncate(error.GetRawText());
+        }
+
+        var parts = new List<string>(3);
+        if (error.TryGetProperty("code", out var code) && code.ValueKind == JsonValueKind.Number)
+        {
+            parts.Add($"code={code.GetRawText()}");
+        }
+
+        if (ReadString(error, "status") is { } status)
+        {
+            parts.Add($"status={status}");
+        }
+
+        if (ReadString(error, "message") is { } message)
+        {
+            parts.Add($"message={Truncate(message)}");
+        }
+
+        return parts.Count == 0 ? Truncate(error.GetRawText()) : string.Join(' ', parts);
+    }
+
+    private static string Truncate(string text)
+    {
+        return text.Length <= MaxStreamErrorMessageLength
+            ? text
+            : text[..MaxStreamErrorMessageLength] + "…";
     }
 
     private static string? ReadString(JsonElement element, string propertyName)

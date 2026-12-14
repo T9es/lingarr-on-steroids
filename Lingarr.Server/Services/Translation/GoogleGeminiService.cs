@@ -726,7 +726,8 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
 
     /// <summary>
     /// Logs why a batch reply ended when it did not end normally, so cut-off replies can be
-    /// told apart: token limit, safety stop, blocked prompt, or a stream that simply stopped.
+    /// told apart: token limit, safety stop, blocked prompt, an error sent inside the stream,
+    /// or a stream that simply stopped.
     /// </summary>
     private void LogAbnormalStreamEnd(GeminiStreamResult streamResult, int requestedLineCount)
     {
@@ -736,6 +737,18 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
                 "Gemini blocked the batch prompt for {RequestedLines} line(s): blockReason={BlockReason}",
                 requestedLineCount,
                 streamResult.BlockReason);
+            return;
+        }
+
+        if (streamResult.StreamError != null)
+        {
+            _logger.LogWarning(
+                "Gemini sent an error inside the batch reply for {RequestedLines} line(s), finishReason={FinishReason} after {CompletionTokens} output tokens ({ContentLength} chars): {StreamError}",
+                requestedLineCount,
+                streamResult.FinishReason ?? "<none>",
+                streamResult.CompletionTokens,
+                streamResult.Content.Length,
+                streamResult.StreamError);
             return;
         }
 

@@ -2570,6 +2570,103 @@ public class SubtitleTranslationServiceTests
     }
 
     [Fact]
+    public async Task TranslateSubtitles_WhenTheTrackIsPreparedAgainWithTheSameText_ReusesTheCheckpoint()
+    {
+        var translationServiceMock = new Mock<ITranslationService>();
+        var progressServiceMock = new Mock<IProgressService>();
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var cacheEntry = Path.Combine(root, "embedded-subtitle-cache", "episode-9-stream-1-en.srt");
+        var firstCopy = Lingarr.Server.Services.Subtitle.PreparedSubtitleCopy.CreatePath(cacheEntry);
+        var secondCopy = Lingarr.Server.Services.Subtitle.PreparedSubtitleCopy.CreatePath(cacheEntry);
+        const string sourceText = "1\n00:00:00,000 --> 00:00:01,000\nOpening line\n";
+        var providerCallCount = 0;
+
+        Directory.CreateDirectory(Path.GetDirectoryName(cacheEntry)!);
+        await File.WriteAllTextAsync(firstCopy, sourceText);
+        await File.WriteAllTextAsync(secondCopy, sourceText);
+
+        progressServiceMock
+            .Setup(service => service.Emit(It.IsAny<TranslationRequest>(), It.IsAny<int>()))
+            .Returns(Task.CompletedTask);
+        translationServiceMock
+            .Setup(service => service.TranslateAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((
+                string _,
+                string _,
+                string _,
+                List<string>? _,
+                List<string>? _,
+                CancellationToken _) =>
+            {
+                Interlocked.Increment(ref providerCallCount);
+                return "Translated line";
+            });
+
+        try
+        {
+            var checkpointService = new TranslationCheckpointService(
+                NullLogger<TranslationCheckpointService>.Instance,
+                root);
+            var service = new SubtitleTranslationService(
+                translationServiceMock.Object,
+                Mock.Of<ILogger>(),
+                progressServiceMock.Object,
+                checkpointService: checkpointService);
+            var request = new TranslationRequest
+            {
+                Id = 702,
+                Title = "Episode",
+                SourceLanguage = "en",
+                TargetLanguage = "pl",
+                SubtitleToTranslate = firstCopy,
+                SourceSubtitleFormat = ".srt",
+                SourceSnapshotType = "embedded",
+                SourceSnapshotIdentity = "embedded|en|stream:1",
+                SourceSnapshotFingerprint = "snapshot-same-revision",
+                SourceSnapshotStreamIndex = 1,
+                MediaType = Lingarr.Core.Enum.MediaType.Show,
+                Status = Lingarr.Core.Enum.TranslationStatus.Pending
+            };
+
+            await service.TranslateSubtitles(
+                [Item(1, "Opening line")],
+                request,
+                stripSubtitleFormatting: false,
+                contextBefore: 0,
+                contextAfter: 0,
+                preserveAssFormatting: false,
+                cancellationToken: CancellationToken.None);
+            File.Delete(firstCopy);
+            request.SubtitleToTranslate = secondCopy;
+
+            var result = await service.TranslateSubtitles(
+                [Item(1, "Opening line")],
+                request,
+                stripSubtitleFormatting: false,
+                contextBefore: 0,
+                contextAfter: 0,
+                preserveAssFormatting: false,
+                cancellationToken: CancellationToken.None);
+
+            Assert.Equal(1, providerCallCount);
+            Assert.Equal("Translated line", result[0].TranslatedLines[0]);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public async Task TranslateSubtitles_WhenExactSemanticDuplicatesExist_UsesOneProviderRequestAndPreservesEachAssStructure()
     {
         var translationServiceMock = new Mock<ITranslationService>();
