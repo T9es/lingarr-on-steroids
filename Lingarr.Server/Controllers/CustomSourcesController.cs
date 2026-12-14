@@ -1,8 +1,10 @@
+using Hangfire;
 using Lingarr.Core.Entities;
 using Lingarr.Server.Interfaces.Services.Subtitle;
 using Lingarr.Server.Models;
 using Lingarr.Server.Models.Api;
 using Lingarr.Server.Interfaces.Services;
+using Lingarr.Server.Jobs;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Lingarr.Server.Controllers;
@@ -12,20 +14,23 @@ namespace Lingarr.Server.Controllers;
 public class CustomSourcesController : ControllerBase
 {
     private readonly ICustomSourceService _customSourceService;
-    private readonly ICustomSourceScannerService _scannerService;
+    private readonly ICustomMediaStateService _stateService;
+    private readonly IBackgroundJobClient _backgroundJobClient;
     private readonly ICustomMediaSubtitleProcessor _customMediaSubtitleProcessor;
     private readonly ISubtitleService _subtitleService;
     private readonly ISettingService _settingService;
 
     public CustomSourcesController(
         ICustomSourceService customSourceService,
-        ICustomSourceScannerService scannerService,
+        ICustomMediaStateService stateService,
+        IBackgroundJobClient backgroundJobClient,
         ICustomMediaSubtitleProcessor customMediaSubtitleProcessor,
         ISubtitleService subtitleService,
         ISettingService settingService)
     {
         _customSourceService = customSourceService;
-        _scannerService = scannerService;
+        _stateService = stateService;
+        _backgroundJobClient = backgroundJobClient;
         _customMediaSubtitleProcessor = customMediaSubtitleProcessor;
         _subtitleService = subtitleService;
         _settingService = settingService;
@@ -47,15 +52,36 @@ public class CustomSourcesController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<CustomSource>> CreateSource([FromBody] CustomSource source, CancellationToken cancellationToken)
     {
-        var created = await _customSourceService.CreateSourceAsync(source, cancellationToken);
-        return Ok(created);
+        try
+        {
+            var created = await _customSourceService.CreateSourceAsync(source, cancellationToken);
+            QueueScan(created.Id);
+            return Ok(created);
+        }
+        catch (Exception ex) when (ex is ArgumentException or DirectoryNotFoundException)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 
     [HttpPut("{id:int}")]
     public async Task<ActionResult<CustomSource>> UpdateSource(int id, [FromBody] CustomSource source, CancellationToken cancellationToken)
     {
-        var updated = await _customSourceService.UpdateSourceAsync(id, source, cancellationToken);
-        return updated == null ? NotFound() : Ok(updated);
+        try
+        {
+            var updated = await _customSourceService.UpdateSourceAsync(id, source, cancellationToken);
+            if (updated == null)
+            {
+                return NotFound();
+            }
+
+            QueueScan(id);
+            return Ok(updated);
+        }
+        catch (Exception ex) when (ex is ArgumentException or DirectoryNotFoundException)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 
     [HttpDelete("{id:int}")]
@@ -73,14 +99,19 @@ public class CustomSourcesController : ControllerBase
     [HttpPost("{id:int}/rescan")]
     public async Task<IActionResult> RescanSource(int id, CancellationToken cancellationToken)
     {
-        await _scannerService.ScanSourceAsync(id, cancellationToken);
+        if (await _customSourceService.GetSourceAsync(id, cancellationToken) == null)
+        {
+            return NotFound();
+        }
+
+        QueueScan(id);
         return Ok();
     }
 
     [HttpPost("rescan")]
-    public async Task<IActionResult> RescanAll(CancellationToken cancellationToken)
+    public IActionResult RescanAll()
     {
-        await _customSourceService.RescanEnabledSourcesAsync(cancellationToken);
+        _backgroundJobClient.Enqueue<CustomSourceScanJob>(job => job.Execute());
         return Ok();
     }
 
@@ -116,6 +147,7 @@ public class CustomSourcesController : ControllerBase
             forceProcess: true,
             forceTranslation: forceRecreate,
             forcePriority: true);
+        await _stateService.UpdateStateAsync(item);
 
         var message = queued > 0 ? $"{queued} translation(s) queued" : "No translations needed";
         if (forceRecreate)
@@ -128,6 +160,11 @@ public class CustomSourcesController : ControllerBase
             TranslationsQueued = queued,
             Message = message
         });
+    }
+
+    private void QueueScan(int sourceId)
+    {
+        _backgroundJobClient.Enqueue<CustomSourceScanJob>(job => job.ScanSource(sourceId));
     }
 
     private async Task<int> CleanupLingarrOutputsForItemAsync(CustomMediaItem item)

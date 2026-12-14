@@ -8,6 +8,7 @@ using Lingarr.Core.Entities;
 using Lingarr.Core.Enum;
 using Lingarr.Server.Interfaces.Services;
 using Lingarr.Server.Interfaces.Services.Subtitle;
+using Lingarr.Server.Models.Api;
 using Lingarr.Server.Models;
 using Lingarr.Server.Models.FileSystem;
 using Lingarr.Server.Models.Subtitle;
@@ -21,6 +22,97 @@ namespace Lingarr.Server.Tests.Services;
 
 public class CustomMediaSubtitleProcessorTests
 {
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task ProcessCustomItemForceAsync_RetriesAFailedRequestOnlyWhenAskedByHand(
+        bool manual,
+        int expectedQueued)
+    {
+        await using var context = BuildContext();
+        var source = new CustomSource
+        {
+            Id = 7,
+            Name = "Folder",
+            SourceType = CustomSourceType.MovieRoot,
+            RootPath = @"C:\media\custom"
+        };
+        var item = new CustomMediaItem
+        {
+            Id = 70,
+            CustomSourceId = source.Id,
+            CustomSource = source,
+            ItemKind = CustomMediaItemKind.Movie,
+            Title = "Failed Movie",
+            FileName = "failed.movie.mkv",
+            Path = @"C:\media\custom\failed.movie.mkv",
+            RelativePath = "failed.movie.mkv"
+        };
+        context.CustomSources.Add(source);
+        context.CustomMediaItems.Add(item);
+        context.TranslationRequests.Add(new TranslationRequest
+        {
+            Id = 700,
+            Title = item.Title,
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.Failed,
+            WorkloadKind = TranslationWorkloadKind.CustomSource,
+            CustomMediaItemId = item.Id
+        });
+        await context.SaveChangesAsync();
+
+        var subtitles = new Mock<ISubtitleService>();
+        subtitles.Setup(service => service.GetAllSubtitles(It.IsAny<string>()))
+            .ReturnsAsync(new List<Subtitles>
+            {
+                new()
+                {
+                    Path = @"C:\media\custom\failed.movie.en.srt",
+                    FileName = "failed.movie.en",
+                    Language = "en",
+                    Caption = string.Empty,
+                    Format = ".srt"
+                }
+            });
+        var extraction = new Mock<ISubtitleExtractionService>();
+        extraction.Setup(service => service.ProbeEmbeddedSubtitles(item.Path))
+            .ReturnsAsync(new List<EmbeddedSubtitle>());
+        var settings = new Mock<ISettingService>();
+        settings.Setup(service => service.GetSettingAsJson<SourceLanguage>(SettingKeys.Translation.SourceLanguages))
+            .ReturnsAsync(new List<SourceLanguage> { new() { Code = "en", Name = "English" } });
+        settings.Setup(service => service.GetSettingAsJson<TargetLanguage>(SettingKeys.Translation.TargetLanguages))
+            .ReturnsAsync(new List<TargetLanguage> { new() { Code = "pl", Name = "Polish" } });
+        settings.Setup(service => service.GetSetting(SettingKeys.Translation.SubtitleOutputMode))
+            .ReturnsAsync("srt-only");
+        var requests = new Mock<ITranslationRequestService>();
+        requests.Setup(service => service.RetryTranslationRequest(It.IsAny<TranslationRequest>()))
+            .ReturnsAsync(new RetryTranslationRequestResponse { RequestId = 700, Retried = true });
+
+        var processor = new CustomMediaSubtitleProcessor(
+            context,
+            requests.Object,
+            subtitles.Object,
+            extraction.Object,
+            Mock.Of<ISourceSubtitleSnapshotService>(),
+            settings.Object,
+            NullLogger<CustomMediaSubtitleProcessor>.Instance);
+
+        var queued = await processor.ProcessCustomItemForceAsync(
+            item,
+            forceTranslation: false,
+            forcePriority: manual);
+
+        Assert.Equal(expectedQueued, queued);
+        requests.Verify(
+            service => service.RetryTranslationRequest(It.Is<TranslationRequest>(request => request.Id == 700)),
+            Times.Exactly(expectedQueued));
+        requests.Verify(
+            service => service.CreateRequest(It.IsAny<TranslateAbleSubtitle>(), It.IsAny<bool>()),
+            Times.Never);
+    }
+
     [Fact]
     public async Task ProcessCustomItemForceAsync_WithActiveRequestForDifferentOutputFormat_DoesNotEnqueueTranslation()
     {
