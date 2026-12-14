@@ -385,6 +385,8 @@ SettingKeys.Translation.BatchContextAfter,
 
             var subtitlePath = request.SubtitleToTranslate;
             PreparedTranslationSource? preparedTranslationSource = null;
+            // The video track a folder source was extracted from, when there was no subtitle file.
+            EmbeddedSubtitle? extractedCustomTrack = null;
             if (request.WorkloadKind == TranslationWorkloadKind.Upload)
             {
                 subtitlePath = await _uploadWorkspaceService.PrepareSubtitleForRequestAsync(
@@ -409,7 +411,8 @@ SettingKeys.Translation.BatchContextAfter,
 
                 if (request.CustomMediaItemId.HasValue)
                 {
-                    subtitlePath = await TryExtractCustomSourceSubtitleAsync(request, effectiveCancellationToken);
+                    (subtitlePath, extractedCustomTrack) =
+                        await TryExtractCustomSourceSubtitleAsync(request, effectiveCancellationToken);
                     if (!string.IsNullOrWhiteSpace(subtitlePath))
                     {
                         temporaryFilePath = subtitlePath;
@@ -656,7 +659,7 @@ SettingKeys.Translation.BatchContextAfter,
                     request.SourceSubtitleEntryCount = subtitles.Count;
                     selectedSubtitle = preparedTranslationSource != null
                         ? preparedTranslationSource.SelectedSubtitle
-                        : await GetEmbeddedSubtitleMetadata(request);
+                        : extractedCustomTrack ?? await GetEmbeddedSubtitleMetadata(request);
                     var sourceIsEmbedded = preparedTranslationSource != null
                         ? selectedSubtitle != null
                         : ShouldUseEmbeddedSourceSubtitle(request.SubtitleToTranslate, selectedSubtitle);
@@ -3662,26 +3665,26 @@ Exception? lastException = null;
         }
     }
 
-    private async Task<string?> TryExtractCustomSourceSubtitleAsync(
+    internal async Task<(string? Path, EmbeddedSubtitle? Track)> TryExtractCustomSourceSubtitleAsync(
         TranslationRequest request,
         CancellationToken cancellationToken)
     {
         if (!request.CustomMediaItemId.HasValue)
         {
-            return null;
+            return default;
         }
 
         var customItem = await _dbContext.CustomMediaItems
             .FirstOrDefaultAsync(item => item.Id == request.CustomMediaItemId.Value, cancellationToken);
         if (customItem == null)
         {
-            return null;
+            return default;
         }
 
         var outputDirectory = Path.GetDirectoryName(customItem.Path);
         if (string.IsNullOrWhiteSpace(outputDirectory))
         {
-            return null;
+            return default;
         }
 
         var embeddedSubtitles = (await _extractionService.ProbeEmbeddedSubtitles(customItem.Path))
@@ -3708,15 +3711,24 @@ Exception? lastException = null;
 
         if (candidate == null)
         {
-            return null;
+            return default;
         }
 
-        return await _extractionService.ExtractSubtitle(
+        var extractedPath = await _extractionService.ExtractSubtitle(
             customItem.Path,
             candidate.StreamIndex,
             outputDirectory,
             candidate.CodecName,
             candidate.Language);
+        if (extractedPath == null)
+        {
+            return default;
+        }
+
+        // With the path on the track, the finished request records an embedded source. Recorded
+        // as the temporary file instead, it never matches again and the item reads as stale.
+        candidate.ExtractedPath = extractedPath;
+        return (extractedPath, candidate);
     }
 
     internal static bool IsPreExistingExtractionPath(

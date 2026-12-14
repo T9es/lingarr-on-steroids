@@ -57,9 +57,9 @@ const routes: RouteRecordRaw[] = [
                 component: () => import('@/pages/settings/MappingPage.vue')
             },
             {
-                name: 'custom-sources-settings',
+                // folders are managed on Integrations; keeps old bookmarks working
                 path: 'custom-sources',
-                component: () => import('@/pages/settings/CustomSourcesPage.vue')
+                redirect: { name: 'integration-settings' }
             },
             {
                 name: 'upload-workspace-settings',

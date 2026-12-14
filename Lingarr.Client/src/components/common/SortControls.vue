@@ -1,6 +1,6 @@
 ﻿<template>
     <select
-        class="border-accent bg-primary text-primary-content focus:border-accent focus:ring-accent block rounded-md border px-2 py-1 text-sm focus:ring-2"
+        class="border-field bg-primary text-primary-content focus:ring-accent block rounded-md border px-2 py-1 text-sm focus:ring-2"
         :value="modelValue.sortBy"
         @change="sortBy">
         <option

@@ -29,6 +29,7 @@
                 v-if="isOpen && !type"
                 class="border-field bg-primary absolute top-full right-0 left-0 z-10 mt-2 overflow-hidden rounded-md border shadow-lg">
                 <button
+                    v-if="canAddArr"
                     type="button"
                     class="hover:bg-accent/10 flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors"
                     @click.stop="selectType('radarr')">
@@ -38,12 +39,23 @@
                     </span>
                 </button>
                 <button
+                    v-if="canAddArr"
                     type="button"
                     class="hover:bg-accent/10 border-field flex w-full cursor-pointer items-center gap-3 border-t px-4 py-3 text-left transition-colors"
                     @click.stop="selectType('sonarr')">
                     <SonarrIcon class="h-5 w-5" />
                     <span class="text-primary-content">
                         {{ translate('onboarding.addInstance.addSonarr') }}
+                    </span>
+                </button>
+                <button
+                    v-if="withFolder"
+                    type="button"
+                    class="hover:bg-accent/10 border-field flex w-full cursor-pointer items-center gap-3 border-t px-4 py-3 text-left transition-colors"
+                    @click.stop="$emit('add-folder'); isOpen = false">
+                    <FoldersIcon class="h-5 w-5" />
+                    <span class="text-primary-content">
+                        {{ translate('folders.addFolder') }}
                     </span>
                 </button>
             </div>
@@ -54,6 +66,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import PlusIcon from '@/components/icons/PlusIcon.vue'
+import FoldersIcon from '@/components/icons/FoldersIcon.vue'
 import RadarrIcon from '@/components/icons/RadarrIcon.vue'
 import SonarrIcon from '@/components/icons/SonarrIcon.vue'
 import { useI18n } from '@/plugins/i18n'
@@ -61,12 +74,19 @@ import { instanceTint } from '@/utils/instanceBrand'
 
 const { translate } = useI18n()
 
-const props = defineProps<{
-    type?: 'radarr' | 'sonarr'
-}>()
+const props = withDefaults(
+    defineProps<{
+        type?: 'radarr' | 'sonarr'
+        canAddArr?: boolean
+        /** Offers a folder of videos next to Radarr and Sonarr. */
+        withFolder?: boolean
+    }>(),
+    { type: undefined, canAddArr: true, withFolder: false }
+)
 
 const emit = defineEmits<{
     (e: 'add', type: 'radarr' | 'sonarr'): void
+    (e: 'add-folder'): void
 }>()
 
 const isOpen = ref(false)

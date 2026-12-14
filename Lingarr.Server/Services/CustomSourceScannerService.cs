@@ -25,21 +25,27 @@ public class CustomSourceScannerService : ICustomSourceScannerService
     private readonly LingarrDbContext _dbContext;
     private readonly IDirectoryService _directoryService;
     private readonly ISettingService _settingService;
+    private readonly ICustomMediaStateService _stateService;
     private readonly ILogger<CustomSourceScannerService> _logger;
 
     public CustomSourceScannerService(
         LingarrDbContext dbContext,
         IDirectoryService directoryService,
         ISettingService settingService,
+        ICustomMediaStateService stateService,
         ILogger<CustomSourceScannerService> logger)
     {
         _dbContext = dbContext;
         _directoryService = directoryService;
         _settingService = settingService;
+        _stateService = stateService;
         _logger = logger;
     }
 
-    public async Task<CustomSourceScanResult> ScanSourceAsync(int customSourceId, CancellationToken cancellationToken = default)
+    public async Task<CustomSourceScanResult> ScanSourceAsync(
+        int customSourceId,
+        CancellationToken cancellationToken = default,
+        bool evaluateAll = false)
     {
         var source = await _dbContext.CustomSources
             .Include(customSource => customSource.Items)
@@ -75,6 +81,9 @@ public class CustomSourceScannerService : ICustomSourceScannerService
             var existingByPath = source.Items.ToDictionary(item => item.Path, StringComparer.OrdinalIgnoreCase);
             var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var indexedCount = 0;
+            // Reading a file's subtitle tracks is slow, so only items whose status may be
+            // wrong are evaluated again unless the caller asks for all of them.
+            var itemsToEvaluate = new List<CustomMediaItem>();
 
             foreach (var file in discoveredFiles)
             {
@@ -103,9 +112,17 @@ public class CustomSourceScannerService : ICustomSourceScannerService
 
                     ApplyShowMetadata(item, relativePath, file.Name, source.SourceType);
                     _dbContext.CustomMediaItems.Add(item);
+                    itemsToEvaluate.Add(item);
                 }
                 else
                 {
+                    if (evaluateAll ||
+                        item.TranslationState is TranslationState.Unknown or TranslationState.AwaitingSource ||
+                        item.StateSettingsVersion != currentVersion)
+                    {
+                        itemsToEvaluate.Add(item);
+                    }
+
                     item.ItemKind = source.SourceType == CustomSourceType.MovieRoot
                         ? CustomMediaItemKind.Movie
                         : CustomMediaItemKind.Episode;
@@ -130,7 +147,16 @@ public class CustomSourceScannerService : ICustomSourceScannerService
                 _dbContext.CustomMediaItems.RemoveRange(removedItems);
             }
 
-            source.LastScannedAt = now;
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            foreach (var item in itemsToEvaluate)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await _stateService.UpdateStateAsync(item);
+            }
+
+            // Stamped last: the page treats a newer scan time as "statuses are ready".
+            source.LastScannedAt = DateTime.UtcNow;
             source.LastScanResult = $"Indexed {indexedCount} item(s), removed {removedItems.Count}.";
             source.LastScanError = null;
 

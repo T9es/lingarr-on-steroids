@@ -10,15 +10,18 @@ public class CustomSourceService : ICustomSourceService
     private readonly LingarrDbContext _dbContext;
     private readonly IDirectoryService _directoryService;
     private readonly ICustomSourceScannerService _scannerService;
+    private readonly ICustomMediaStateService _stateService;
 
     public CustomSourceService(
         LingarrDbContext dbContext,
         IDirectoryService directoryService,
-        ICustomSourceScannerService scannerService)
+        ICustomSourceScannerService scannerService,
+        ICustomMediaStateService stateService)
     {
         _dbContext = dbContext;
         _directoryService = directoryService;
         _scannerService = scannerService;
+        _stateService = stateService;
     }
 
     public Task<List<CustomSource>> GetSourcesAsync(CancellationToken cancellationToken = default)
@@ -42,9 +45,7 @@ public class CustomSourceService : ICustomSourceService
 
         _dbContext.CustomSources.Add(source);
         await _dbContext.SaveChangesAsync(cancellationToken);
-
-        await _scannerService.ScanSourceAsync(source.Id, cancellationToken);
-        return await GetSourceAsync(source.Id, cancellationToken) ?? source;
+        return source;
     }
 
     public async Task<CustomSource?> UpdateSourceAsync(int id, CustomSource source, CancellationToken cancellationToken = default)
@@ -65,8 +66,6 @@ public class CustomSourceService : ICustomSourceService
         existing.IncludeInAutomation = source.IncludeInAutomation;
 
         await _dbContext.SaveChangesAsync(cancellationToken);
-        await _scannerService.ScanSourceAsync(existing.Id, cancellationToken);
-
         return await GetSourceAsync(existing.Id, cancellationToken);
     }
 
@@ -111,7 +110,7 @@ public class CustomSourceService : ICustomSourceService
         }
 
         item.ExcludeFromTranslation = excluded;
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        await _stateService.UpdateStateAsync(item);
         return true;
     }
 
