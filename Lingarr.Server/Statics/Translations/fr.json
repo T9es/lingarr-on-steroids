@@ -439,7 +439,6 @@
       "sonarrAddressError": "Veuillez entrer une URL valide (ex: http://localhost:3000 ou https://api.exemple.com)",
       "sonarrApiKey": "Clé API",
       "sonarrApiKeyError": "La clé API doit contenir {minLength} caractères",
-      "reindexTask": "Pas de médias visibles ? Essayez de réindexer en démarrant une tâche de synchronisation <a href=\"/settings/tasks\" class=\"underline\">ici</a>",
       "testConnection": "Tester la connexion",
       "testing": "Test...",
       "connectionSuccess": "Connecté",
@@ -450,10 +449,13 @@
       "cleanupDescription": "Si vous avez des films ou séries en double après la migration multi-instance, cela les consolidera en une seule instance par défaut.",
       "cleanupButton": "Corriger les doublons",
       "cleanupStats": "Réassigné à l'instance par défaut",
-      "webhookDescription": "Ajoutez un webhook dans les paramètres Connect/Webhook de Radarr ou Sonarr et utilisez l'URL correspondante ci-dessous. Chaque instance doit utiliser sa propre URL.",
-      "webhookEmpty": "Ajoutez et enregistrez une instance avec une URL et une clé API valides pour générer son URL de webhook.",
-      "webhookSaveFirst": "Enregistrez vos modifications avant d'utiliser ces URL de webhook.",
-      "webhookTitle": "Configuration du webhook"
+      "webhookHint": "Ajoutez l’URL du webhook d’une carte dans Settings → Connect de Radarr ou Sonarr pour mettre la bibliothèque à jour dès un import.",
+      "pathMappingLink": "Correspondance des chemins",
+      "pathMappingHint": "n’est nécessaire que si Radarr ou Sonarr voient vos fichiers sous d’autres chemins que Lingarr.",
+      "saveFailed": "Impossible d’enregistrer les instances.",
+      "duplicateIds": "Deux instances partagent le même identifiant : {list}.",
+      "duplicateUrls": "Un même serveur ne peut pas être ajouté deux fois : {list}.",
+      "cleanupConfirm": "Tous les films et séries en double seront rattachés à l’instance par défaut. Continuer ?"
     },
     "services": {
       "title": "Services de traduction",
@@ -850,7 +852,21 @@
       "connected": "Connecté",
       "connectionFailed": "Échec de la connexion",
       "radarrPlaceholder": "Instance Radarr",
-      "sonarrPlaceholder": "Instance Sonarr"
+      "sonarrPlaceholder": "Instance Sonarr",
+      "name": "Nom",
+      "movies": "films",
+      "shows": "séries",
+      "remove": "Supprimer",
+      "notTested": "Pas encore testé",
+      "edit": "Modifier",
+      "done": "Terminé",
+      "syncNow": "Synchroniser",
+      "syncing": "Synchronisation…",
+      "lastSync": "Dernière synchronisation {time}",
+      "neverSynced": "Jamais synchronisé",
+      "webhookUrl": "URL du webhook",
+      "copy": "Copier",
+      "copied": "Copié"
     },
     "addInstance": {
       "addNew": "Ajouter une nouvelle",

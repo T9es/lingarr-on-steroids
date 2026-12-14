@@ -91,6 +91,7 @@ public class SyncMovieJob
             if (allMovies.Count == 0)
             {
                 _logger.LogWarning("No movies fetched from any Radarr instance");
+                if (instanceMovieIds.Count > 0) await RecordSyncTime();
                 await _scheduleService.UpdateJobState(jobName, JobStatus.Succeeded.GetDisplayName());
                 return;
             }
@@ -153,6 +154,7 @@ public class SyncMovieJob
                 await _dbContext.SaveChangesAsync();
             }
 
+            await RecordSyncTime();
             await _scheduleService.UpdateJobState(jobName, JobStatus.Succeeded.GetDisplayName());
             _logger.LogInformation("Movies synced successfully from {Count} instances.", instances.Count);
         }
@@ -163,6 +165,12 @@ public class SyncMovieJob
                 "An error occurred when syncing movies. Exception details: {ExceptionMessage}, Stack Trace: {StackTrace}",
                 ex.Message, ex.StackTrace);
         }
+    }
+
+    private Task RecordSyncTime()
+    {
+        return _settingService.SetSetting(
+            SettingKeys.Integration.RadarrLastSyncedAt, DateTime.UtcNow.ToString("O"));
     }
 
     /// <summary>

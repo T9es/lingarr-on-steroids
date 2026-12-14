@@ -91,6 +91,7 @@ public class SyncShowJob
             if (allShows.Count == 0)
             {
                 _logger.LogWarning("No shows fetched from any Sonarr instance");
+                if (instanceShowIds.Count > 0) await RecordSyncTime();
                 await _scheduleService.UpdateJobState(jobName, JobStatus.Succeeded.GetDisplayName());
                 return;
             }
@@ -162,6 +163,7 @@ public class SyncShowJob
                 await _dbContext.SaveChangesAsync();
             }
 
+            await RecordSyncTime();
             await _scheduleService.UpdateJobState(jobName, JobStatus.Succeeded.GetDisplayName());
             _logger.LogInformation("Shows synced successfully from {Count} instances.", instances.Count);
         }
@@ -172,6 +174,12 @@ public class SyncShowJob
                 "An error occurred when syncing shows. Exception details: {ExceptionMessage}, Stack Trace: {StackTrace}",
                 ex.Message, ex.StackTrace);
         }
+    }
+
+    private Task RecordSyncTime()
+    {
+        return _settingService.SetSetting(
+            SettingKeys.Integration.SonarrLastSyncedAt, DateTime.UtcNow.ToString("O"));
     }
 
     /// <summary>

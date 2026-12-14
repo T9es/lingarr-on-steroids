@@ -98,7 +98,7 @@ const inputClasses = computed(() => [
     },
     { 'border-green-500': hasInteracted.value && isValid.value && !isInvalid.value },
     { 'border-red-500': isInvalid.value },
-    { 'border-accent': !isInvalid.value && !(hasInteracted.value && isValid.value) },
+    { 'border-field': !isInvalid.value && !(hasInteracted.value && isValid.value) },
     { 'pr-10': props.type === 'password' }
 ])
 
