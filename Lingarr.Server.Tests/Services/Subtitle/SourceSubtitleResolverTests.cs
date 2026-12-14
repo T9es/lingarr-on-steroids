@@ -430,7 +430,8 @@ public sealed class SourceSubtitleResolverTests : IDisposable
         Assert.True(cacheService.IsCurrentForSource(cachedSourcePath, mediaPath));
 
         var replacementPath = Path.Combine(_tempDirectory, "episode.replacement.mkv");
-        await File.WriteAllTextAsync(replacementPath, "new media snapshot");
+        // A different length: two files written back to back can share a timestamp.
+        await File.WriteAllTextAsync(replacementPath, "new and longer media snapshot");
         File.Move(replacementPath, mediaPath, overwrite: true);
         Assert.False(cacheService.IsCurrentForSource(cachedSourcePath, mediaPath));
 
