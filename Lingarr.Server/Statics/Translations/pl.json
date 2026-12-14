@@ -439,7 +439,6 @@
       "sonarrAddressError": "Proszę wprowadzić prawidłowy URL (np. http://localhost:3000 lub https://api.przyklad.com)",
       "sonarrApiKey": "Klucz API",
       "sonarrApiKeyError": "Klucz API musi mieć {minLength} znaków",
-      "reindexTask": "Nie widzisz mediów? Spróbuj reindeksować, uruchamiając zadanie synchronizacji <a href=\"/settings/tasks\" class=\"underline\">tutaj</a>",
       "testConnection": "Testuj połączenie",
       "testing": "Testowanie...",
       "connectionSuccess": "Połączono",
@@ -450,10 +449,13 @@
       "cleanupDescription": "Jeśli masz zduplikowane filmy lub seriale po migracji do wielu instancji, to skonsoliduje je do jednej domyślnej instancji.",
       "cleanupButton": "Napraw duplikaty",
       "cleanupStats": "Przypisano ponownie do domyślnej instancji",
-      "webhookDescription": "Dodaj webhook w ustawieniach Connect/Webhook w Radarr lub Sonarr i użyj pasującego adresu URL poniżej. Każda instancja musi używać własnego adresu URL.",
-      "webhookEmpty": "Dodaj i zapisz instancję z prawidłowym adresem URL i kluczem API, aby wygenerować jej adres webhooka.",
-      "webhookSaveFirst": "Zapisz zmiany przed użyciem tych adresów webhooka.",
-      "webhookTitle": "Konfiguracja webhooka"
+      "webhookHint": "Dodaj adres webhooka z karty w Settings → Connect w Radarr lub Sonarr, aby biblioteka aktualizowała się zaraz po imporcie.",
+      "pathMappingLink": "Mapowanie ścieżek",
+      "pathMappingHint": "jest potrzebne tylko wtedy, gdy Radarr lub Sonarr widzą pliki pod innymi ścieżkami niż Lingarr.",
+      "saveFailed": "Nie udało się zapisać instancji.",
+      "duplicateIds": "Dwie instancje mają ten sam identyfikator: {list}.",
+      "duplicateUrls": "Nie można dodać tego samego serwera dwa razy: {list}.",
+      "cleanupConfirm": "Spowoduje to przeniesienie wszystkich zduplikowanych filmów i seriali do instancji domyślnej. Kontynuować?"
     },
     "services": {
       "title": "Usługi",
@@ -850,7 +852,21 @@
       "connected": "Połączono",
       "connectionFailed": "Połączenie nieudane",
       "radarrPlaceholder": "Instancja Radarr",
-      "sonarrPlaceholder": "Instancja Sonarr"
+      "sonarrPlaceholder": "Instancja Sonarr",
+      "name": "Nazwa",
+      "movies": "filmy",
+      "shows": "seriale",
+      "remove": "Usuń",
+      "notTested": "Jeszcze nie sprawdzono",
+      "edit": "Edytuj",
+      "done": "Gotowe",
+      "syncNow": "Synchronizuj",
+      "syncing": "Synchronizacja…",
+      "lastSync": "Ostatnia synchronizacja {time}",
+      "neverSynced": "Nigdy nie synchronizowano",
+      "webhookUrl": "Adres webhooka",
+      "copy": "Kopiuj",
+      "copied": "Skopiowano"
     },
     "addInstance": {
       "addNew": "Dodaj nową",

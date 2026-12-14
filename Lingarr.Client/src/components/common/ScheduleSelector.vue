@@ -5,7 +5,7 @@
         </label>
         <div
             ref="excludeClickOutside"
-            class="border-accent flex h-12 cursor-pointer items-center justify-between rounded-md border px-4 py-2"
+            class="border-field flex h-12 cursor-pointer items-center justify-between rounded-md border px-4 py-2"
             @click="toggleDropdown">
             <span v-if="!displayLabel" class="text-primary-content/60">
                 {{ translate('settings.automation.translationScheduleLabel') }}
@@ -18,7 +18,7 @@
         <ul
             v-show="isOpen"
             ref="clickOutside"
-            class="border-accent bg-primary absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md border shadow-lg">
+            class="border-field bg-primary absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md border shadow-lg">
             <li
                 v-for="option in scheduleOptions"
                 :key="option.value"

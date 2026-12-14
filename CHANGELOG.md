@@ -9,6 +9,13 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
 ## [Unreleased]
 
+### Changed
+
+- **Radarr and Sonarr cards** take their colours from your theme with a light orange or blue tint.
+  A saved instance shows its connection, last sync and webhook URL, with **Sync now** and **Edit**.
+- Form fields and toggles have neutral borders, so themes with a red accent no longer make every
+  field look like an error. Path mapping is now linked from Integrations.
+
 ### Fixed
 
 - **New installs start again.** An empty PostgreSQL database failed on a duplicate
