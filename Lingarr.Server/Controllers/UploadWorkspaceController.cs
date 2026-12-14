@@ -185,11 +185,17 @@ public class UploadWorkspaceController : ControllerBase
     }
 
     [HttpPost("batches/{batchId:int}/start")]
-    public async Task<ActionResult<object>> StartBatch(int batchId, CancellationToken cancellationToken)
+    public async Task<ActionResult<object>> StartBatch(
+        int batchId,
+        CancellationToken cancellationToken,
+        [FromQuery] bool onlyUnfinished = false)
     {
         try
         {
-            var queuedCount = await _uploadWorkspaceService.StartBatchAsync(batchId, cancellationToken);
+            var queuedCount = await _uploadWorkspaceService.StartBatchAsync(
+                batchId,
+                onlyUnfinished,
+                cancellationToken);
             return Ok(new { queuedCount });
         }
         catch (InvalidOperationException ex)

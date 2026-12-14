@@ -44,7 +44,12 @@ public interface IUploadWorkspaceService
         int fileId,
         Models.UploadWorkspace.UpdateUploadBatchFileRequest request,
         CancellationToken cancellationToken = default);
-    Task<int> StartBatchAsync(int batchId, CancellationToken cancellationToken = default);
+    /// <summary>Queues every file of the batch that has what it needs.</summary>
+    /// <param name="batchId">The batch to start.</param>
+    /// <param name="onlyUnfinished">Leaves already translated files alone, for retrying the rest.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The number of files queued.</returns>
+    Task<int> StartBatchAsync(int batchId, bool onlyUnfinished = false, CancellationToken cancellationToken = default);
     Task<bool> CancelBatchAsync(int batchId, CancellationToken cancellationToken = default);
     Task<bool> DeleteBatchAsync(int batchId, CancellationToken cancellationToken = default);
     Task<UploadArtifact?> GetArtifactAsync(int artifactId, CancellationToken cancellationToken = default);
