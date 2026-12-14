@@ -46,7 +46,16 @@ public class LibraryCheckController : ControllerBase
         if (!LibraryCheckJob.Progress.IsRunning)
         {
             LibraryCheckJob.Progress = new LibraryCheckProgress { IsRunning = true };
-            _backgroundJobClient.Enqueue<LibraryCheckJob>(job => job.Execute(CancellationToken.None));
+            try
+            {
+                _backgroundJobClient.Enqueue<LibraryCheckJob>(job => job.Execute(CancellationToken.None));
+            }
+            catch
+            {
+                // Nothing will run, so the button must not stay disabled.
+                LibraryCheckJob.Progress.IsRunning = false;
+                throw;
+            }
         }
 
         return Accepted();

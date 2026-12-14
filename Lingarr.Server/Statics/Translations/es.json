@@ -1228,9 +1228,9 @@
       "sparse_source": "El origen solo tiene {source} líneas."
     },
     "automatic": {
-      "title": "Revisión automática",
-      "label": "Rehacer solo las traducciones dañadas",
-      "hint": "Cuando Lingarr vuelve a revisar un elemento terminado, se encola de nuevo una traducción con pocas líneas, en otro idioma o casi sin traducir."
+      "title": "Reparación automática",
+      "label": "Rehacer las traducciones dañadas que Lingarr encuentre",
+      "hint": "Cuando Lingarr vuelve a trabajar en un vídeo, por un idioma nuevo o un origen cambiado, rehace también las traducciones dañadas que ya haya. No repasa por sí solo los vídeos terminados; para eso usa Revisar mi biblioteca."
     },
     "repair": {
       "title": "Reparar archivos",

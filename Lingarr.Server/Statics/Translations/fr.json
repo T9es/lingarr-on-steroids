@@ -1228,9 +1228,9 @@
       "sparse_source": "La source n’a que {source} répliques."
     },
     "automatic": {
-      "title": "Vérification automatique",
-      "label": "Refaire seul les traductions abîmées",
-      "hint": "Quand Lingarr réexamine un élément terminé, une traduction trop courte, dans la mauvaise langue ou surtout non traduite est remise en file."
+      "title": "Réparation automatique",
+      "label": "Refaire les traductions abîmées que Lingarr rencontre",
+      "hint": "Quand Lingarr retravaille une vidéo, pour une nouvelle langue ou une source modifiée, il refait aussi les traductions abîmées déjà présentes. Il ne repasse pas seul sur les vidéos terminées ; utilisez Vérifier ma bibliothèque."
     },
     "repair": {
       "title": "Réparer les fichiers",

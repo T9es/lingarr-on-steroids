@@ -1228,9 +1228,9 @@
       "sparse_source": "Die Quelle hat nur {source} Zeilen."
     },
     "automatic": {
-      "title": "Automatische Prüfung",
-      "label": "Fehlerhafte Übersetzungen selbst neu machen",
-      "hint": "Wenn Lingarr einen fertigen Eintrag erneut ansieht, wird eine Übersetzung mit zu wenigen Zeilen, falscher Sprache oder überwiegend unübersetztem Text erneut eingereiht."
+      "title": "Automatische Reparatur",
+      "label": "Fehlerhafte Übersetzungen neu machen, auf die Lingarr stößt",
+      "hint": "Wenn Lingarr erneut an einem Video arbeitet, für eine neue Sprache oder eine geänderte Quelle, macht es auch vorhandene fehlerhafte Übersetzungen neu. Fertige Videos geht es nicht von selbst durch; dafür gibt es Bibliothek prüfen."
     },
     "repair": {
       "title": "Dateien reparieren",

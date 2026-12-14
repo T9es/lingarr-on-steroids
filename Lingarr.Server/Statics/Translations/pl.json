@@ -1228,9 +1228,9 @@
       "sparse_source": "Źródło ma tylko {source} linii."
     },
     "automatic": {
-      "title": "Automatyczne sprawdzanie",
-      "label": "Sam poprawiaj uszkodzone tłumaczenia",
-      "hint": "Gdy Lingarr ponownie przegląda ukończoną pozycję, tłumaczenie ze zbyt małą liczbą linii, w złym języku lub w większości nieprzetłumaczone wraca do kolejki."
+      "title": "Automatyczna naprawa",
+      "label": "Poprawiaj uszkodzone tłumaczenia, na które trafi Lingarr",
+      "hint": "Gdy Lingarr ponownie pracuje nad filmem (nowy język lub zmienione źródło), poprawia też istniejące uszkodzone tłumaczenia. Sam nie wraca do ukończonych filmów; do tego służy Sprawdź bibliotekę."
     },
     "repair": {
       "title": "Naprawa plików",

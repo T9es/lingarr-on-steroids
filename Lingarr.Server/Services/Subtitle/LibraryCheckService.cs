@@ -332,6 +332,13 @@ public class LibraryCheckService : ILibraryCheckService
                 OutputFormat = Path.GetExtension(file.Path)
             },
             cancellationToken);
+        // A file that disappeared after it was listed leaves nothing to report on.
+        if (validation.IssueTypes.Contains(SubtitleQualityIssueCodes.MissingSource) ||
+            validation.IssueTypes.Contains(SubtitleQualityIssueCodes.MissingTarget))
+        {
+            throw new FileNotFoundException("A subtitle disappeared during the check.", file.Path);
+        }
+
         // An empty source is already reported as a bad source.
         var issues = validation.IssueTypes
             .Where(code => code != SubtitleQualityIssueCodes.EmptySource)

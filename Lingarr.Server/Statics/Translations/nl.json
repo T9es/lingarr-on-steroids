@@ -1228,9 +1228,9 @@
       "sparse_source": "De bron heeft maar {source} regels."
     },
     "automatic": {
-      "title": "Automatisch controleren",
-      "label": "Kapotte vertalingen vanzelf opnieuw doen",
-      "hint": "Als Lingarr een afgerond item opnieuw bekijkt, gaat een vertaling met te weinig regels, de verkeerde taal of vooral onvertaalde tekst opnieuw de wachtrij in."
+      "title": "Automatisch herstel",
+      "label": "Kapotte vertalingen die Lingarr tegenkomt opnieuw doen",
+      "hint": "Als Lingarr opnieuw met een video bezig is, voor een nieuwe taal of een gewijzigde bron, doet het ook kapotte vertalingen die er al zijn opnieuw. Afgeronde video’s loopt het niet uit zichzelf na; gebruik daarvoor Mijn bibliotheek controleren."
     },
     "repair": {
       "title": "Bestanden herstellen",

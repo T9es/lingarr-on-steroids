@@ -1230,9 +1230,9 @@
       "sparse_source": "The source has only {source} lines."
     },
     "automatic": {
-      "title": "Automatic checking",
-      "label": "Redo broken translations on its own",
-      "hint": "When Lingarr looks at a finished item again, a translation with too few lines, the wrong language or mostly untranslated text is queued again."
+      "title": "Automatic repair",
+      "label": "Redo broken translations Lingarr comes across",
+      "hint": "When Lingarr works on a video again, for a new language or a changed source, it also redoes broken translations already there. It does not go back over finished videos by itself; use Check my library for that."
     },
     "repair": {
       "title": "Repair files",
