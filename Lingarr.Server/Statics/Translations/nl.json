@@ -11,7 +11,6 @@
     "subtitle": "Ondertiteling",
     "integrity": "Integriteit",
     "automation": "Automatisering",
-    "customSources": "Aangepaste bronnen",
     "uploadWorkspace": "Uploadwerkruimte",
     "tasks": "Taken",
     "logs": "Logboeken",
@@ -423,12 +422,13 @@
     "statusPending": "In afwachting",
     "unsavedChanges": "Je hebt niet-opgeslagen wijzigingen",
     "updateAvailable": "Update {version} is beschikbaar",
-    "waitFewMinutes": "Wacht een paar minuten tot de applicatie je media verzamelt"
+    "waitFewMinutes": "Wacht een paar minuten tot de applicatie je media verzamelt",
+    "delete": "Verwijderen"
   },
   "settings": {
     "integrations": {
       "title": "Integraties",
-      "description": "Configureer de instellingen voor Radarr en Sonarr integraties.",
+      "description": "Koppel Radarr en Sonarr, of wijs Lingarr naar een map met video’s.",
       "radarrHeader": "Radarr instellingen:",
       "radarrAddress": "Adres",
       "radarrAddressError": "Voer een geldige URL in (bijv. http://localhost:3000 of https://api.voorbeeld.com)",
@@ -998,5 +998,39 @@
     "translationSettingsDesc": "Configureer batchvertaling en ondertitelverwerking",
     "setupComplete": "Installatie voltooid",
     "setupCompleteDesc": "Je bent klaar om te beginnen met vertalen"
+  },
+  "folders": {
+    "folder": "Map",
+    "folders": "Mappen",
+    "librarySource": "Bron van de bibliotheek",
+    "addFolder": "Map toevoegen",
+    "newFolder": "Nieuwe map",
+    "name": "Naam",
+    "contains": "Bevat",
+    "kindMovies": "Films",
+    "kindShows": "Series",
+    "path": "Pad op de server",
+    "browse": "Bladeren",
+    "recursive": "Submappen meenemen",
+    "includeInAutomation": "Nieuwe video’s automatisch vertalen",
+    "enabled": "Deze map regelmatig scannen",
+    "automationOn": "Automatisch vertalen aan",
+    "automationOff": "Automatisch vertalen uit",
+    "scanNow": "Nu scannen",
+    "scanning": "Scannen…",
+    "notScanned": "Nog niet gescand",
+    "videoCount": "Video’s: {count}",
+    "translatedCount": "vertaald: {count}",
+    "failedCount": "mislukt: {count}",
+    "lastScan": "Laatste scan {time}",
+    "deleteConfirm": "Mapbron “{name}” verwijderen? Je bestanden blijven staan.",
+    "saveFailed": "De map kon niet worden opgeslagen.",
+    "manage": "Mappen beheren",
+    "empty": "Nog geen video’s gevonden. Scan de map via Integraties.",
+    "noMatches": "Niets komt overeen met je zoekopdracht.",
+    "recreate": "Opnieuw maken",
+    "queued": "In wachtrij: {count}",
+    "nothingToDo": "Niets meer te vertalen",
+    "translateFailed": "Kon niet in de wachtrij zetten"
   }
 }

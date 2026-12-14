@@ -11,6 +11,9 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
 ### Changed
 
+- **Folder sources** (formerly Custom Sources) are cards on Integrations, and their videos appear
+  on the Movies and TV Shows pages under a **Folders** switch, with status badges and the same
+  translate, exclude and priority actions.
 - **Radarr and Sonarr cards** take their colours from your theme with a light orange or blue tint.
   A saved instance shows its connection, last sync and webhook URL, with **Sync now** and **Edit**.
 - Form fields and toggles have neutral borders, so themes with a red accent no longer make every
@@ -18,6 +21,11 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
 ### Fixed
 
+- Folder videos translated from a track inside the file are no longer marked stale afterwards,
+  which could make automation translate them again. Ones translated before this update are
+  re-translated at most once more.
+- Folder videos get a translation status when scanned, **Translate** retries an earlier failure, and
+  saving a large folder no longer waits for the scan.
 - **New installs start again.** An empty PostgreSQL database failed on a duplicate
   `embedded_subtitles` table, and an empty SQLite database failed partway through its migrations.
   Existing databases are not changed. CI now boots the image against both before publishing.

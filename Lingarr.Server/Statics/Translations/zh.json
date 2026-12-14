@@ -11,7 +11,6 @@
     "subtitle": "字幕",
     "integrity": "完整性",
     "automation": "自动化",
-    "customSources": "自定义来源",
     "uploadWorkspace": "上传工作区",
     "tasks": "任务",
     "logs": "日志",
@@ -423,12 +422,13 @@
     "statusPending": "待处理",
     "unsavedChanges": "您有未保存的更改",
     "updateAvailable": "更新 {version} 可用",
-    "waitFewMinutes": "等待几分钟，让应用程序收集您的媒体"
+    "waitFewMinutes": "等待几分钟，让应用程序收集您的媒体",
+    "delete": "删除"
   },
   "settings": {
     "integrations": {
       "title": "集成",
-      "description": "配置 Radarr 和 Sonarr 集成设置。",
+      "description": "连接 Radarr 和 Sonarr，或让 Lingarr 读取一个视频文件夹。",
       "radarrHeader": "Radarr 设置：",
       "radarrAddress": "地址",
       "radarrAddressError": "请输入有效的URL（例如：http://localhost:3000 或 https://api.example.com）",
@@ -998,5 +998,39 @@
     "translationSettingsDesc": "配置批量翻译和字幕处理",
     "setupComplete": "设置完成",
     "setupCompleteDesc": "您已准备好开始翻译"
+  },
+  "folders": {
+    "folder": "文件夹",
+    "folders": "文件夹",
+    "librarySource": "媒体库来源",
+    "addFolder": "添加文件夹",
+    "newFolder": "新文件夹",
+    "name": "名称",
+    "contains": "内容类型",
+    "kindMovies": "电影",
+    "kindShows": "剧集",
+    "path": "服务器上的路径",
+    "browse": "浏览",
+    "recursive": "包含子文件夹",
+    "includeInAutomation": "自动翻译新视频",
+    "enabled": "定期扫描此文件夹",
+    "automationOn": "自动翻译已开启",
+    "automationOff": "自动翻译已关闭",
+    "scanNow": "立即扫描",
+    "scanning": "正在扫描…",
+    "notScanned": "尚未扫描",
+    "videoCount": "视频：{count}",
+    "translatedCount": "已翻译：{count}",
+    "failedCount": "失败：{count}",
+    "lastScan": "上次扫描：{time}",
+    "deleteConfirm": "要移除文件夹来源“{name}”吗？你的文件不会被删除。",
+    "saveFailed": "无法保存文件夹。",
+    "manage": "管理文件夹",
+    "empty": "尚未找到视频。请在“集成”中扫描该文件夹。",
+    "noMatches": "没有匹配的结果。",
+    "recreate": "重新生成",
+    "queued": "已加入队列：{count}",
+    "nothingToDo": "没有需要翻译的内容",
+    "translateFailed": "无法加入队列"
   }
 }
