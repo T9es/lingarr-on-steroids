@@ -439,7 +439,6 @@
       "sonarrAddressError": "请输入有效的URL（例如：http://localhost:3000 或 https://api.example.com）",
       "sonarrApiKey": "API密钥",
       "sonarrApiKeyError": "API密钥必须为 {minLength} 个字符",
-      "reindexTask": "看不到媒体？尝试<a href=\"/settings/tasks\" class=\"underline\">在此</a>启动同步任务重新索引",
       "testConnection": "测试连接",
       "testing": "测试中...",
       "connectionSuccess": "已连接",
@@ -450,10 +449,13 @@
       "cleanupDescription": "如果您在迁移到多实例后有重复的电影或电视剧，这将把它们合并到单个默认实例。",
       "cleanupButton": "修复重复项",
       "cleanupStats": "已重新分配到默认实例",
-      "webhookDescription": "请在 Radarr 或 Sonarr 的 Connect/Webhook 设置中添加 webhook，并使用下方对应的 URL。每个实例都必须使用自己的 URL。",
-      "webhookEmpty": "请添加并保存一个带有有效 URL 和 API 密钥的实例，以生成其 webhook URL。",
-      "webhookSaveFirst": "使用这些 webhook URL 之前，请先保存更改。",
-      "webhookTitle": "Webhook 配置"
+      "webhookHint": "在 Radarr 或 Sonarr 的 Settings → Connect 中添加卡片上的 Webhook 地址，导入后即可立即更新媒体库。",
+      "pathMappingLink": "路径映射",
+      "pathMappingHint": "仅当 Radarr 或 Sonarr 看到的文件路径与 Lingarr 不同时才需要。",
+      "saveFailed": "无法保存实例。",
+      "duplicateIds": "两个实例使用了相同的 ID：{list}。",
+      "duplicateUrls": "同一服务器不能添加两次：{list}。",
+      "cleanupConfirm": "这会将所有重复的电影和剧集归到默认实例。是否继续？"
     },
     "services": {
       "title": "服务",
@@ -850,7 +852,21 @@
       "connected": "已连接",
       "connectionFailed": "连接失败",
       "radarrPlaceholder": "Radarr实例",
-      "sonarrPlaceholder": "Sonarr实例"
+      "sonarrPlaceholder": "Sonarr实例",
+      "name": "名称",
+      "movies": "电影",
+      "shows": "剧集",
+      "remove": "移除",
+      "notTested": "尚未测试",
+      "edit": "编辑",
+      "done": "完成",
+      "syncNow": "立即同步",
+      "syncing": "正在同步…",
+      "lastSync": "上次同步：{time}",
+      "neverSynced": "从未同步",
+      "webhookUrl": "Webhook 地址",
+      "copy": "复制",
+      "copied": "已复制"
     },
     "addInstance": {
       "addNew": "新增",

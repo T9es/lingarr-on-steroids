@@ -10,6 +10,12 @@ public static class SettingKeys
         public const string SonarrApiKey = "sonarr_api_key";
         public const string RadarrSettingsCompleted = "radarr_settings_completed";
         public const string SonarrSettingsCompleted = "sonarr_settings_completed";
+
+        /// <summary>
+        /// When the library was last read from Radarr / Sonarr, as an ISO 8601 UTC timestamp
+        /// </summary>
+        public const string RadarrLastSyncedAt = "radarr_last_synced_at";
+        public const string SonarrLastSyncedAt = "sonarr_last_synced_at";
         
         /// <summary>
         /// JSON array of Radarr instances. Each instance has: id, name, url, apiKey

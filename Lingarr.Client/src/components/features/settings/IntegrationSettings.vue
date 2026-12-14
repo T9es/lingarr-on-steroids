@@ -13,107 +13,62 @@
             {{ translate('settings.integrations.description') }}
         </template>
         <template #content>
-            <div class="flex flex-wrap items-start justify-center gap-4">
-                <!-- All Instances -->
+            <div class="flex flex-wrap items-start gap-4">
                 <InstanceCard
                     v-for="item in localInstances"
-                    :key="`${item.type}-${item.instance.id}`"
+                    :key="instanceKey(item)"
                     :instance="item.instance"
                     :type="item.type"
                     :connection-status="getConnectionStatus(item.type, item.instance.id)"
+                    :summary="isSummary(item)"
+                    :closable="isSaved(item)"
+                    :webhook-url="buildWebhookUrl(item.type, item.instance.id)"
+                    :last-sync="lastSynced[item.type]"
+                    :syncing="syncing[item.type]"
                     @update:instance="
                         (inst) => updateLocalInstance(item.instance.id, inst, item.type)
                     "
                     @remove="removeLocalInstance(item.instance.id, item.type)"
+                    @edit="editing.add(instanceKey(item))"
+                    @close="editing.delete(instanceKey(item))"
+                    @sync="syncNow(item.type)"
                     @test-connection="testConnection(item.type, item.instance)" />
 
-                <!-- Single Add Button with Dropdown -->
                 <AddInstanceButton v-if="localInstances.length < 10" @add="handleAddInstance" />
             </div>
 
             <!-- Save/Discard Button Bar -->
             <div
                 v-if="hasChanges"
-                class="border-secondary-content/20 mt-6 flex items-center justify-end gap-3 border-t pt-4">
+                class="border-field flex items-center justify-end gap-3 border-t pt-4">
                 <span class="text-secondary-content text-sm">
-                    {{ translate('common.unsavedChanges') || 'You have unsaved changes' }}
+                    {{ translate('common.unsavedChanges') }}
                 </span>
                 <button
-                    @click="discardChanges"
-                    class="text-secondary-content hover:bg-secondary-content/10 border-secondary-content/30 rounded-md border px-4 py-2 text-sm transition-colors">
-                    {{ translate('common.discard') || 'Discard' }}
+                    class="text-primary-content hover:bg-secondary border-field cursor-pointer rounded-md border px-4 py-2 text-sm transition-colors"
+                    @click="discardChanges">
+                    {{ translate('common.discard') }}
                 </button>
                 <button
-                    @click="saveChanges"
                     :disabled="isSaving"
-                    class="bg-accent text-primary-content hover:bg-accent/80 rounded-md px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50">
-                    {{
-                        isSaving
-                            ? translate('common.saving') || 'Saving...'
-                            : translate('common.saveChanges') || 'Save Changes'
-                    }}
+                    class="bg-accent text-accent-content cursor-pointer rounded-md px-4 py-2 text-sm font-medium hover:brightness-110 disabled:opacity-50"
+                    @click="saveChanges">
+                    {{ isSaving ? translate('common.saving') : translate('common.saveChanges') }}
                 </button>
             </div>
-            <div
-                v-if="saveError"
-                class="mt-3 rounded-md border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
-                {{ saveError }}
-            </div>
+            <p v-if="saveError" class="text-sm text-red-500" role="alert">{{ saveError }}</p>
 
-            <div
-                v-translate="'settings.integrations.reindexTask'"
-                class="text-secondary-content pt-4 text-sm" />
-
-            <div class="border-secondary-content/20 mt-6 border-t pt-4">
-                <h4 class="text-primary-content text-sm font-medium">
-                    {{ translate('settings.integrations.webhookTitle') || 'Webhook Setup' }}
-                </h4>
-                <p class="text-secondary-content mt-1 text-xs">
-                    {{
-                        translate('settings.integrations.webhookDescription') ||
-                        'Add a webhook in the Connect/Webhook settings in Radarr or Sonarr and use the matching URL below. Each instance must use its own URL.'
-                    }}
+            <div class="text-secondary-content space-y-1 text-sm">
+                <p v-if="originalInstances.length > 0">
+                    {{ translate('settings.integrations.webhookHint') }}
                 </p>
-                <p v-if="hasChanges" class="text-accent mt-2 text-xs">
-                    {{
-                        translate('settings.integrations.webhookSaveFirst') ||
-                        'Save your changes before using these webhook URLs.'
-                    }}
-                </p>
-
-                <div
-                    v-if="webhookInstances.length > 0"
-                    class="mt-3 grid grid-cols-1 gap-3 xl:grid-cols-2">
-                    <div
-                        v-for="item in webhookInstances"
-                        :key="item.key"
-                        class="border-secondary-content/20 bg-tertiary/40 rounded-md border p-3">
-                        <div class="flex items-center justify-between gap-3">
-                            <div>
-                                <p class="text-primary-content text-sm font-medium">
-                                    {{ item.name }}
-                                </p>
-                                <p class="text-secondary-content text-xs">
-                                    {{ item.typeLabel }}
-                                </p>
-                            </div>
-                            <span
-                                class="border-secondary-content/30 text-secondary-content rounded-full border px-2 py-0.5 text-[11px]">
-                                {{ item.instanceId }}
-                            </span>
-                        </div>
-                        <code
-                            class="bg-primary/60 text-primary-content mt-3 block overflow-x-auto rounded-md px-3 py-2 text-xs leading-5 break-all">
-                            {{ item.url }}
-                        </code>
-                    </div>
-                </div>
-
-                <p v-else class="text-secondary-content mt-3 text-xs">
-                    {{
-                        translate('settings.integrations.webhookEmpty') ||
-                        'Add and save an instance with a valid URL and API key to generate its webhook URL.'
-                    }}
+                <p>
+                    <router-link :to="{ name: 'mapping-settings' }" class="underline">
+                        {{ translate('settings.integrations.pathMappingLink') }}
+                    </router-link>
+                    <span class="text-secondary-content/70">
+                        {{ translate('settings.integrations.pathMappingHint') }}
+                    </span>
                 </p>
             </div>
 
@@ -137,9 +92,9 @@
                         </p>
                     </div>
                     <button
-                        @click="cleanupDuplicates"
+                        class="border-field text-primary-content hover:bg-secondary cursor-pointer rounded-md border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50"
                         :disabled="isCleaningUp"
-                        class="hover:bg-accent/80 bg-accent/20 text-accent rounded-md px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50">
+                        @click="cleanupDuplicates">
                         <span v-if="isCleaningUp" class="flex items-center gap-1">
                             <svg class="h-3 w-3 animate-spin" viewBox="0 0 24 24">
                                 <circle
@@ -169,8 +124,8 @@
                     :class="[
                         'mt-3 rounded-md p-3 text-sm',
                         cleanupResult.success
-                            ? 'bg-green-500/10 text-green-400'
-                            : 'bg-red-500/10 text-red-400'
+                            ? 'bg-green-500/10 text-green-600'
+                            : 'bg-red-500/10 text-red-500'
                     ]">
                     {{ cleanupResult.message }}
                     <div
@@ -196,12 +151,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, reactive, onMounted } from 'vue'
+import { computed, ref, reactive, onMounted, onUnmounted } from 'vue'
 import { useSettingStore } from '@/store/setting'
 import { useOnboardingStore } from '@/store/onboarding'
 import SaveNotification from '@/components/common/SaveNotification.vue'
 import { SETTINGS } from '@/ts'
 import type { IInstance } from '@/ts/setting'
+import type { ArrType, InstanceWrapper } from '@/utils/instanceBrand'
 import CardComponent from '@/components/common/CardComponent.vue'
 import RadarrIcon from '@/components/icons/RadarrIcon.vue'
 import SonarrIcon from '@/components/icons/SonarrIcon.vue'
@@ -222,19 +178,6 @@ interface ConnectionTestResult {
     isConnected: boolean
     message?: string
     version?: string
-}
-
-interface InstanceWrapper {
-    type: 'radarr' | 'sonarr'
-    instance: IInstance
-}
-
-interface WebhookInstance {
-    key: string
-    instanceId: string
-    name: string
-    typeLabel: string
-    url: string
 }
 
 interface CleanupResult {
@@ -260,6 +203,11 @@ interface CleanupPreviewResult {
 
 const { translate } = useI18n()
 
+const LAST_SYNC_KEYS: Record<ArrType, string> = {
+    radarr: 'radarr_last_synced_at',
+    sonarr: 'sonarr_last_synced_at'
+}
+
 const saveNotification = ref<InstanceType<typeof SaveNotification> | null>(null)
 const settingsStore = useSettingStore()
 
@@ -268,6 +216,12 @@ const localInstances = ref<InstanceWrapper[]>([])
 const originalInstances = ref<InstanceWrapper[]>([])
 const isSaving = ref(false)
 const saveError = ref('')
+
+// Saved instances show as status until their Edit button is used
+const editing = reactive(new Set<string>())
+const lastSynced = reactive<Record<ArrType, string>>({ radarr: '', sonarr: '' })
+const syncing = reactive<Record<ArrType, boolean>>({ radarr: false, sonarr: false })
+const syncTimers: Partial<Record<ArrType, ReturnType<typeof setTimeout>>> = {}
 
 // Cleanup state
 const isCleaningUp = ref(false)
@@ -296,13 +250,13 @@ const hasChanges = computed(() => {
     return !instancesEqual(localInstances.value, originalInstances.value)
 })
 
-const webhookBaseUrl = computed(() => {
-    if (typeof window === 'undefined') {
-        return ''
-    }
+const instanceKey = (item: InstanceWrapper): string => `${item.type}-${item.instance.id}`
 
-    return window.location.origin.replace(/\/$/, '')
-})
+const isSaved = (item: InstanceWrapper): boolean =>
+    originalInstances.value.some((saved) => instanceKey(saved) === instanceKey(item))
+
+const isSummary = (item: InstanceWrapper): boolean =>
+    isSaved(item) && !editing.has(instanceKey(item))
 
 // Get connection status for an instance
 const getConnectionStatus = (type: 'radarr' | 'sonarr', id: string): ConnectionStatus => {
@@ -410,36 +364,61 @@ const findDuplicateInstanceIds = (): string[] => {
 const validateBeforeSave = (): string | null => {
     const duplicateIds = findDuplicateInstanceIds()
     if (duplicateIds.length > 0) {
-        return `Duplicate instance IDs are not allowed: ${duplicateIds.join(', ')}.`
+        return translate('settings.integrations.duplicateIds', { list: duplicateIds.join(', ') })
     }
 
     const duplicateUrls = findDuplicateBackendUrls()
     if (duplicateUrls.length > 0) {
-        return `The same Radarr/Sonarr backend cannot be added twice: ${duplicateUrls.join(', ')}.`
+        return translate('settings.integrations.duplicateUrls', { list: duplicateUrls.join(', ') })
     }
 
     return null
 }
 
-const buildWebhookUrl = (type: 'radarr' | 'sonarr', instanceId: string): string => {
-    return `${webhookBaseUrl.value}/api/webhook/${type}/${encodeURIComponent(instanceId)}`
+const buildWebhookUrl = (type: ArrType, instanceId: string): string => {
+    return `${window.location.origin}/api/webhook/${type}/${encodeURIComponent(instanceId)}`
 }
 
-const webhookInstances = computed<WebhookInstance[]>(() => {
-    return localInstances.value
-        .filter((wrapper) => isValidInstance(wrapper.instance))
-        .map((wrapper) => ({
-            key: `${wrapper.type}-${wrapper.instance.id}`,
-            instanceId: wrapper.instance.id,
-            name: wrapper.instance.name || (wrapper.type === 'radarr' ? 'Radarr' : 'Sonarr'),
-            typeLabel: wrapper.type === 'radarr' ? 'Radarr' : 'Sonarr',
-            url: buildWebhookUrl(wrapper.type, wrapper.instance.id)
-        }))
-})
+const fetchLastSynced = async (): Promise<void> => {
+    const values = await services.setting.getSettings<Record<string, string>>(
+        Object.values(LAST_SYNC_KEYS)
+    )
+    lastSynced.radarr = values[LAST_SYNC_KEYS.radarr] ?? ''
+    lastSynced.sonarr = values[LAST_SYNC_KEYS.sonarr] ?? ''
+}
+
+// Starts the library sync and follows it for up to a minute
+const syncNow = async (type: ArrType): Promise<void> => {
+    const previous = lastSynced[type]
+    syncing[type] = true
+    const start = type === 'radarr' ? services.schedule.indexMovies : services.schedule.indexShows
+    await start().catch((error) => {
+        syncing[type] = false
+        throw error
+    })
+
+    let attempts = 0
+    const check = async () => {
+        await fetchLastSynced()
+        if (lastSynced[type] !== previous || ++attempts >= 30) {
+            syncing[type] = false
+            return
+        }
+        syncTimers[type] = setTimeout(check, 2000)
+    }
+    syncTimers[type] = setTimeout(check, 2000)
+}
+
+const testSavedInstances = (): void => {
+    originalInstances.value
+        .filter((item) => !getConnectionStatus(item.type, item.instance.id).tested)
+        .forEach((item) => testConnection(item.type, item.instance))
+}
 
 const fetchCleanupPreview = async (): Promise<void> => {
     try {
-        cleanupPreview.value = await services.setting.getCleanupDuplicatePreview<CleanupPreviewResult>()
+        cleanupPreview.value =
+            await services.setting.getCleanupDuplicatePreview<CleanupPreviewResult>()
     } catch {
         cleanupPreview.value = null
     }
@@ -513,35 +492,39 @@ const saveChanges = async (): Promise<void> => {
             return
         }
 
-        const radarrs = localInstances.value
-            .filter((i) => i.type === 'radarr')
-            .map((i) => i.instance)
-            .filter(isValidInstance)
-        const sonarrs = localInstances.value
-            .filter((i) => i.type === 'sonarr')
-            .map((i) => i.instance)
-            .filter(isValidInstance)
+        // A blank name would make the whole list be rejected, so fall back to the service name
+        localInstances.value.forEach((item) => {
+            item.instance.name ||= item.type === 'radarr' ? 'Radarr' : 'Sonarr'
+        })
+        const instancesOf = (type: ArrType) =>
+            localInstances.value
+                .filter((item) => item.type === type && isValidInstance(item.instance))
+                .map((item) => ({ ...item.instance }))
 
-        settingsStore.updateSetting(
+        await settingsStore.updateSetting(
             SETTINGS.RADARR_INSTANCES,
-            JSON.parse(JSON.stringify(radarrs)),
+            instancesOf('radarr'),
             true,
             true
         )
-        settingsStore.updateSetting(
+        await settingsStore.updateSetting(
             SETTINGS.SONARR_INSTANCES,
-            JSON.parse(JSON.stringify(sonarrs)),
+            instancesOf('sonarr'),
             true,
             true
         )
 
-        // Update originals to match current state
+        localInstances.value = localInstances.value.filter((item) => isValidInstance(item.instance))
         originalInstances.value = JSON.parse(JSON.stringify(localInstances.value))
+        editing.clear()
+        testSavedInstances()
         await fetchCleanupPreview()
 
         saveNotification.value?.show()
     } catch (error) {
-        saveError.value = 'Failed to save instance settings. Check for duplicate IDs or backend URLs.'
+        const reason = (error as { data?: unknown })?.data
+        saveError.value =
+            typeof reason === 'string' ? reason : translate('settings.integrations.saveFailed')
     } finally {
         isSaving.value = false
     }
@@ -558,6 +541,8 @@ const discardChanges = (): void => {
     localInstances.value.forEach((wrapper) =>
         initConnectionStatus(wrapper.type, wrapper.instance.id)
     )
+    editing.clear()
+    testSavedInstances()
 }
 
 // Handle add instance from unified button
@@ -587,6 +572,14 @@ const updateLocalInstance = (
         (wrapper) => wrapper.instance.id === id && wrapper.type === type
     )
     if (index !== -1) {
+        const previous = localInstances.value[index].instance
+        const status = connectionStatuses[type][id]
+        if (
+            status &&
+            (previous.url !== updatedInstance.url || previous.apiKey !== updatedInstance.apiKey)
+        ) {
+            status.tested = false
+        }
         const newInstances = [...localInstances.value]
         newInstances[index].instance = updatedInstance
         localInstances.value = newInstances
@@ -710,9 +703,7 @@ const migrateLegacySettings = (): void => {
 const cleanupDuplicates = async (): Promise<void> => {
     if (
         typeof window !== 'undefined' &&
-        !window.confirm(
-            'This will consolidate duplicate instance data to the default instance. Continue?'
-        )
+        !window.confirm(translate('settings.integrations.cleanupConfirm'))
     ) {
         return
     }
@@ -732,7 +723,7 @@ const cleanupDuplicates = async (): Promise<void> => {
     } catch (error) {
         cleanupResult.value = {
             success: false,
-            message: 'Failed to connect to server',
+            message: translate('settings.integrations.connectionFailed'),
             moviesReassigned: 0,
             showsReassigned: 0,
             episodesReassigned: 0,
@@ -749,6 +740,9 @@ const cleanupDuplicates = async (): Promise<void> => {
 onMounted(async () => {
     migrateLegacySettings()
     loadInstancesFromStore()
-    await fetchCleanupPreview()
+    testSavedInstances()
+    await Promise.all([fetchLastSynced(), fetchCleanupPreview()])
 })
+
+onUnmounted(() => Object.values(syncTimers).forEach(clearTimeout))
 </script>

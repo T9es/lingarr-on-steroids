@@ -439,7 +439,6 @@
       "sonarrAddressError": "Bitte geben Sie eine gültige URL ein (z.B. http://localhost:3000 oder https://api.beispiel.com)",
       "sonarrApiKey": "API-Schlüssel",
       "sonarrApiKeyError": "API-Schlüssel muss {minLength} Zeichen haben",
-      "reindexTask": "Keine Medien sichtbar? Versuchen Sie, eine Synchronisierungsaufgabe <a href=\"/settings/tasks\" class=\"underline\">hier</a> zu starten",
       "testConnection": "Verbindung testen",
       "testing": "Testen...",
       "connectionSuccess": "Verbunden",
@@ -450,10 +449,13 @@
       "cleanupDescription": "Wenn Sie doppelte Filme oder Serien durch die Migration zu Multi-Instance haben, werden diese zu einer einzelnen Standard-Instanz zusammengeführt.",
       "cleanupButton": "Duplikate beheben",
       "cleanupStats": "Zur Standard-Instanz zugewiesen",
-      "webhookDescription": "Fügen Sie in den Connect-/Webhook-Einstellungen von Radarr oder Sonarr einen Webhook hinzu und verwenden Sie die passende URL unten. Jede Instanz muss ihre eigene URL verwenden.",
-      "webhookEmpty": "Fügen Sie eine Instanz mit gültiger URL und API-Schlüssel hinzu und speichern Sie sie, um ihre Webhook-URL zu erzeugen.",
-      "webhookSaveFirst": "Speichern Sie Ihre Änderungen, bevor Sie diese Webhook-URLs verwenden.",
-      "webhookTitle": "Webhook-Einrichtung"
+      "webhookHint": "Füge die Webhook-URL einer Karte in Radarr oder Sonarr unter Settings → Connect hinzu, damit die Bibliothek sofort nach einem Import aktualisiert wird.",
+      "pathMappingLink": "Pfadzuordnung",
+      "pathMappingHint": "ist nur nötig, wenn Radarr oder Sonarr deine Dateien unter anderen Pfaden sehen als Lingarr.",
+      "saveFailed": "Die Instanzen konnten nicht gespeichert werden.",
+      "duplicateIds": "Zwei Instanzen haben dieselbe ID: {list}.",
+      "duplicateUrls": "Derselbe Server kann nicht zweimal hinzugefügt werden: {list}.",
+      "cleanupConfirm": "Dadurch werden alle doppelten Filme und Serien in die Standardinstanz verschoben. Fortfahren?"
     },
     "services": {
       "title": "Dienste",
@@ -850,7 +852,21 @@
       "connected": "Verbunden",
       "connectionFailed": "Verbindung fehlgeschlagen",
       "radarrPlaceholder": "Radarr-Instanz",
-      "sonarrPlaceholder": "Sonarr-Instanz"
+      "sonarrPlaceholder": "Sonarr-Instanz",
+      "name": "Name",
+      "movies": "Filme",
+      "shows": "Serien",
+      "remove": "Entfernen",
+      "notTested": "Noch nicht getestet",
+      "edit": "Bearbeiten",
+      "done": "Fertig",
+      "syncNow": "Jetzt synchronisieren",
+      "syncing": "Synchronisiert…",
+      "lastSync": "Letzte Synchronisierung {time}",
+      "neverSynced": "Noch nie synchronisiert",
+      "webhookUrl": "Webhook-URL",
+      "copy": "Kopieren",
+      "copied": "Kopiert"
     },
     "addInstance": {
       "addNew": "Neue hinzufügen",

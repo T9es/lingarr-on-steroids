@@ -8,8 +8,8 @@
             role="switch"
             :aria-checked="String(modelValue) === 'true'"
             :class="[
-                'border-accent focus-visible:ring-accent focus-visible:ring-offset-primary relative inline-flex shrink-0 cursor-pointer items-center border transition-colors duration-200 ease-in-out focus-visible:ring-2 focus-visible:ring-offset-2',
-                String(modelValue) === 'true' ? 'bg-accent/30' : '',
+                'focus-visible:ring-accent focus-visible:ring-offset-primary relative inline-flex shrink-0 cursor-pointer items-center border transition-colors duration-200 ease-in-out focus-visible:ring-2 focus-visible:ring-offset-2',
+                String(modelValue) === 'true' ? 'border-accent bg-accent/30' : 'border-field',
                 size === 'small'
                     ? 'h-[1.17rem] w-[2.08rem] rounded-sm p-0.5'
                     : 'h-7 w-[3.125rem] rounded-md p-1'
@@ -18,7 +18,8 @@
             <span
                 aria-hidden="true"
                 :class="[
-                    'bg-accent pointer-events-none inline-block transform shadow-sm ring-0 transition duration-200 ease-in-out',
+                    'pointer-events-none inline-block transform shadow-sm ring-0 transition duration-200 ease-in-out',
+                    String(modelValue) === 'true' ? 'bg-accent' : 'bg-secondary-content/50',
                     size === 'small' ? 'h-[0.83rem] w-[0.83rem] rounded-sm' : 'h-5 w-5 rounded-md',
                     String(modelValue) === 'true'
                         ? size === 'small'

@@ -439,7 +439,6 @@
       "sonarrAddressError": "Please enter a valid URL (e.g., http://localhost:3000 or https://api.example.com)",
       "sonarrApiKey": "API key",
       "sonarrApiKeyError": "API Key must be {minLength} characters",
-      "reindexTask": "No media visible? Try reindexing by starting a sync task <a href=\"/settings/tasks\" class=\"underline\">here</a>",
       "testConnection": "Test Connection",
       "testing": "Testing...",
       "connectionSuccess": "Connected",
@@ -450,10 +449,13 @@
       "cleanupDescription": "If you have duplicate movies or shows from migrating to multi-instance, this will consolidate them to a single default instance.",
       "cleanupButton": "Fix Duplicates",
       "cleanupStats": "Reassigned to default instance",
-      "webhookDescription": "Add a webhook in the Connect/Webhook settings in Radarr or Sonarr and use the matching URL below. Each instance must use its own URL.",
-      "webhookEmpty": "Add and save an instance with a valid URL and API key to generate its webhook URL.",
-      "webhookSaveFirst": "Save your changes before using these webhook URLs.",
-      "webhookTitle": "Webhook Setup"
+      "webhookHint": "To update the library as soon as something is imported, add a card's webhook URL under Settings → Connect in Radarr or Sonarr.",
+      "pathMappingLink": "Path mapping",
+      "pathMappingHint": "is only needed if Radarr or Sonarr see your files under different paths than Lingarr does.",
+      "saveFailed": "The instances could not be saved.",
+      "duplicateIds": "Two instances share the same ID: {list}.",
+      "duplicateUrls": "The same server cannot be added twice: {list}.",
+      "cleanupConfirm": "This moves all duplicate movies and shows to the default instance. Continue?"
     },
     "services": {
       "title": "Services",
@@ -852,7 +854,21 @@
       "connected": "Connected",
       "connectionFailed": "Connection failed",
       "radarrPlaceholder": "Radarr Instance",
-      "sonarrPlaceholder": "Sonarr Instance"
+      "sonarrPlaceholder": "Sonarr Instance",
+      "name": "Name",
+      "movies": "movies",
+      "shows": "TV shows",
+      "remove": "Remove",
+      "notTested": "Not tested yet",
+      "edit": "Edit",
+      "done": "Done",
+      "syncNow": "Sync now",
+      "syncing": "Syncing…",
+      "lastSync": "Last sync {time}",
+      "neverSynced": "Never synced",
+      "webhookUrl": "Webhook URL",
+      "copy": "Copy",
+      "copied": "Copied"
     },
     "addInstance": {
       "addNew": "Add new",
