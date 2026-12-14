@@ -1,7 +1,7 @@
 ﻿<template>
     <div
         v-if="translateStore.hasLanguagesError"
-        class="border-accent bg-primary mb-4 rounded-md border p-4">
+        class="border-field bg-primary mb-4 rounded-md border p-4">
         <div class="flex items-start">
             <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -21,7 +21,7 @@
                     {{ translate('settings.translate.languageLoadErrorDescription') }}
                 </p>
                 <button
-                    class="border-accent hover:bg-accent hover:text-primary-content mt-3 cursor-pointer justify-end rounded border px-3 py-2 transition-colors"
+                    class="border-field hover:bg-accent hover:text-primary-content mt-3 cursor-pointer justify-end rounded border px-3 py-2 transition-colors"
                     :disabled="translateStore.isLanguagesLoading"
                     @click="retryLoadLanguages">
                     <span v-if="translateStore.isLanguagesLoading">
@@ -50,7 +50,7 @@
 
         <template v-else>
             <!-- Source Language Mode Toggle -->
-            <div class="border-accent bg-secondary mt-4 rounded-md border p-4">
+            <div class="border-field bg-secondary mt-4 rounded-md border p-4">
                 <div class="mb-3 flex flex-col space-x-2">
                     <span class="font-semibold">
                         {{ translate('settings.translate.sourceLanguageModeTitle') }}

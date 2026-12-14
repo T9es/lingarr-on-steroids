@@ -5,7 +5,7 @@
         </label>
         <div
             ref="triggerRef"
-            class="border-accent flex h-12 cursor-pointer items-center justify-between rounded-md border px-4 py-2"
+            class="border-field flex h-12 cursor-pointer items-center justify-between rounded-md border px-4 py-2"
             @click="toggleDropdown">
             <span v-if="!selected" class="!text-secondary-content">{{ displayPlaceholder }}</span>
             <div v-else class="flex max-h-12 flex-wrap gap-2 overflow-auto">
@@ -25,7 +25,7 @@
             <ul
                 v-show="isOpen"
                 ref="dropdownRef"
-                class="border-accent bg-primary z-[100] max-h-60 overflow-auto rounded-md border shadow-lg"
+                class="border-field bg-primary z-[100] max-h-60 overflow-auto rounded-md border shadow-lg"
                 :style="{
                     position: 'fixed',
                     top: dropdownPosition.top + 'px',
