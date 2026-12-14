@@ -165,6 +165,82 @@ public class UploadWorkspaceServiceTests
             Times.Never);
     }
 
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 1)]
+    public async Task StartBatchAsync_QueuesWhatItCan_AroundAFileThatCouldNotBeRead(
+        bool onlyUnfinished,
+        int expectedCount)
+    {
+        await using var context = BuildContext();
+
+        var batch = new UploadBatch
+        {
+            Name = "Upload Batch",
+            TargetLanguage = "pl",
+            StoragePath = "/uploads/batch-mixed",
+            Status = UploadBatchStatus.Ready
+        };
+
+        batch.Files.Add(SubtitleFile(batch, "new.en.srt", UploadBatchFileStatus.Ready, "en"));
+        batch.Files.Add(SubtitleFile(batch, "done.en.srt", UploadBatchFileStatus.Completed, "en"));
+        batch.Files.Add(new UploadBatchFile
+        {
+            UploadBatch = batch,
+            UploadBatchId = batch.Id,
+            FileKind = UploadBatchFileKind.Media,
+            Status = UploadBatchFileStatus.Failed,
+            Title = "Picture subtitles only",
+            OriginalFileName = "pgs.mkv",
+            StoredPath = "/uploads/batch-mixed/originals/pgs.mkv",
+            RelativeStoredPath = "originals/pgs.mkv",
+            FileSizeBytes = 1024,
+            ProbeError = "No text-based subtitle streams were found in this media file."
+        });
+        context.UploadBatches.Add(batch);
+        await context.SaveChangesAsync();
+
+        var translationRequestServiceMock = new Mock<ITranslationRequestService>();
+        translationRequestServiceMock
+            .Setup(service => service.CreateRequest(It.IsAny<TranslateAbleSubtitle>(), true))
+            .ReturnsAsync(4321);
+
+        var service = new UploadWorkspaceService(
+            context,
+            Mock.Of<ISettingService>(),
+            Mock.Of<ISubtitleService>(),
+            Mock.Of<ISubtitleExtractionService>(),
+            new Lazy<ITranslationRequestService>(() => translationRequestServiceMock.Object),
+            NullLogger<UploadWorkspaceService>.Instance);
+
+        var queuedCount = await service.StartBatchAsync(batch.Id, onlyUnfinished);
+
+        Assert.Equal(expectedCount, queuedCount);
+        var unreadable = await context.UploadBatchFiles.SingleAsync(item => item.OriginalFileName == "pgs.mkv");
+        Assert.Equal(UploadBatchFileStatus.Failed, unreadable.Status);
+    }
+
+    private static UploadBatchFile SubtitleFile(
+        UploadBatch batch,
+        string fileName,
+        UploadBatchFileStatus status,
+        string sourceLanguage)
+    {
+        return new UploadBatchFile
+        {
+            UploadBatch = batch,
+            UploadBatchId = batch.Id,
+            FileKind = UploadBatchFileKind.Subtitle,
+            Status = status,
+            Title = fileName,
+            OriginalFileName = fileName,
+            StoredPath = $"{batch.StoragePath}/originals/{fileName}",
+            RelativeStoredPath = $"originals/{fileName}",
+            FileSizeBytes = 1024,
+            SelectedSourceLanguage = sourceLanguage
+        };
+    }
+
     [Fact]
     public async Task StartBatchAsync_DoesNotPersistQueuedFileState_WhenRequestCreationFailsMidBatch()
     {
