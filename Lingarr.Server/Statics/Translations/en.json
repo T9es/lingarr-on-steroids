@@ -11,12 +11,12 @@
     "subtitle": "Subtitle",
     "integrity": "Integrity",
     "automation": "Automation",
-    "uploadWorkspace": "Upload Workspace",
     "tasks": "Tasks",
     "logs": "Logs",
     "help": "Help",
     "onboarding": "Onboarding Assistant",
-    "about": "About Lingarr"
+    "about": "About Lingarr",
+    "upload": "Upload"
   },
   "embedded": {
     "title": "Embedded Subtitles",
@@ -1034,5 +1034,54 @@
     "queued": "Queued: {count}",
     "nothingToDo": "Nothing left to translate",
     "translateFailed": "Could not queue it"
+  },
+  "upload": {
+    "settings": "Upload settings",
+    "dropTitle": "Drop subtitle or video files here",
+    "chooseFiles": "Choose files",
+    "translateInto": "Translate into",
+    "chooseLanguage": "Choose a language",
+    "embed": "Add the subtitle into the video",
+    "uploadFailed": "The upload failed.",
+    "actionFailed": "That did not work.",
+    "keptUntil": "kept until {date}",
+    "andMore": "{name} and {count} more",
+    "translateFiles": "Translate files: {count}",
+    "translateAgain": "Translate again",
+    "deleteConfirm": "Delete “{name}” with its uploaded and translated files?",
+    "deleteOutputConfirm": "Delete the file “{name}”?",
+    "subtitleTrack": "Subtitle track",
+    "noTrack": "None selected",
+    "fileLanguage": "Language in the file",
+    "notDetected": "Not detected",
+    "skip": "Skip this file",
+    "checkAgain": "Check again",
+    "download": "Download",
+    "options": "Options",
+    "storageRoot": "Folder for uploads",
+    "retentionDays": "Keep uploads for (days)",
+    "maxFiles": "Most files per upload",
+    "maxFileSize": "Largest file (GB)",
+    "reservedWorkers": "Workers reserved for uploads",
+    "saved": "Saved",
+    "status": {
+      "uploaded": "Uploaded",
+      "needsChoice": "Needs a choice",
+      "ready": "Ready",
+      "queued": "Queued",
+      "translating": "Translating",
+      "done": "Translated",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "skipped": "Skipped"
+    },
+    "problem": {
+      "noTextTracks": "No text subtitle track found in this video. Picture subtitles (PGS, VobSub) cannot be translated here; upload a subtitle file instead.",
+      "sameLanguage": "The file is already in the language you are translating into.",
+      "chooseTrack": "Choose which subtitle track to translate.",
+      "chooseLanguage": "Choose the language of this file.",
+      "failed": "This file could not be translated."
+    },
+    "original": "Original"
   }
 }

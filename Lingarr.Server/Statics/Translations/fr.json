@@ -11,12 +11,12 @@
     "subtitle": "Sous-titres",
     "integrity": "Intégrité",
     "automation": "Automatisation",
-    "uploadWorkspace": "Espace de téléversement",
     "tasks": "Tâches",
     "logs": "Journaux",
     "help": "Aide",
     "onboarding": "Assistant de configuration",
-    "about": "À propos de Lingarr"
+    "about": "À propos de Lingarr",
+    "upload": "Envoi"
   },
   "embedded": {
     "title": "Sous-titres intégrés",
@@ -1032,5 +1032,54 @@
     "queued": "Mis en file : {count}",
     "nothingToDo": "Rien à traduire",
     "translateFailed": "Mise en file impossible"
+  },
+  "upload": {
+    "settings": "Réglages d’envoi",
+    "dropTitle": "Déposez des sous-titres ou des vidéos ici",
+    "chooseFiles": "Choisir des fichiers",
+    "translateInto": "Traduire en",
+    "chooseLanguage": "Choisissez une langue",
+    "embed": "Intégrer le sous-titre à la vidéo",
+    "uploadFailed": "L’envoi a échoué.",
+    "actionFailed": "L’action a échoué.",
+    "keptUntil": "conservé jusqu’au {date}",
+    "andMore": "{name} et {count} autres",
+    "translateFiles": "Traduire les fichiers : {count}",
+    "translateAgain": "Traduire à nouveau",
+    "deleteConfirm": "Supprimer « {name} » avec les fichiers envoyés et traduits ?",
+    "deleteOutputConfirm": "Supprimer le fichier « {name} » ?",
+    "subtitleTrack": "Piste de sous-titres",
+    "noTrack": "Aucune",
+    "fileLanguage": "Langue du fichier",
+    "notDetected": "Non détectée",
+    "skip": "Ignorer ce fichier",
+    "checkAgain": "Vérifier à nouveau",
+    "download": "Télécharger",
+    "options": "Options",
+    "storageRoot": "Dossier des envois",
+    "retentionDays": "Conserver les envois (jours)",
+    "maxFiles": "Nombre maximal de fichiers par envoi",
+    "maxFileSize": "Taille maximale d’un fichier (Go)",
+    "reservedWorkers": "Processus réservés aux envois",
+    "saved": "Enregistré",
+    "status": {
+      "uploaded": "Envoyé",
+      "needsChoice": "Choix requis",
+      "ready": "Prêt",
+      "queued": "En file",
+      "translating": "Traduction en cours",
+      "done": "Traduit",
+      "failed": "Échec",
+      "cancelled": "Annulé",
+      "skipped": "Ignoré"
+    },
+    "problem": {
+      "noTextTracks": "Aucune piste de sous-titres texte dans cette vidéo. Les sous-titres image (PGS, VobSub) ne peuvent pas être traduits ici ; envoyez plutôt un fichier de sous-titres.",
+      "sameLanguage": "Le fichier est déjà dans la langue de destination.",
+      "chooseTrack": "Choisissez la piste de sous-titres à traduire.",
+      "chooseLanguage": "Choisissez la langue de ce fichier.",
+      "failed": "Ce fichier n’a pas pu être traduit."
+    },
+    "original": "Original"
   }
 }

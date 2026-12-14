@@ -11,6 +11,9 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
 ### Changed
 
+- **Upload** is its own page in the sidebar: pick a language, drop files, press translate. It replaces
+  the Upload Workspace tab under Translations and its settings tab, whose options are now behind
+  **Upload settings** on the page. It is translated into all seven languages.
 - **Folder sources** (formerly Custom Sources) are cards on Integrations, and their videos appear
   on the Movies and TV Shows pages under a **Folders** switch, with status badges and the same
   translate, exclude and priority actions.
@@ -21,6 +24,9 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
 ### Fixed
 
+- A video without a text subtitle track no longer stops the rest of its upload batch from starting.
+- Renaming an upload batch or changing its language no longer resets per-file choices about adding the
+  subtitle into the video.
 - Folder videos translated from a track inside the file are no longer marked stale afterwards,
   which could make automation translate them again. Ones translated before this update are
   re-translated at most once more.

@@ -129,11 +129,14 @@ public class UploadWorkspaceService : IUploadWorkspaceService, IUploadWorkspaceC
         batch.Name = request.Name.Trim();
         batch.TargetLanguage = NormalizeLanguage(request.TargetLanguage)
             ?? throw new InvalidOperationException("Target language is required.");
+        // Only a changed default is pushed down; renaming or retargeting keeps per-file choices.
+        var isRemuxDefaultChanged = batch.DefaultRemuxEnabled != request.DefaultRemuxEnabled;
         batch.DefaultRemuxEnabled = request.DefaultRemuxEnabled;
 
         foreach (var file in batch.Files)
         {
-            if (file.FileKind == UploadBatchFileKind.Media &&
+            if (isRemuxDefaultChanged &&
+                file.FileKind == UploadBatchFileKind.Media &&
                 file.Status is (UploadBatchFileStatus.Uploaded or
                     UploadBatchFileStatus.NeedsConfiguration or
                     UploadBatchFileStatus.Ready or
@@ -656,7 +659,10 @@ public class UploadWorkspaceService : IUploadWorkspaceService, IUploadWorkspaceC
         return file;
     }
 
-    public async Task<int> StartBatchAsync(int batchId, CancellationToken cancellationToken = default)
+    public async Task<int> StartBatchAsync(
+        int batchId,
+        bool onlyUnfinished = false,
+        CancellationToken cancellationToken = default)
     {
         using var batchIngestionLock = await AcquireCachedLockAsync(
             BatchIngestionLocks,
@@ -684,6 +690,7 @@ public class UploadWorkspaceService : IUploadWorkspaceService, IUploadWorkspaceC
 
             var filesToQueue = batch.Files
                 .Where(item => !item.ExcludeFromTranslation && CanQueueFile(item))
+                .Where(item => !onlyUnfinished || item.Status != UploadBatchFileStatus.Completed)
                 .ToList();
 
             foreach (var file in filesToQueue)
@@ -1590,7 +1597,22 @@ public class UploadWorkspaceService : IUploadWorkspaceService, IUploadWorkspaceC
 
     private static bool CanQueueFile(UploadBatchFile file)
     {
-        return file.Status is UploadBatchFileStatus.Ready or UploadBatchFileStatus.Completed or UploadBatchFileStatus.Failed or UploadBatchFileStatus.Cancelled;
+        return file.Status switch
+        {
+            UploadBatchFileStatus.Ready or UploadBatchFileStatus.Completed or UploadBatchFileStatus.Cancelled => true,
+            // A file that failed while being read never got a source; it must not block the others.
+            UploadBatchFileStatus.Failed => HasQueuePrerequisites(file),
+            _ => false
+        };
+    }
+
+    private static bool HasQueuePrerequisites(UploadBatchFile file)
+    {
+        var hasLanguage = !string.IsNullOrWhiteSpace(file.SelectedSourceLanguage ?? file.DetectedSourceLanguage);
+        var hasStream = file.FileKind != UploadBatchFileKind.Media ||
+                        (file.SelectedEmbeddedStreamIndex.HasValue &&
+                         !string.IsNullOrWhiteSpace(file.SelectedEmbeddedStreamCodec));
+        return hasLanguage && hasStream;
     }
 
     private static void ValidateQueuePrerequisites(UploadBatchFile file)

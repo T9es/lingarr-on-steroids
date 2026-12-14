@@ -39,7 +39,6 @@ import TaskIcon from '@/components/icons/TaskIcon.vue'
 import LanguageIcon from '@/components/icons/LanguageIcon.vue'
 import LogIcon from '@/components/icons/LogIcon.vue'
 import CheckMarkIcon from '@/components/icons/CheckMarkIcon.vue'
-import MediaEmojiIcon from '@/components/icons/MediaEmojiIcon.vue'
 
 const { translate } = useI18n()
 
@@ -66,12 +65,6 @@ const menuItems = computed<MenuItem[]>(() => [
         label: translate('navigation.integrity'),
         icon: CheckMarkIcon,
         route: 'integrity-settings',
-        children: []
-    },
-    {
-        label: translate('navigation.uploadWorkspace'),
-        icon: MediaEmojiIcon,
-        route: 'upload-workspace-settings',
         children: []
     },
     { label: translate('navigation.tasks'), icon: TaskIcon, route: 'tasks-settings', children: [] },
