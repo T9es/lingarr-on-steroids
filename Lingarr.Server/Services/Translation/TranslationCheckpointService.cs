@@ -489,6 +489,62 @@ public class TranslationCheckpointService : ITranslationCheckpointService
         }
     }
 
+    /// <inheritdoc />
+    public async Task<int> DeleteOrphanedAsync(CancellationToken cancellationToken)
+    {
+        if (_dbContext == null)
+        {
+            throw new InvalidOperationException("Finding orphaned checkpoints needs the database.");
+        }
+
+        // List the files before reading the requests. A checkpoint is only ever written for a
+        // request that already exists, so a listed file whose request is missing is orphaned.
+        var checkpointRequestIds = ListCheckpointRequestIds();
+        if (checkpointRequestIds.Count == 0)
+        {
+            return 0;
+        }
+
+        var existingRequestIds = await _dbContext.TranslationRequests
+            .Where(request => checkpointRequestIds.Contains(request.Id))
+            .Select(request => request.Id)
+            .ToListAsync(cancellationToken);
+        var deletedCount = 0;
+        foreach (var requestId in checkpointRequestIds.Except(existingRequestIds))
+        {
+            await DeleteAsync(requestId, cancellationToken);
+            if (!File.Exists(GetCheckpointPath(requestId)))
+            {
+                deletedCount++;
+            }
+        }
+
+        return deletedCount;
+    }
+
+    private List<int> ListCheckpointRequestIds()
+    {
+        var requestIds = new List<int>();
+        if (!Directory.Exists(_checkpointRoot))
+        {
+            return requestIds;
+        }
+
+        foreach (var path in Directory.EnumerateFiles(_checkpointRoot, "*.json"))
+        {
+            if (int.TryParse(
+                    Path.GetFileNameWithoutExtension(path),
+                    NumberStyles.None,
+                    CultureInfo.InvariantCulture,
+                    out var requestId))
+            {
+                requestIds.Add(requestId);
+            }
+        }
+
+        return requestIds;
+    }
+
     private async Task DeleteCheckpointCoreAsync(
         string path,
         int translationRequestId,

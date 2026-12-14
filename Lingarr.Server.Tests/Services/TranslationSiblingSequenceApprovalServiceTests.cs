@@ -619,6 +619,9 @@ public class TranslationSiblingSequenceApprovalServiceTests : IDisposable
 
         public Task DeleteAsync(int translationRequestId, CancellationToken cancellationToken)
             => Task.CompletedTask;
+
+        public Task<int> DeleteOrphanedAsync(CancellationToken cancellationToken)
+            => Task.FromResult(0);
     }
 
     private sealed class RecordingCompletionService : IFailedTranslationCompletionService

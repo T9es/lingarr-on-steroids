@@ -1,15 +1,20 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Lingarr.Core.Data;
 using Lingarr.Core.Entities;
 using Lingarr.Core.Enum;
+using Lingarr.Server.Interfaces.Services;
+using Lingarr.Server.Interfaces.Services.Translation;
+using Lingarr.Server.Jobs;
 using Lingarr.Server.Models.Translation;
 using Lingarr.Server.Services.Translation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -20,6 +25,9 @@ public class TranslationCheckpointRetryStrategyTests : IAsyncLifetime
     private const int SaveRequestId = 424201;
     private const int DeleteRequestId = 424202;
     private const int SaveCheckpointRequestId = 424203;
+    private const int SweepKeptRequestId = 424204;
+    private const int SweepPurgedRequestId = 424205;
+    private const int SweepOrphanedRequestId = 424206;
 
     private PostgreSqlContainer _container = null!;
     private string _checkpointRoot = string.Empty;
@@ -113,6 +121,48 @@ public class TranslationCheckpointRetryStrategyTests : IAsyncLifetime
 
         Assert.Null(exception);
         Assert.True(File.Exists(Path.Combine(_checkpointRoot, $"{SaveCheckpointRequestId}.json")));
+        Assert.Null(db.Database.CurrentTransaction);
+    }
+
+    [Fact]
+    public async Task CleanupJob_WithRetryingExecutionStrategy_RemovesFinishedRequestsAndOrphanedCheckpoints()
+    {
+        await using var db = CreateContext();
+        await SeedRequest(db, SweepKeptRequestId, "attempt-token-sweep");
+        db.TranslationRequests.Add(new TranslationRequest
+        {
+            Id = SweepPurgedRequestId,
+            Title = "Finished over a week ago",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.Completed,
+            CompletedAt = DateTime.UtcNow.AddDays(-8)
+        });
+        await db.SaveChangesAsync();
+        Directory.CreateDirectory(_checkpointRoot);
+        var keptPath = Path.Combine(_checkpointRoot, $"{SweepKeptRequestId}.json");
+        var purgedPath = Path.Combine(_checkpointRoot, $"{SweepPurgedRequestId}.json");
+        var orphanedPath = Path.Combine(_checkpointRoot, $"{SweepOrphanedRequestId}.json");
+        foreach (var path in new[] { keptPath, purgedPath, orphanedPath })
+        {
+            await File.WriteAllTextAsync(path, "{}");
+        }
+
+        var job = new CleanupJob(
+            db,
+            new Mock<IScheduleService>().Object,
+            NullLogger<CleanupJob>.Instance,
+            new Mock<ITranslationDiagnosticsService>().Object,
+            CreateService(db));
+        await job.Execute();
+
+        Assert.Equal(
+            new[] { SweepKeptRequestId },
+            await db.TranslationRequests.Select(request => request.Id).ToListAsync());
+        Assert.True(File.Exists(keptPath));
+        Assert.False(File.Exists(purgedPath));
+        Assert.False(File.Exists(orphanedPath));
         Assert.Null(db.Database.CurrentTransaction);
     }
 

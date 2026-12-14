@@ -1877,6 +1877,9 @@ public class TranslationCompareControllerTests : IDisposable
         {
             return Task.CompletedTask;
         }
+
+        public Task<int> DeleteOrphanedAsync(CancellationToken cancellationToken)
+            => Task.FromResult(0);
     }
 
     private sealed class StaticTranslationCheckpointService : ITranslationCheckpointService
@@ -1934,6 +1937,9 @@ public class TranslationCompareControllerTests : IDisposable
 
         public Task DeleteAsync(int translationRequestId, CancellationToken cancellationToken)
             => Task.CompletedTask;
+
+        public Task<int> DeleteOrphanedAsync(CancellationToken cancellationToken)
+            => Task.FromResult(0);
     }
 
     private sealed class RecordingTranslationCheckpointService : ITranslationCheckpointService
@@ -1992,6 +1998,9 @@ public class TranslationCompareControllerTests : IDisposable
 
         public Task DeleteAsync(int translationRequestId, CancellationToken cancellationToken)
             => Task.CompletedTask;
+
+        public Task<int> DeleteOrphanedAsync(CancellationToken cancellationToken)
+            => Task.FromResult(0);
     }
 
     private sealed class FakeFailedTranslationCompletionService : IFailedTranslationCompletionService

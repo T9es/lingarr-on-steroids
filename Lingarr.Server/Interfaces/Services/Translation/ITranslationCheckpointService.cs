@@ -52,4 +52,11 @@ public interface ITranslationCheckpointService
         CancellationToken cancellationToken,
         string? ownershipToken)
         => DeleteAsync(translationRequestId, cancellationToken);
+
+    /// <summary>
+    /// Deletes every checkpoint whose translation request no longer exists and returns how many
+    /// it deleted. Checkpoints are keyed by request id, so once a request is gone nothing can
+    /// resume from its checkpoint.
+    /// </summary>
+    Task<int> DeleteOrphanedAsync(CancellationToken cancellationToken);
 }
