@@ -19,12 +19,12 @@ namespace Lingarr.Migrations.SQLite.Migrations
 
             // Backfill from parent Show for seamless migration
             migrationBuilder.Sql(@"
-                UPDATE Episodes
+                UPDATE episodes
                 SET source_instance_id = (
                     SELECT s.source_instance_id
-                    FROM Seasons season
-                    JOIN Shows s ON s.Id = season.ShowId
-                    WHERE season.Id = Episodes.SeasonId
+                    FROM seasons season
+                    JOIN shows s ON s.id = season.show_id
+                    WHERE season.id = episodes.season_id
                 )
                 WHERE source_instance_id IS NULL
             ");

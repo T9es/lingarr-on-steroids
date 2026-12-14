@@ -41,11 +41,31 @@ public class InstanceConfigService : IInstanceConfigService
             "Sonarr");
     }
 
-    public async Task<List<InstanceConfig>> GetSonarrConfigs()
+    public Task<List<InstanceConfig>> GetRadarrConfigs()
     {
-        var instances = (await ReadConfiguredInstances(
-                SettingKeys.Integration.SonarrInstances,
-                "Sonarr"))
+        return GetConfigs(
+            SettingKeys.Integration.RadarrInstances,
+            SettingKeys.Integration.RadarrUrl,
+            SettingKeys.Integration.RadarrApiKey,
+            "Radarr");
+    }
+
+    public Task<List<InstanceConfig>> GetSonarrConfigs()
+    {
+        return GetConfigs(
+            SettingKeys.Integration.SonarrInstances,
+            SettingKeys.Integration.SonarrUrl,
+            SettingKeys.Integration.SonarrApiKey,
+            "Sonarr");
+    }
+
+    private async Task<List<InstanceConfig>> GetConfigs(
+        string instancesKey,
+        string legacyUrlKey,
+        string legacyApiKeyKey,
+        string serviceName)
+    {
+        var instances = (await ReadConfiguredInstances(instancesKey, serviceName))
             .Where(instance =>
                 !string.IsNullOrWhiteSpace(instance.Id) &&
                 !string.IsNullOrEmpty(instance.Url) &&
@@ -60,10 +80,7 @@ public class InstanceConfigService : IInstanceConfigService
             return instances;
         }
 
-        var legacy = await GetLegacyConfig(
-            SettingKeys.Integration.SonarrUrl,
-            SettingKeys.Integration.SonarrApiKey,
-            "Sonarr");
+        var legacy = await GetLegacyConfig(legacyUrlKey, legacyApiKeyKey, serviceName);
         return legacy == null ? [] : [legacy];
     }
 

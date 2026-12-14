@@ -361,9 +361,9 @@ public class ScheduleService : IScheduleService
 
     /// <summary>
     /// Seeds default values for new setting keys that may not exist in the database yet.
-    /// Only sets values for keys that are not already present.
+    /// Only sets values for keys that have none yet.
     /// </summary>
-    private async Task SeedDefaultSettings(ISettingService settingService)
+    internal async Task SeedDefaultSettings(ISettingService settingService)
     {
         var defaults = new Dictionary<string, string>
         {
@@ -385,7 +385,8 @@ public class ScheduleService : IScheduleService
         var toSet = new Dictionary<string, string>();
         foreach (var (key, defaultValue) in defaults)
         {
-            if (!settings.ContainsKey(key))
+            // GetSettings reports a missing setting as an empty string.
+            if (string.IsNullOrEmpty(settings.GetValueOrDefault(key)))
             {
                 toSet[key] = defaultValue;
             }

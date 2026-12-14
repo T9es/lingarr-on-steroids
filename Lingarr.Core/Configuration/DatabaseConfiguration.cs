@@ -26,8 +26,15 @@ public static class DatabaseConfiguration
         var username = Environment.GetEnvironmentVariable("DB_USERNAME") ?? "lingarr";
         var password = Environment.GetEnvironmentVariable("DB_PASSWORD") ?? "lingarr";
 
-        var connectionString = $"Host={host};Port={port};Database={database};Username={username};Password={password};CommandTimeout=120";
+        ConfigurePostgreSQL(options,
+            $"Host={host};Port={port};Database={database};Username={username};Password={password};CommandTimeout=120");
+    }
 
+    /// <summary>
+    /// Configures PostgreSQL with the application's migrations for an explicit connection string.
+    /// </summary>
+    public static void ConfigurePostgreSQL(DbContextOptionsBuilder options, string connectionString)
+    {
         options.UseNpgsql(connectionString,
                 npgsqlOptions => npgsqlOptions.MigrationsAssembly("Lingarr.Migrations.PostgreSQL")
                     .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)
@@ -38,7 +45,15 @@ public static class DatabaseConfiguration
     private static void ConfigureSqlite(DbContextOptionsBuilder options)
     {
         var sqliteDbPath = Environment.GetEnvironmentVariable("SQLITE_DB_PATH") ?? "local.db";
-        options.UseSqlite($"Data Source=/app/config/{sqliteDbPath};Foreign Keys=True",
+        ConfigureSqlite(options, $"Data Source=/app/config/{sqliteDbPath};Foreign Keys=True");
+    }
+
+    /// <summary>
+    /// Configures SQLite with the application's migrations for an explicit connection string.
+    /// </summary>
+    public static void ConfigureSqlite(DbContextOptionsBuilder options, string connectionString)
+    {
+        options.UseSqlite(connectionString,
                 sqliteOptions => sqliteOptions.MigrationsAssembly("Lingarr.Migrations.SQLite")
                     .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery))
             .UseSnakeCaseNamingConvention();
