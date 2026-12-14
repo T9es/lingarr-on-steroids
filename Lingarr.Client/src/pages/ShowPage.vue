@@ -1,6 +1,8 @@
 ﻿<template>
     <PageLayout>
-        <div v-if="settingsCompleted === 'true'" class="w-full">
+        <LibrarySourceSwitch v-if="showSwitch" v-model="view" arr-name="Sonarr" />
+        <FolderLibrary v-if="view === 'folders'" kind="Episode" />
+        <div v-else-if="settingsCompleted === 'true'" class="w-full">
             <div class="bg-tertiary flex flex-wrap items-center justify-between gap-2 p-4">
                 <SearchComponent v-model="filter" />
                 <div
@@ -280,6 +282,9 @@ import CaretButton from '@/components/common/CaretButton.vue'
 import SortControls from '@/components/common/SortControls.vue'
 import ReloadComponent from '@/components/common/ReloadComponent.vue'
 import NoMediaNotification from '@/components/common/NoMediaNotification.vue'
+import FolderLibrary from '@/components/features/folders/FolderLibrary.vue'
+import LibrarySourceSwitch from '@/components/features/folders/LibrarySourceSwitch.vue'
+import useLibraryView from '@/composables/useLibraryView'
 import ToggleButton from '@/components/common/ToggleButton.vue'
 import SeasonTable from '@/components/features/show/SeasonTable.vue'
 import InputComponent from '@/components/common/InputComponent.vue'
@@ -378,6 +383,10 @@ interface TranslateMediaResponse {
 
 const settingsCompleted: ComputedRef<string> = computed(
     () => settingStore.getSetting(SETTINGS.SONARR_SETTINGS_COMPLETED) as string
+)
+const { view, showSwitch } = useLibraryView(
+    'Episode',
+    computed(() => settingsCompleted.value === 'true')
 )
 const shows: ComputedRef<IPagedResult<IShow>> = computed(() => showStore.get)
 const filter: ComputedRef<IFilter> = computed({

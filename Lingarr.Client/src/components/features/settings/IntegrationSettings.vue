@@ -34,7 +34,13 @@
                     @sync="syncNow(item.type)"
                     @test-connection="testConnection(item.type, item.instance)" />
 
-                <AddInstanceButton v-if="localInstances.length < 10" @add="handleAddInstance" />
+                <FolderSources ref="folderSources" />
+
+                <AddInstanceButton
+                    with-folder
+                    :can-add-arr="localInstances.length < 10"
+                    @add="handleAddInstance"
+                    @add-folder="folderSources?.add()" />
             </div>
 
             <!-- Save/Discard Button Bar -->
@@ -163,6 +169,7 @@ import RadarrIcon from '@/components/icons/RadarrIcon.vue'
 import SonarrIcon from '@/components/icons/SonarrIcon.vue'
 import InstanceCard from '@/components/features/onboarding/InstanceCard.vue'
 import AddInstanceButton from '@/components/features/onboarding/AddInstanceButton.vue'
+import FolderSources from '@/components/features/folders/FolderSources.vue'
 import services from '@/services'
 import { useI18n } from '@/plugins/i18n'
 
@@ -210,6 +217,7 @@ const LAST_SYNC_KEYS: Record<ArrType, string> = {
 
 const saveNotification = ref<InstanceType<typeof SaveNotification> | null>(null)
 const settingsStore = useSettingStore()
+const folderSources = ref<InstanceType<typeof FolderSources> | null>(null)
 
 // Local state for unsaved changes
 const localInstances = ref<InstanceWrapper[]>([])

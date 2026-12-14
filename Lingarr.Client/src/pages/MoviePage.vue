@@ -1,6 +1,8 @@
 <template>
     <PageLayout>
-        <div v-if="settingsCompleted === 'true'" class="w-full">
+        <LibrarySourceSwitch v-if="showSwitch" v-model="view" arr-name="Radarr" />
+        <FolderLibrary v-if="view === 'folders'" kind="Movie" />
+        <div v-else-if="settingsCompleted === 'true'" class="w-full">
             <div class="bg-tertiary flex flex-wrap items-center justify-between gap-2 p-4">
                 <SearchComponent v-model="filter" />
                 <div
@@ -504,6 +506,9 @@ import SearchComponent from '@/components/common/SearchComponent.vue'
 import ContextMenu from '@/components/layout/ContextMenu.vue'
 import ReloadComponent from '@/components/common/ReloadComponent.vue'
 import NoMediaNotification from '@/components/common/NoMediaNotification.vue'
+import FolderLibrary from '@/components/features/folders/FolderLibrary.vue'
+import LibrarySourceSwitch from '@/components/features/folders/LibrarySourceSwitch.vue'
+import useLibraryView from '@/composables/useLibraryView'
 import ToggleButton from '@/components/common/ToggleButton.vue'
 import InputComponent from '@/components/common/InputComponent.vue'
 import LanguageIcon from '@/components/icons/LanguageIcon.vue'
@@ -615,6 +620,10 @@ interface TranslateMediaResponse {
 
 const settingsCompleted: ComputedRef<string> = computed(
     () => settingStore.getSetting(SETTINGS.RADARR_SETTINGS_COMPLETED) as string
+)
+const { view, showSwitch } = useLibraryView(
+    'Movie',
+    computed(() => settingsCompleted.value === 'true')
 )
 const movies: ComputedRef<IPagedResult<IMovie>> = computed(() => movieStore.get)
 const filter: ComputedRef<IFilter> = computed({

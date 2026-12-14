@@ -11,7 +11,6 @@
     "subtitle": "Subtitle",
     "integrity": "Integrity",
     "automation": "Automation",
-    "customSources": "Custom Sources",
     "uploadWorkspace": "Upload Workspace",
     "tasks": "Tasks",
     "logs": "Logs",
@@ -423,12 +422,13 @@
     "statusPending": "Pending",
     "unsavedChanges": "You have unsaved changes",
     "updateAvailable": "Update {version} is available",
-    "waitFewMinutes": "Wait a few minutes for the application to collect your media"
+    "waitFewMinutes": "Wait a few minutes for the application to collect your media",
+    "delete": "Delete"
   },
   "settings": {
     "integrations": {
       "title": "Integrations",
-      "description": "Configure the settings for Radarr and Sonarr integrations.",
+      "description": "Connect Radarr and Sonarr, or point Lingarr at a folder of videos.",
       "radarrHeader": "Radarr Settings:",
       "radarrAddress": "Address",
       "radarrAddressError": "Please enter a valid URL (e.g., http://localhost:3000 or https://api.example.com)",
@@ -1000,5 +1000,39 @@
     "translationSettingsDesc": "Configure batch translation and subtitle processing",
     "setupComplete": "Setup Complete",
     "setupCompleteDesc": "You're ready to start translating"
+  },
+  "folders": {
+    "folder": "Folder",
+    "folders": "Folders",
+    "librarySource": "Library source",
+    "addFolder": "Add folder",
+    "newFolder": "New folder",
+    "name": "Name",
+    "contains": "Contains",
+    "kindMovies": "Movies",
+    "kindShows": "TV shows",
+    "path": "Path on the server",
+    "browse": "Browse",
+    "recursive": "Include subfolders",
+    "includeInAutomation": "Translate new videos automatically",
+    "enabled": "Scan this folder regularly",
+    "automationOn": "Automatic translation on",
+    "automationOff": "Automatic translation off",
+    "scanNow": "Scan now",
+    "scanning": "Scanning…",
+    "notScanned": "Not scanned yet",
+    "videoCount": "Videos: {count}",
+    "translatedCount": "translated: {count}",
+    "failedCount": "failed: {count}",
+    "lastScan": "Last scan {time}",
+    "deleteConfirm": "Remove the folder source “{name}”? Your files stay where they are.",
+    "saveFailed": "The folder could not be saved.",
+    "manage": "Manage folders",
+    "empty": "No videos found yet. Scan the folder from Integrations.",
+    "noMatches": "Nothing matches your search.",
+    "recreate": "Recreate",
+    "queued": "Queued: {count}",
+    "nothingToDo": "Nothing left to translate",
+    "translateFailed": "Could not queue it"
   }
 }

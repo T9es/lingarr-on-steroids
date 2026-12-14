@@ -11,7 +11,6 @@
     "subtitle": "Subtítulos",
     "integrity": "Integridad",
     "automation": "Automatización",
-    "customSources": "Fuentes personalizadas",
     "uploadWorkspace": "Espacio de carga",
     "tasks": "Tareas",
     "logs": "Registros",
@@ -423,12 +422,13 @@
     "statusPending": "Pendiente",
     "unsavedChanges": "Tienes cambios sin guardar",
     "updateAvailable": "Actualización {version} disponible",
-    "waitFewMinutes": "Espera unos minutos para que la aplicación recopile tus medios"
+    "waitFewMinutes": "Espera unos minutos para que la aplicación recopile tus medios",
+    "delete": "Eliminar"
   },
   "settings": {
     "integrations": {
       "title": "Integraciones",
-      "description": "Configura los ajustes para las integraciones de Radarr y Sonarr.",
+      "description": "Conecta Radarr y Sonarr, o indica a Lingarr una carpeta de vídeos.",
       "radarrHeader": "Configuración de Radarr:",
       "radarrAddress": "Dirección",
       "radarrAddressError": "Por favor ingresa una URL válida (ej: http://localhost:3000 o https://api.ejemplo.com)",
@@ -998,5 +998,39 @@
     "translationSettingsDesc": "Configura la traducción por lotes y el procesamiento de subtítulos",
     "setupComplete": "Configuración completada",
     "setupCompleteDesc": "Estás listo para empezar a traducir"
+  },
+  "folders": {
+    "folder": "Carpeta",
+    "folders": "Carpetas",
+    "librarySource": "Origen de la biblioteca",
+    "addFolder": "Añadir carpeta",
+    "newFolder": "Carpeta nueva",
+    "name": "Nombre",
+    "contains": "Contiene",
+    "kindMovies": "Películas",
+    "kindShows": "Series",
+    "path": "Ruta en el servidor",
+    "browse": "Examinar",
+    "recursive": "Incluir subcarpetas",
+    "includeInAutomation": "Traducir automáticamente los vídeos nuevos",
+    "enabled": "Analizar esta carpeta con regularidad",
+    "automationOn": "Traducción automática activada",
+    "automationOff": "Traducción automática desactivada",
+    "scanNow": "Analizar ahora",
+    "scanning": "Analizando…",
+    "notScanned": "Aún sin analizar",
+    "videoCount": "Vídeos: {count}",
+    "translatedCount": "traducidos: {count}",
+    "failedCount": "con errores: {count}",
+    "lastScan": "Último análisis {time}",
+    "deleteConfirm": "¿Quitar la carpeta “{name}”? Tus archivos no se tocan.",
+    "saveFailed": "No se pudo guardar la carpeta.",
+    "manage": "Gestionar carpetas",
+    "empty": "Aún no hay vídeos. Analiza la carpeta desde Integraciones.",
+    "noMatches": "Nada coincide con la búsqueda.",
+    "recreate": "Volver a crear",
+    "queued": "En cola: {count}",
+    "nothingToDo": "No queda nada por traducir",
+    "translateFailed": "No se pudo poner en cola"
   }
 }

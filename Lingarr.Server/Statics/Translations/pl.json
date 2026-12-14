@@ -11,7 +11,6 @@
     "subtitle": "Napisy",
     "integrity": "Integralność",
     "automation": "Automatyzacja",
-    "customSources": "Źródła niestandardowe",
     "uploadWorkspace": "Obszar przesyłania",
     "tasks": "Zadania",
     "logs": "Dzienniki",
@@ -423,12 +422,13 @@
     "statusPending": "Oczekujące",
     "unsavedChanges": "Masz niezapisane zmiany",
     "updateAvailable": "Dostępna aktualizacja {version}",
-    "waitFewMinutes": "Poczekaj kilka minut, aż aplikacja zbierze Twoje media"
+    "waitFewMinutes": "Poczekaj kilka minut, aż aplikacja zbierze Twoje media",
+    "delete": "Usuń"
   },
   "settings": {
     "integrations": {
       "title": "Integracje",
-      "description": "Skonfiguruj ustawienia dla integracji Radarr i Sonarr.",
+      "description": "Połącz Radarr i Sonarr albo wskaż Lingarr folder z filmami.",
       "radarrHeader": "Ustawienia Radarr:",
       "radarrAddress": "Adres",
       "radarrAddressError": "Proszę wprowadzić prawidłowy URL (np. http://localhost:3000 lub https://api.przyklad.com)",
@@ -998,5 +998,39 @@
     "translationSettingsDesc": "Skonfiguruj tłaczenie wsadowe i przetwarzanie napisów",
     "setupComplete": "Konfiguracja zakończona",
     "setupCompleteDesc": "Możesz zacząć tłumaczyć"
+  },
+  "folders": {
+    "folder": "Folder",
+    "folders": "Foldery",
+    "librarySource": "Źródło biblioteki",
+    "addFolder": "Dodaj folder",
+    "newFolder": "Nowy folder",
+    "name": "Nazwa",
+    "contains": "Zawiera",
+    "kindMovies": "Filmy",
+    "kindShows": "Seriale",
+    "path": "Ścieżka na serwerze",
+    "browse": "Przeglądaj",
+    "recursive": "Uwzględnij podfoldery",
+    "includeInAutomation": "Tłumacz nowe filmy automatycznie",
+    "enabled": "Regularnie skanuj ten folder",
+    "automationOn": "Automatyczne tłumaczenie włączone",
+    "automationOff": "Automatyczne tłumaczenie wyłączone",
+    "scanNow": "Skanuj teraz",
+    "scanning": "Skanowanie…",
+    "notScanned": "Jeszcze nie skanowano",
+    "videoCount": "Filmy: {count}",
+    "translatedCount": "przetłumaczone: {count}",
+    "failedCount": "nieudane: {count}",
+    "lastScan": "Ostatnie skanowanie {time}",
+    "deleteConfirm": "Usunąć źródło „{name}”? Pliki pozostaną na miejscu.",
+    "saveFailed": "Nie udało się zapisać folderu.",
+    "manage": "Zarządzaj folderami",
+    "empty": "Nie znaleziono jeszcze filmów. Przeskanuj folder w Integracjach.",
+    "noMatches": "Brak wyników wyszukiwania.",
+    "recreate": "Utwórz ponownie",
+    "queued": "W kolejce: {count}",
+    "nothingToDo": "Nie ma nic do tłumaczenia",
+    "translateFailed": "Nie udało się dodać do kolejki"
   }
 }
