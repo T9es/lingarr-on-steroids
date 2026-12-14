@@ -57,8 +57,9 @@ public class SettingService : ISettingService
             .SetAbsoluteExpiration(TimeSpan.FromHours(1))
             .SetSlidingExpiration(TimeSpan.FromMinutes(30));
 
-        SettingChanged += settingChangedListener.OnSettingChanged;
+        // The cache is cleared first so the listener reads the value that was just saved.
         SettingChanged += InvalidateCacheForSetting;
+        SettingChanged += settingChangedListener.OnSettingChanged;
     }
 
     private void InvalidateCacheForSetting(SettingService ss, string setting)

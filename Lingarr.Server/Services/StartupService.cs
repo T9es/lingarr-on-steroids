@@ -2,6 +2,7 @@ using Lingarr.Core.Configuration;
 using Lingarr.Core.Data;
 using Lingarr.Core.Entities;
 using Lingarr.Core.Enum;
+using Lingarr.Server.Interfaces.Services;
 using Lingarr.Server.Services.Subtitle;
 using Microsoft.EntityFrameworkCore;
 
@@ -143,15 +144,16 @@ public class StartupService : IHostedService
             { SettingKeys.Translation.AiPrompt, "Translate subtitles into natural, plain text in {targetLanguage}. NEVER include ASS/SSA tags ({\\...}), HTML tags, or formatting markers in your output. Maintain the natural flow of speech. Translate ALL content including dialogue, song lyrics, signs, titles, and on-screen text. Do not return empty strings for any position - always provide a translation." }
         });
 
-        await CheckAndUpdateIntegrationSettings(dbContext, "radarr", [
-            SettingKeys.Integration.RadarrUrl,
-            SettingKeys.Integration.RadarrApiKey
-        ]);
+        var instanceConfig = scope.ServiceProvider.GetRequiredService<IInstanceConfigService>();
+        if ((await instanceConfig.GetRadarrConfigs()).Count > 0)
+        {
+            await MarkIntegrationCompleted(dbContext, SettingKeys.Integration.RadarrSettingsCompleted);
+        }
 
-        await CheckAndUpdateIntegrationSettings(dbContext, "sonarr", [
-            SettingKeys.Integration.SonarrUrl,
-            SettingKeys.Integration.SonarrApiKey
-        ]);
+        if ((await instanceConfig.GetSonarrConfigs()).Count > 0)
+        {
+            await MarkIntegrationCompleted(dbContext, SettingKeys.Integration.SonarrSettingsCompleted);
+        }
 
         // Clean up duplicate records from multi-instance migration
         await CleanupDuplicateRecords(dbContext);
@@ -175,34 +177,16 @@ public class StartupService : IHostedService
     }
 
     /// <summary>
-    /// Validates and updates completion status for integration settings of a specific service.
+    /// Records that a Radarr or Sonarr integration is configured, which unlocks its media page.
     /// </summary>
-    /// <param name="dbContext">The database context for accessing settings.</param>
-    /// <param name="serviceName">Name of the service being validated (e.g., "radarr", "sonarr").</param>
-    /// <param name="requiredKeys">Array of setting keys that must be present and non-empty for the service.</param>
-    private async Task CheckAndUpdateIntegrationSettings(LingarrDbContext dbContext, string serviceName, string[] requiredKeys)
+    private async Task MarkIntegrationCompleted(LingarrDbContext dbContext, string completedKey)
     {
-        string completedKey = serviceName == "radarr"
-            ? SettingKeys.Integration.RadarrSettingsCompleted
-            : SettingKeys.Integration.SonarrSettingsCompleted;
+        var setting = await dbContext.Settings.FindAsync(completedKey);
+        if (setting == null || setting.Value == "true") return;
 
-        var settings = await dbContext.Settings
-            .Where(s => requiredKeys.Contains(s.Key))
-            .ToDictionaryAsync(s => s.Key, s => s.Value);
-
-        bool allRequiredKeysHaveValues = requiredKeys.All(key =>
-            settings.TryGetValue(key, out var value) && !string.IsNullOrEmpty(value));
-
-        if (allRequiredKeysHaveValues)
-        {
-            var setting = await dbContext.Settings.FindAsync(completedKey);
-            if (setting != null)
-            {
-                setting.Value = "true";
-                await dbContext.SaveChangesAsync();
-                _logger.LogInformation($"{serviceName} settings completed.");
-            }
-        }
+        setting.Value = "true";
+        await dbContext.SaveChangesAsync();
+        _logger.LogInformation("{Setting} is now true.", completedKey);
     }
 
     private static async Task EnsureSettingsExist(LingarrDbContext dbContext, IReadOnlyDictionary<string, string> defaults)
