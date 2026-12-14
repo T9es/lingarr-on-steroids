@@ -11,12 +11,12 @@
     "subtitle": "字幕",
     "integrity": "完整性",
     "automation": "自动化",
-    "uploadWorkspace": "上传工作区",
     "tasks": "任务",
     "logs": "日志",
     "help": "帮助",
     "onboarding": "设置向导",
-    "about": "关于 Lingarr"
+    "about": "关于 Lingarr",
+    "upload": "上传"
   },
   "embedded": {
     "title": "嵌入式字幕",
@@ -1032,5 +1032,54 @@
     "queued": "已加入队列：{count}",
     "nothingToDo": "没有需要翻译的内容",
     "translateFailed": "无法加入队列"
+  },
+  "upload": {
+    "settings": "上传设置",
+    "dropTitle": "将字幕或视频文件拖到此处",
+    "chooseFiles": "选择文件",
+    "translateInto": "翻译为",
+    "chooseLanguage": "请选择语言",
+    "embed": "将字幕嵌入视频",
+    "uploadFailed": "上传失败。",
+    "actionFailed": "操作未成功。",
+    "keptUntil": "保留至 {date}",
+    "andMore": "{name} 等另外 {count} 个",
+    "translateFiles": "翻译文件：{count}",
+    "translateAgain": "重新翻译",
+    "deleteConfirm": "要删除“{name}”及其上传和翻译的文件吗？",
+    "deleteOutputConfirm": "要删除文件“{name}”吗？",
+    "subtitleTrack": "字幕轨道",
+    "noTrack": "未选择",
+    "fileLanguage": "文件中的语言",
+    "notDetected": "未识别",
+    "skip": "跳过此文件",
+    "checkAgain": "重新检测",
+    "download": "下载",
+    "options": "选项",
+    "storageRoot": "上传文件夹",
+    "retentionDays": "上传保留天数",
+    "maxFiles": "每次上传的最多文件数",
+    "maxFileSize": "单个文件上限（GB）",
+    "reservedWorkers": "为上传保留的工作进程数",
+    "saved": "已保存",
+    "status": {
+      "uploaded": "已上传",
+      "needsChoice": "需要选择",
+      "ready": "就绪",
+      "queued": "排队中",
+      "translating": "翻译中",
+      "done": "已翻译",
+      "failed": "失败",
+      "cancelled": "已取消",
+      "skipped": "已跳过"
+    },
+    "problem": {
+      "noTextTracks": "此视频中没有找到文本字幕轨道。图形字幕（PGS、VobSub）无法在此翻译，请改为上传字幕文件。",
+      "sameLanguage": "该文件已经是目标语言。",
+      "chooseTrack": "请选择要翻译的字幕轨道。",
+      "chooseLanguage": "请选择此文件的语言。",
+      "failed": "无法翻译此文件。"
+    },
+    "original": "原文件"
   }
 }

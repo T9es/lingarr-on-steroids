@@ -11,12 +11,12 @@
     "subtitle": "Napisy",
     "integrity": "Integralność",
     "automation": "Automatyzacja",
-    "uploadWorkspace": "Obszar przesyłania",
     "tasks": "Zadania",
     "logs": "Dzienniki",
     "help": "Pomoc",
     "onboarding": "Asystent konfiguracji",
-    "about": "O Lingarr"
+    "about": "O Lingarr",
+    "upload": "Przesyłanie"
   },
   "embedded": {
     "title": "Osadzone napisy",
@@ -1032,5 +1032,54 @@
     "queued": "W kolejce: {count}",
     "nothingToDo": "Nie ma nic do tłumaczenia",
     "translateFailed": "Nie udało się dodać do kolejki"
+  },
+  "upload": {
+    "settings": "Ustawienia przesyłania",
+    "dropTitle": "Upuść tutaj pliki napisów lub wideo",
+    "chooseFiles": "Wybierz pliki",
+    "translateInto": "Przetłumacz na",
+    "chooseLanguage": "Wybierz język",
+    "embed": "Dodaj napisy do filmu",
+    "uploadFailed": "Przesyłanie nie powiodło się.",
+    "actionFailed": "Nie udało się.",
+    "keptUntil": "przechowywane do {date}",
+    "andMore": "{name} i jeszcze {count}",
+    "translateFiles": "Przetłumacz pliki: {count}",
+    "translateAgain": "Przetłumacz ponownie",
+    "deleteConfirm": "Usunąć „{name}” wraz z przesłanymi i przetłumaczonymi plikami?",
+    "deleteOutputConfirm": "Usunąć plik „{name}”?",
+    "subtitleTrack": "Ścieżka napisów",
+    "noTrack": "Nie wybrano",
+    "fileLanguage": "Język w pliku",
+    "notDetected": "Nie wykryto",
+    "skip": "Pomiń ten plik",
+    "checkAgain": "Sprawdź ponownie",
+    "download": "Pobierz",
+    "options": "Opcje",
+    "storageRoot": "Folder na przesłane pliki",
+    "retentionDays": "Przechowuj pliki (dni)",
+    "maxFiles": "Maks. liczba plików na przesłanie",
+    "maxFileSize": "Największy plik (GB)",
+    "reservedWorkers": "Procesy zarezerwowane dla przesłanych plików",
+    "saved": "Zapisano",
+    "status": {
+      "uploaded": "Przesłany",
+      "needsChoice": "Wymaga wyboru",
+      "ready": "Gotowy",
+      "queued": "W kolejce",
+      "translating": "Tłumaczenie",
+      "done": "Przetłumaczony",
+      "failed": "Błąd",
+      "cancelled": "Anulowany",
+      "skipped": "Pominięty"
+    },
+    "problem": {
+      "noTextTracks": "W tym filmie nie znaleziono tekstowej ścieżki napisów. Napisów graficznych (PGS, VobSub) nie można tu przetłumaczyć; prześlij plik z napisami.",
+      "sameLanguage": "Plik jest już w języku docelowym.",
+      "chooseTrack": "Wybierz ścieżkę napisów do przetłumaczenia.",
+      "chooseLanguage": "Wybierz język tego pliku.",
+      "failed": "Nie udało się przetłumaczyć tego pliku."
+    },
+    "original": "Oryginał"
   }
 }

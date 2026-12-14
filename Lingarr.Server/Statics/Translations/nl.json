@@ -11,12 +11,12 @@
     "subtitle": "Ondertiteling",
     "integrity": "Integriteit",
     "automation": "Automatisering",
-    "uploadWorkspace": "Uploadwerkruimte",
     "tasks": "Taken",
     "logs": "Logboeken",
     "help": "Hulp",
     "onboarding": "Installatie-assistent",
-    "about": "Over Lingarr"
+    "about": "Over Lingarr",
+    "upload": "Uploaden"
   },
   "embedded": {
     "title": "Ingebedde Ondertitels",
@@ -1032,5 +1032,54 @@
     "queued": "In wachtrij: {count}",
     "nothingToDo": "Niets meer te vertalen",
     "translateFailed": "Kon niet in de wachtrij zetten"
+  },
+  "upload": {
+    "settings": "Uploadinstellingen",
+    "dropTitle": "Sleep ondertitel- of videobestanden hierheen",
+    "chooseFiles": "Bestanden kiezen",
+    "translateInto": "Vertalen naar",
+    "chooseLanguage": "Kies een taal",
+    "embed": "Ondertitel in de video opnemen",
+    "uploadFailed": "Het uploaden is mislukt.",
+    "actionFailed": "Dat is niet gelukt.",
+    "keptUntil": "bewaard tot {date}",
+    "andMore": "{name} en nog {count}",
+    "translateFiles": "Bestanden vertalen: {count}",
+    "translateAgain": "Opnieuw vertalen",
+    "deleteConfirm": "“{name}” met de geüploade en vertaalde bestanden verwijderen?",
+    "deleteOutputConfirm": "Bestand “{name}” verwijderen?",
+    "subtitleTrack": "Ondertitelspoor",
+    "noTrack": "Niets geselecteerd",
+    "fileLanguage": "Taal in het bestand",
+    "notDetected": "Niet herkend",
+    "skip": "Dit bestand overslaan",
+    "checkAgain": "Opnieuw controleren",
+    "download": "Downloaden",
+    "options": "Opties",
+    "storageRoot": "Map voor uploads",
+    "retentionDays": "Uploads bewaren (dagen)",
+    "maxFiles": "Maximum aantal bestanden per upload",
+    "maxFileSize": "Grootste bestand (GB)",
+    "reservedWorkers": "Werkers gereserveerd voor uploads",
+    "saved": "Opgeslagen",
+    "status": {
+      "uploaded": "Geüpload",
+      "needsChoice": "Keuze nodig",
+      "ready": "Klaar",
+      "queued": "In wachtrij",
+      "translating": "Bezig met vertalen",
+      "done": "Vertaald",
+      "failed": "Mislukt",
+      "cancelled": "Geannuleerd",
+      "skipped": "Overgeslagen"
+    },
+    "problem": {
+      "noTextTracks": "Geen tekstondertitels in deze video gevonden. Beeldondertitels (PGS, VobSub) kunnen hier niet worden vertaald; upload een ondertitelbestand.",
+      "sameLanguage": "Het bestand is al in de taal waarnaar je vertaalt.",
+      "chooseTrack": "Kies welk ondertitelspoor je wilt vertalen.",
+      "chooseLanguage": "Kies de taal van dit bestand.",
+      "failed": "Dit bestand kon niet worden vertaald."
+    },
+    "original": "Origineel"
   }
 }
