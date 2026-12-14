@@ -19,12 +19,6 @@ namespace Lingarr.Migrations.SQLite.Migrations
                 name: "ix_translation_requests_status",
                 table: "translation_requests",
                 column: "status");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Episodes_SourceInstanceId_SonarrId",
-                table: "episodes",
-                columns: new[] { "source_instance_id", "sonarr_id" },
-                unique: true);
         }
 
         /// <inheritdoc />
@@ -37,10 +31,6 @@ namespace Lingarr.Migrations.SQLite.Migrations
             migrationBuilder.DropIndex(
                 name: "ix_translation_requests_status",
                 table: "translation_requests");
-
-            migrationBuilder.DropIndex(
-                name: "IX_Episodes_SourceInstanceId_SonarrId",
-                table: "episodes");
         }
     }
 }
