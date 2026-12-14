@@ -423,7 +423,8 @@
     "unsavedChanges": "Vous avez des modifications non enregistrées",
     "updateAvailable": "La mise à jour {version} est disponible",
     "waitFewMinutes": "Attendez quelques minutes pour que l'application collecte vos médias",
-    "delete": "Supprimer"
+    "delete": "Supprimer",
+    "details": "Détails"
   },
   "settings": {
     "integrations": {
@@ -599,15 +600,11 @@
       "repairContextRadiusDescription": "Nombre de lignes environnantes à inclure avec chaque ligne échouée pour une meilleure qualité de traduction (mode différé uniquement).",
       "repairMaxRetries": "Tentatives de réparation :",
       "repairMaxRetriesDescription": "Combien de fois réessayer le lot de réparation s'il échoue (mode différé uniquement).",
-      "enablePostTranslationQualityGate": "Contrôle qualité post-traduction :",
       "enablePostTranslationQualityGateDescription": "Lorsqu'activé, les échecs de validation qualité bloquent la publication. Lorsque désactivé, un avertissement est journalisé et la traduction est publiée quand même."
     },
     "subtitle": {
       "title": "Sous-titres",
-      "description": "Configurez comment les sous-titres sont nettoyés et synchronisés pour éviter les chevauchements et supprimer le formatage indésirable.",
-      "ignoreCaptions": "Ignorer la traduction si des sous-titres avec balises de légende existent :",
       "ignoreCaptionsDescription": "Ignorer la traduction si un sous-titre cible avec des légendes comme Malentendants ou Forcé existe déjà.",
-      "keepAssSsaWithSrt": "Créer aussi un SRT brut pour ASS/SSA :",
       "keepAssSsaWithSrtDescription": "Si activé, les sous-titres ASS/SSA traduits conservent leur format d'origine et génèrent aussi un fichier SRT brut. Les sources SRT ne génèrent toujours qu'un seul SRT.",
       "outputMode": "Sidecar SRT ASS/SSA :",
       "outputModeDescription": "Si activé, les sous-titres ASS/SSA traduits conservent leur format d'origine et génèrent aussi un fichier SRT brut. Les sources SRT ne génèrent toujours qu'un seul SRT.",
@@ -615,29 +612,22 @@
       "outputModeBoth": "ASS + SRT",
       "outputModeMatchSource": "Suivre la source",
       "outputModeSrtOnly": "SRT uniquement",
-      "skipWhenTargetEmbedded": "Ignorer la traduction quand la langue cible est déjà intégrée :",
                     "skipWhenTargetEmbeddedDescription": "Si activé, ignorer la traduction si le fichier média contient déjà une piste de sous-titres intégrée dans votre langue cible. Cela économise les coûts API et le temps de traitement.",
                     "embedMode": "Mode d'incorporation des sous-titres :",
                     "embedModeDescription": "Contrôle si les sous-titres traduits sont écrits sous forme de fichiers annexes ou incorporés dans le conteneur MKV.",
                     "embedModeAlways": "Toujours incorporer dans MKV",
                     "embedModeWhenTooLong": "Uniquement si le chemin dépasse les limites",
                     "embedModeNever": "Ne jamais incorporer (fichiers annexes)",
-                    "detectUnknownLanguages": "Détecter les langues de sous-titres inconnues :",
                     "detectUnknownLanguagesDescription": "Utiliser l'IA pour détecter automatiquement la langue des pistes de sous-titres intégrées sans étiquette de langue. Les langues détectées sont stockées pour la sélection des sources.",
-                    "fixOverlappingSubtitles": "Corriger les sous-titres qui se chevauchent :",
       "fixOverlappingSubtitlesDescription": "Résout automatiquement les sous-titres qui se chevauchent en ajustant le timing du sous-titre précédent, actuel et suivant en fonction de la longueur du texte.",
-      "stripSubtitleFormatting": "Supprimer le formatage des sous-titres :",
       "stripSubtitleFormattingDescription": "Activez cette option pour supprimer toutes les balises de formatage (ex: italique, gras, couleur, position) des sous-titres (SRT), résultant en des sous-titres en texte brut.",
-      "removeLanguageTag": "Supprimer la balise de langue",
       "removeLanguageTagDescription": "Supprimer les balises de langue (ex: \".en.\") des noms de fichiers.",
       "maxBatchSize": "Taille maximale du lot",
       "useSubtitleTagging": "Utiliser le balisage de sous-titres",
       "useSubtitleTaggingDescription": "Ajouter une balise ou un texte personnalisé au fichier de sous-titres pour l'identifier comme traduit par Lingarr.",
-      "addTranslatorInfo": "Ajouter des infos de traducteur",
       "addTranslatorInfoDescription": "Ajouter des informations de traducteur au début des sous-titres.",
       "stripAssDrawingCommands": "Supprimer les commandes de dessin ASS :",
       "stripAssDrawingCommandsDescription": "Ignorer les données graphiques vectorielles (formes, signes) trouvées dans les fichiers SRT convertis depuis ASS. Ceux-ci sont intraduisibles et gaspillent des appels API.",
-      "cleanSourceAssDrawings": "Aussi nettoyer les fichiers sources :",
       "cleanSourceAssDrawingsDescription": "Supprimer également les commandes de dessin du fichier de sous-titres source original.",
       "subtitleTag": "Balise de sous-titre",
       "subtitleTagShort": "Balise de sous-titre courte",
@@ -651,24 +641,151 @@
       "recreateAllOutputsDescription": "Relancez les traductions pour toute la bibliothèque avec le mode de sortie actuel. Cela réutilise les fournisseurs de traduction, remplace uniquement les sous-titres gérés par Lingarr et laisse les sous-titres manuels intacts.",
       "subtitleIntegrityValidationEnabled": "Valider l'intégrité des sous-titres",
       "subtitleIntegrityValidationEnabledDescription": "Vérifier si le sous-titre traduit a à peu près le même nombre de lignes que l'original pour détecter les traductions partielles.",
-      "translateSupplementalSubtitles": "Traduire les sous-titres supplementaires forces/panneaux :",
       "translateSupplementalSubtitlesDescription": "Quand cette option est activee, Lingarr peut traduire les pistes forcees, panneaux et chansons comme sorties supplementaires separees. Les sous-titres principaux utilisent toujours uniquement des sources de dialogue complet.",
       "ocrEnabled": "Activer OCR des sous-titres bitmap",
       "ocrEnabledDescription": "Convertit les sous-titres Blu-ray PGS en fichiers SRT mis en cache avec Tesseract OCR.",
-      "ocrAutoQueue": "OCR automatique pour les medias bitmap seuls",
       "ocrAutoQueueDescription": "Sans source texte, automatisation met en file OCR de la meilleure source PGS prise en charge et attend les controles qualite avant traduction.",
       "ocrMinQualityScore": "Score qualite OCR minimal",
       "ocrMinQualityScoreDescription": "La sortie OCR sous ce score est bloquee jusqu a approbation manuelle.",
       "ocrLanguages": "Mode de langue OCR",
       "ocrLanguagesDescription": "Utilisez auto pour mapper les langues des sous-titres vers Tesseract, ou entrez un code comme eng, jpn, fra, spa, deu ou pol.",
-      "ocrTranslationPrompt": "Utiliser une invite de traduction sensible a l OCR",
       "ocrTranslationPromptDescription": "Lors de la traduction de sous-titres issus de l OCR, ajoute des consignes prudentes de correction OCR et le contexte du media aux invites IA.",
-      "groupSourceSelection": "Selection de la source",
-      "groupOcr": "OCR (Sous-titres bitmap)",
-      "groupFormatCleaning": "Format et Nettoyage",
-      "groupTagging": "Balisage et Identification",
-      "groupOutputEmbedding": "Sortie et Intégration",
-      "groupValidation": "Validation"
+      "section": {
+        "source": {
+          "name": "Source",
+          "question": "Quel sous-titre traduisons-nous ?"
+        },
+        "ocr": {
+          "name": "Image (OCR)",
+          "question": "Comment lire les sous-titres en images ?"
+        },
+        "output": {
+          "name": "Fichiers créés",
+          "question": "Qu’écrivons-nous à côté de vos vidéos ?"
+        },
+        "checks": {
+          "name": "Contrôles",
+          "question": "Quels sous-titres refusons-nous ?"
+        }
+      },
+      "advanced": "Avancé",
+      "ocrMinQualityScoreHint": "De 0 à 100. En dessous, le résultat attend votre accord.",
+      "ocrLanguagesHint": "auto, ou un code Tesseract comme eng.",
+      "option": {
+        "embed": {
+          "label": "Où va la traduction",
+          "hint": "Un fichier à côté de la vidéo, ou dans le MKV."
+        },
+        "skipTarget": {
+          "label": "Ignorer si la vidéo contient déjà ma langue",
+          "hint": "Une piste intégrée dans une langue cible compte comme faite."
+        },
+        "skipCaptioned": {
+          "label": "Ignorer s’il existe une version SDH/forcée",
+          "hint": "Un sous-titre SDH ou forcé dans une langue cible suffit."
+        },
+        "supplemental": {
+          "label": "Traduire aussi les pistes panneaux et chansons",
+          "hint": "Dans des fichiers distincts du dialogue complet."
+        },
+        "detectLanguage": {
+          "label": "Deviner la langue des pistes sans étiquette",
+          "hint": "Interroge votre fournisseur de traduction, ce qui consomme du quota."
+        },
+        "stripDrawings": {
+          "label": "Écarter les commandes de dessin",
+          "hint": "Les formes vectorielles des fichiers ASS ne sont pas du texte et ne sont pas envoyées."
+        },
+        "cleanSource": {
+          "label": "Les supprimer aussi du fichier source",
+          "hint": "Cela modifie votre fichier de sous-titres d’origine."
+        },
+        "ocr": {
+          "label": "Lire les sous-titres en images",
+          "hint": "Convertit les sous-titres Blu-ray (PGS) en texte par OCR."
+        },
+        "ocrAuto": {
+          "label": "Lancer l’OCR automatiquement",
+          "hint": "Quand une vidéo n’a aucun sous-titre texte."
+        },
+        "ocrPrompt": {
+          "label": "Signaler au traducteur que le texte vient d’un OCR",
+          "hint": "Il corrige alors les erreurs de lecture évidentes en traduisant."
+        },
+        "plainSrt": {
+          "label": "Écrire aussi un SRT simple pour les sous-titres ASS",
+          "hint": "Le fichier stylé reste ; les lecteurs incompatibles utilisent le SRT."
+        },
+        "stripFormatting": {
+          "label": "Retirer la mise en forme des SRT produits",
+          "hint": "L’italique, les couleurs et les positions sont perdus."
+        },
+        "cleanupOrphans": {
+          "label": "Supprimer les anciennes traductions après une mise à niveau",
+          "hint": "Uniquement les fichiers portant votre étiquette."
+        },
+        "tagging": {
+          "label": "Étiqueter les fichiers écrits par Lingarr",
+          "hint": "Ajoute une étiquette au nom pour que Lingarr reconnaisse ses fichiers."
+        },
+        "fixOverlaps": {
+          "label": "Corriger les répliques qui se chevauchent",
+          "hint": "Décale les temps pour éviter deux répliques simultanées."
+        },
+        "translatorInfo": {
+          "label": "Ligne de crédit au début",
+          "hint": "Une première ligne indiquant le service de traduction."
+        },
+        "removeLanguageTag": {
+          "label": "Ne pas mettre la langue dans le nom du fichier",
+          "hint": "Le nom n’indiquera plus de quelle langue il s’agit."
+        },
+        "qualityGate": {
+          "label": "Ne pas enregistrer une traduction qui échoue au contrôle",
+          "hint": "Désactivé : elle est enregistrée et le problème seulement consigné."
+        },
+        "validation": {
+          "label": "Vérifier la source avant de traduire",
+          "hint": "Une source hors de ces limites n’est pas traduite."
+        }
+      },
+      "limit": {
+        "minDuration": {
+          "label": "Durée d’affichage minimale d’une réplique",
+          "hint": "Millisecondes"
+        },
+        "maxDuration": {
+          "label": "Durée d’affichage maximale d’une réplique",
+          "hint": "Secondes"
+        },
+        "minLength": {
+          "label": "Nombre minimal de caractères par réplique",
+          "hint": "Caractères"
+        },
+        "maxLength": {
+          "label": "Nombre maximal de caractères par réplique",
+          "hint": "Caractères"
+        },
+        "maxFileSize": {
+          "label": "Taille maximale d’un fichier de sous-titres",
+          "hint": "Octets ({size})"
+        }
+      },
+      "maintenance": {
+        "title": "Maintenance",
+        "description": "Ces actions portent sur toute la bibliothèque.",
+        "reconcile": "Harmoniser",
+        "recreate": "Tout recréer",
+        "working": "En cours…",
+        "reconcileHint": "Aligne les fichiers de sous-titres sur vos réglages actuels.",
+        "recreateHint": "Retraduit tout. Votre fournisseur peut facturer.",
+        "reconcileConfirm": "Vérifier tous les films et épisodes ? Lingarr crée les fichiers manquants à partir de l’existant, supprime ses fichiers obsolètes et ne lance une traduction que si nécessaire.",
+        "recreateConfirm": "Retraduire toute la bibliothèque ? Cela sollicite votre fournisseur et peut coûter de l’argent. Les fichiers créés par Lingarr sont remplacés, les vôtres sont conservés.",
+        "reconcileDone": "{scanned} éléments vérifiés : {created} fichiers créés, {removed} supprimés, {queued} traductions en file.",
+        "recreateDone": "{queued} traductions mises en file.",
+        "problems": "{count} problèmes ; consultez les journaux.",
+        "failed": "L’opération a échoué. Consultez les journaux."
+      }
     },
     "indexing": {
       "title": "Indexation",
@@ -714,14 +831,7 @@
       "addParameter": "Ajouter un paramètre"
     },
     "validation": {
-      "title": "Validation des sous-titres",
       "description": "Configurez les règles de validation pour les sous-titres. Ces règles seront appliquées lors du traitement des fichiers de sous-titres. Si une validation échoue, la traduction sera annulée.",
-      "enabled": "Activer la validation :",
-      "maxDurationSecs": "La durée maximale en secondes pendant laquelle un sous-titre peut être affiché :",
-      "minDurationMs": "La durée minimale en millisecondes pendant laquelle un sous-titre doit être affiché :",
-      "minSubtitleLength": "Le nombre minimum de caractères qu'un sous-titre doit contenir :",
-      "maxSubtitleLength": "Le nombre maximum de caractères qu'un sous-titre peut contenir :",
-      "maxFileSizeBytes": "La taille maximale d'un fichier de sous-titres en octets :",
       "integrityEnabled": "Activer la validation d'intégrité :",
       "integrityDescription": "Détecter et récupérer les traductions partielles/corrompues. Si activé, Lingarr compare le nombre de lignes des sous-titres traduits existants avec la source. Si moins de lignes sont trouvées (indiquant une traduction échouée), le sous-titre sera retraduit. Utile lorsque les traductions sont interrompues par des crashes ou des échecs API."
     },

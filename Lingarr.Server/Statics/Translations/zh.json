@@ -423,7 +423,8 @@
     "unsavedChanges": "您有未保存的更改",
     "updateAvailable": "更新 {version} 可用",
     "waitFewMinutes": "等待几分钟，让应用程序收集您的媒体",
-    "delete": "删除"
+    "delete": "删除",
+    "details": "详情"
   },
   "settings": {
     "integrations": {
@@ -599,15 +600,11 @@
       "repairContextRadiusDescription": "为每个失败行包含的周围行数，以获得更好的翻译质量（仅限延迟模式）。",
       "repairMaxRetries": "修复重试：",
       "repairMaxRetriesDescription": "如果修复批次失败，重试多少次（仅限延迟模式）。",
-      "enablePostTranslationQualityGate": "翻译后质量检查：",
       "enablePostTranslationQualityGateDescription": "启用时，翻译质量验证失败将阻止发布。禁用时，失败仅记录警告，翻译仍会发布。"
     },
     "subtitle": {
       "title": "字幕",
-      "description": "配置字幕如何清理和定时，以防止重叠并删除不需要的格式。",
-      "ignoreCaptions": "如果存在带字幕标签的字幕则跳过翻译：",
       "ignoreCaptionsDescription": "如果目标字幕已存在听力障碍或强制等字幕，则跳过翻译。",
-      "keepAssSsaWithSrt": "同时为 ASS/SSA 创建纯 SRT：",
       "keepAssSsaWithSrtDescription": "启用后，翻译后的 ASS/SSA 字幕会保留原始格式，并额外生成一个纯文本 SRT sidecar。SRT 源仍只生成一个 SRT。",
       "outputMode": "ASS/SSA SRT sidecar：",
       "outputModeDescription": "启用后，翻译后的 ASS/SSA 字幕会保留原始格式，并额外生成一个纯文本 SRT sidecar。SRT 源仍只生成一个 SRT。",
@@ -615,29 +612,22 @@
       "outputModeBoth": "ASS + SRT",
       "outputModeMatchSource": "匹配源格式",
       "outputModeSrtOnly": "仅 SRT",
-      "skipWhenTargetEmbedded": "当目标语言已嵌入时跳过翻译：",
                     "skipWhenTargetEmbeddedDescription": "启用后，如果媒体文件已包含目标语言的嵌入式字幕轨道，则跳过翻译。这可以节省API成本和处理时间。",
                     "embedMode": "字幕嵌入模式：",
                     "embedModeDescription": "控制翻译后的字幕是写入侧载文件还是嵌入到MKV容器中。",
                     "embedModeAlways": "始终嵌入到MKV",
                     "embedModeWhenTooLong": "仅在路径超出限制时",
                     "embedModeNever": "从不嵌入（侧载文件）",
-                    "detectUnknownLanguages": "检测未知字幕语言：",
                     "detectUnknownLanguagesDescription": "使用AI自动检测没有语言标签的嵌入式字幕流的语言。检测到的语言存储在数据库中，用于源选择。",
-                    "fixOverlappingSubtitles": "修复重叠字幕：",
       "fixOverlappingSubtitlesDescription": "根据文本长度自动调整前一个、当前和下一个字幕的时间来解决重叠字幕。",
-      "stripSubtitleFormatting": "删除字幕格式：",
       "stripSubtitleFormattingDescription": "启用此选项可从（SRT）字幕中删除所有格式标签（例如：斜体、粗体、颜色、位置），从而生成纯文本字幕。",
-      "removeLanguageTag": "删除语言标签",
       "removeLanguageTagDescription": "从文件名中删除语言标签（例如：\".en.\"）。",
       "maxBatchSize": "最大批量大小",
       "useSubtitleTagging": "使用字幕标记",
       "useSubtitleTaggingDescription": "向字幕文件添加自定义标签或文本，以将其标识为由Lingarr翻译。",
-      "addTranslatorInfo": "添加翻译者信息",
       "addTranslatorInfoDescription": "在字幕开头添加翻译者信息。",
       "stripAssDrawingCommands": "删除ASS绘图命令：",
       "stripAssDrawingCommandsDescription": "跳过在ASS转换的SRT文件中找到的矢量图形数据（形状、符号）。这些不可翻译且浪费API调用。",
-      "cleanSourceAssDrawings": "同时清理源文件：",
       "cleanSourceAssDrawingsDescription": "另外从原始源字幕文件中删除绘图命令。",
       "subtitleTag": "字幕标签",
       "subtitleTagShort": "短字幕标签",
@@ -651,24 +641,151 @@
       "recreateAllOutputsDescription": "按当前输出模式重新运行整个媒体库的翻译。这会再次使用翻译提供商，只替换由 Lingarr 管理的字幕，手动字幕不会受到影响。",
       "subtitleIntegrityValidationEnabled": "验证字幕完整性",
       "subtitleIntegrityValidationEnabledDescription": "检查翻译后的字幕是否具有与原始字幕大致相同的行数，以检测部分翻译。",
-      "translateSupplementalSubtitles": "翻译补充的强制/标识字幕：",
       "translateSupplementalSubtitlesDescription": "启用后，Lingarr 可以将强制字幕、标识字幕和歌曲轨道作为单独的补充输出进行翻译。主字幕仍仅使用完整对白来源。",
       "ocrEnabled": "Qiyong bitmap zimu OCR",
       "ocrEnabledDescription": "Shi yong Tesseract OCR jiang Blu-ray PGS zimu zhuanwei huancun SRT wenjian.",
-      "ocrAutoQueue": "Bitmap-only meiti zidong OCR",
       "ocrAutoQueueDescription": "Meiyou wenben yuan shi, zidonghua hui wei zuijia PGS yuan paidui OCR, bing zai fanyi qian dengdai zhiliang jiancha.",
       "ocrMinQualityScore": "Zuidi OCR zhiliang fenshu",
       "ocrMinQualityScoreDescription": "Di yu ci fenshu de OCR shuchu hui bei zudang, zhidao shoudong pizhun.",
       "ocrLanguages": "OCR yuyan moshi",
       "ocrLanguagesDescription": "Shi yong auto jiang zimu yuyan ying she dao Tesseract, huo shuru eng, jpn, fra, spa, deu, pol deng daima.",
-      "ocrTranslationPrompt": "Shiyong OCR gan zhi fanyi tishi",
       "ocrTranslationPromptDescription": "Fanyi OCR laiyuan zimu shi, xiang AI tishi tianjia baoshou de OCR xiuzheng zhidao he meiti beijing.",
-      "groupSourceSelection": "Ziyuan xuanze",
-      "groupOcr": "OCR (Weitu zimu)",
-      "groupFormatCleaning": "Geshi yu qingli",
-      "groupTagging": "Biaoqian yu shibie",
-      "groupOutputEmbedding": "Shuchu yu qiantao",
-      "groupValidation": "Yanzheng"
+      "section": {
+        "source": {
+          "name": "来源",
+          "question": "以哪条字幕作为翻译来源？"
+        },
+        "ocr": {
+          "name": "图像字幕 (OCR)",
+          "question": "如何识别图像格式的字幕？"
+        },
+        "output": {
+          "name": "输出文件",
+          "question": "在视频旁写入哪些内容？"
+        },
+        "checks": {
+          "name": "检查",
+          "question": "哪些字幕会被拒绝？"
+        }
+      },
+      "advanced": "高级",
+      "ocrMinQualityScoreHint": "0 到 100。低于此分需要你批准。",
+      "ocrLanguagesHint": "auto，或 eng 之类的 Tesseract 代码。",
+      "option": {
+        "embed": {
+          "label": "译文写到哪里",
+          "hint": "视频旁的独立文件，或写入 MKV。"
+        },
+        "skipTarget": {
+          "label": "视频已含目标语言时跳过",
+          "hint": "内嵌的目标语言音轨即视为已完成。"
+        },
+        "skipCaptioned": {
+          "label": "已有 SDH/强制字幕时跳过",
+          "hint": "目标语言的 SDH 或强制字幕即可。"
+        },
+        "supplemental": {
+          "label": "同时翻译标牌和歌曲字幕",
+          "hint": "另存为独立于完整对白的文件。"
+        },
+        "detectLanguage": {
+          "label": "推测无标记字幕的语言",
+          "hint": "会调用翻译提供商，因此消耗一些配额。"
+        },
+        "stripDrawings": {
+          "label": "忽略绘图指令",
+          "hint": "ASS 文件中的矢量图形不是文字，不会发送。"
+        },
+        "cleanSource": {
+          "label": "同时从源文件中删除",
+          "hint": "这会改动你的原始字幕文件。"
+        },
+        "ocr": {
+          "label": "识别图像字幕",
+          "hint": "用 OCR 将蓝光 (PGS) 字幕转为文本。"
+        },
+        "ocrAuto": {
+          "label": "自动启动 OCR",
+          "hint": "当视频完全没有文本字幕时。"
+        },
+        "ocrPrompt": {
+          "label": "告知翻译器文本来自 OCR",
+          "hint": "翻译时会纠正明显的识别错误。"
+        },
+        "plainSrt": {
+          "label": "ASS 字幕同时生成纯 SRT",
+          "hint": "保留带样式的文件；无法显示它的播放器使用 SRT。"
+        },
+        "stripFormatting": {
+          "label": "移除 SRT 输出中的样式",
+          "hint": "斜体、颜色和位置信息会被丢弃。"
+        },
+        "cleanupOrphans": {
+          "label": "媒体升级后删除旧译文",
+          "hint": "仅限带有你的标签的文件。"
+        },
+        "tagging": {
+          "label": "为 Lingarr 写入的文件加标签",
+          "hint": "在文件名中加标签，便于 Lingarr 辨认自己的文件。"
+        },
+        "fixOverlaps": {
+          "label": "修正重叠的字幕行",
+          "hint": "调整时间轴，避免两行同时显示。"
+        },
+        "translatorInfo": {
+          "label": "开头添加署名行",
+          "hint": "首行注明翻译所用的服务。"
+        },
+        "removeLanguageTag": {
+          "label": "文件名中不写语言代码",
+          "hint": "之后文件名不再表明语言。"
+        },
+        "qualityGate": {
+          "label": "质量检查未通过的译文不保存",
+          "hint": "关闭时仍会保存，仅记录问题。"
+        },
+        "validation": {
+          "label": "翻译前检查源字幕",
+          "hint": "超出这些限制的源字幕不会被翻译。"
+        }
+      },
+      "limit": {
+        "minDuration": {
+          "label": "单行最短显示时间",
+          "hint": "毫秒"
+        },
+        "maxDuration": {
+          "label": "单行最长显示时间",
+          "hint": "秒"
+        },
+        "minLength": {
+          "label": "每行最少字符数",
+          "hint": "字符"
+        },
+        "maxLength": {
+          "label": "每行最多字符数",
+          "hint": "字符"
+        },
+        "maxFileSize": {
+          "label": "字幕文件大小上限",
+          "hint": "字节（{size}）"
+        }
+      },
+      "maintenance": {
+        "title": "维护",
+        "description": "以下操作作用于整个媒体库。",
+        "reconcile": "核对",
+        "recreate": "全部重建",
+        "working": "处理中…",
+        "reconcileHint": "让字幕文件与当前设置保持一致。",
+        "recreateHint": "重新翻译全部内容，提供商可能收费。",
+        "reconcileConfirm": "要检查所有电影和剧集吗？Lingarr 会用已有内容生成缺失文件、删除自己过期的文件，仅在必要时排队翻译。",
+        "recreateConfirm": "要重新翻译整个媒体库吗？这会调用翻译提供商，可能产生费用。Lingarr 生成的字幕会被替换，你自己的文件不受影响。",
+        "reconcileDone": "已检查 {scanned} 项：生成 {created} 个文件，删除 {removed} 个，排队翻译 {queued} 个。",
+        "recreateDone": "已排队 {queued} 个翻译。",
+        "problems": "有 {count} 个问题，请查看日志。",
+        "failed": "操作失败，请查看日志。"
+      }
     },
     "indexing": {
       "title": "索引",
@@ -714,14 +831,7 @@
       "addParameter": "添加参数"
     },
     "validation": {
-      "title": "字幕验证",
       "description": "配置字幕验证规则。这些规则将在处理字幕文件时应用。如果验证失败，翻译将被取消。",
-      "enabled": "启用验证：",
-      "maxDurationSecs": "字幕可以显示的最长时间（秒）：",
-      "minDurationMs": "字幕必须显示的最短时间（毫秒）：",
-      "minSubtitleLength": "字幕必须包含的最少字符数：",
-      "maxSubtitleLength": "字幕可以包含的最多字符数：",
-      "maxFileSizeBytes": "字幕文件的最大大小（字节）：",
       "integrityEnabled": "启用完整性验证：",
       "integrityDescription": "检测并恢复部分/损坏的翻译。启用后，Lingarr将现有翻译字幕的行数与源进行比较。如果发现较少的行（表示翻译失败），字幕将被重新翻译。当翻译被崩溃或API失败中断时很有用。"
     },
