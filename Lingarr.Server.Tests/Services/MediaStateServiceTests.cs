@@ -1941,4 +1941,101 @@ public class MediaStateServiceTests : IDisposable
             }
         }
     }
+
+    [Theory]
+    [InlineData(46, false, 210.0, true, TranslationState.Pending)]         // a short episode's extracted track is a usable source
+    [InlineData(3, false, 210.0, true, TranslationState.AwaitingSource)]   // a stub track still is not
+    [InlineData(46, false, null, true, TranslationState.AwaitingSource)]   // unknown runtime keeps the fixed check
+    [InlineData(46, false, 210.0, false, TranslationState.AwaitingSource)] // no duration provider keeps the fixed check
+    [InlineData(46, false, 1500.0, true, TranslationState.AwaitingSource)] // 25 minute media is judged as before
+    [InlineData(55, true, 1500.0, true, TranslationState.Pending)]         // a signs track makes the runtime get read, and the
+                                                                           // longer runtime-aware check must not reject the dialogue track
+    public async Task ComputeStateAsync_JudgesAnExtractedEmbeddedSourceByTheRuntimeOfTheMedia(
+        int extractedEntries,
+        bool withSignsTrack,
+        double? durationSeconds,
+        bool hasDurationProvider,
+        TranslationState expectedState)
+    {
+        var tempDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDirectory);
+
+        try
+        {
+            File.WriteAllText(Path.Combine(tempDirectory, "short.s01e02.mkv"), string.Empty);
+            var extractedPath = Path.Combine(tempDirectory, "short.s01e02.en.srt");
+            File.WriteAllText(extractedPath, Subtitle.TargetDialogueFloorTests.BuildSrt(extractedEntries));
+
+            var movie = new Movie
+            {
+                Id = 32,
+                RadarrId = 32,
+                Title = "Short Episode With Extracted Source",
+                Path = tempDirectory,
+                FileName = "short.s01e02.mkv",
+                DateAdded = DateTime.UtcNow
+            };
+            movie.EmbeddedSubtitles.Add(new EmbeddedSubtitle
+            {
+                MovieId = 32,
+                Language = "eng",
+                IsTextBased = true,
+                CodecName = "subrip",
+                StreamIndex = 2,
+                IsExtracted = true,
+                ExtractedPath = extractedPath
+            });
+            if (withSignsTrack)
+            {
+                var signsPath = Path.Combine(tempDirectory, "short.s01e02.signs.en.srt");
+                File.WriteAllText(signsPath, Subtitle.TargetDialogueFloorTests.BuildSrt(10));
+                movie.EmbeddedSubtitles.Add(new EmbeddedSubtitle
+                {
+                    MovieId = 32,
+                    Language = "eng",
+                    Title = "Signs & Songs",
+                    IsTextBased = true,
+                    CodecName = "subrip",
+                    StreamIndex = 3,
+                    IsExtracted = true,
+                    ExtractedPath = signsPath
+                });
+            }
+            _context.Movies.Add(movie);
+            await _context.SaveChangesAsync();
+
+            _settingServiceMock
+                .SetupSequence(s => s.GetSettingAsJson<SourceLanguage>(It.IsAny<string>()))
+                .ReturnsAsync([new SourceLanguage { Name = "English", Code = "en" }])
+                .ReturnsAsync([new SourceLanguage { Name = "Polish", Code = "pl" }]);
+            _subtitleServiceMock
+                .Setup(s => s.GetAllSubtitles(It.IsAny<string>()))
+                .ReturnsAsync([]);
+
+            var durationProvider = new Mock<IMediaDurationProvider>();
+            durationProvider
+                .Setup(provider => provider.GetDurationSecondsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(durationSeconds);
+
+            var service = new MediaStateService(
+                _context,
+                _settingServiceMock.Object,
+                _subtitleServiceMock.Object,
+                _sourceSubtitleSnapshotServiceMock.Object,
+                _cacheServiceMock.Object,
+                NullLogger<MediaStateService>.Instance,
+                mediaDurationProvider: hasDurationProvider ? durationProvider.Object : null);
+
+            var state = await service.UpdateStateAsync(movie, MediaType.Movie);
+
+            Assert.Equal(expectedState, state);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDirectory))
+            {
+                Directory.Delete(tempDirectory, recursive: true);
+            }
+        }
+    }
 }

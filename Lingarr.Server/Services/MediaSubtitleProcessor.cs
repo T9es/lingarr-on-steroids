@@ -217,11 +217,14 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                 if (embeddedSubtitles != null && embeddedSubtitles.Any())
                 {
                  var textBasedSubs = embeddedSubtitles.Where(s => s.IsTextBased).ToList();
+                     var sourceRuntimeSeconds = await ShortFormSourceRuntime.ResolveAsync(
+                         _mediaDurationProvider, _media, textBasedSubs);
                      var bestMatch = await _subtitleSourceSelectionService.SelectPrimaryAsync(
                          textBasedSubs,
                          configuredSourceLanguages,
                          allowCaptionFallback: !string.Equals(ignoreCaptions, "true", StringComparison.OrdinalIgnoreCase),
-                         targetLanguages: isAutoMode ? targetLanguages.ToList() : null);
+                         targetLanguages: isAutoMode ? targetLanguages.ToList() : null,
+                         contentDurationSeconds: sourceRuntimeSeconds);
                      
                      if (bestMatch.SelectedSubtitle != null)
                      {
@@ -1254,11 +1257,14 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
 
         var ignoreCaptionsSetting = await _settingService.GetSetting(SettingKeys.Translation.IgnoreCaptions);
 
+        var sourceRuntimeSeconds = await ShortFormSourceRuntime.ResolveAsync(
+            _mediaDurationProvider, media, readableEmbeddedSubs);
         var sourceSelection = await _subtitleSourceSelectionService.SelectPrimaryAsync(
             readableEmbeddedSubs,
             configuredSourceLanguages,
             allowCaptionFallback: !string.Equals(ignoreCaptionsSetting, "true", StringComparison.OrdinalIgnoreCase),
-            targetLanguages: isAutoMode ? targetLanguages.ToList() : null);
+            targetLanguages: isAutoMode ? targetLanguages.ToList() : null,
+            contentDurationSeconds: sourceRuntimeSeconds);
 
         int? promotedForcedDialogueEntryCount = null;
         if (sourceSelection.SelectedSubtitle == null)

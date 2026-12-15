@@ -192,6 +192,14 @@ public class MediaStateService : IMediaStateService
             externalSubtitles,
             targetLanguages);
 
+        var readableEmbeddedSubtitles = embeddedSubtitles
+            .Where(subtitle => subtitle.IsReadableSource())
+            .ToList();
+        var sourceRuntimeSeconds = await ShortFormSourceRuntime.ResolveAsync(
+            _mediaDurationProvider,
+            media,
+            readableEmbeddedSubtitles);
+
         bool hasExternalSource, hasEmbeddedSource;
 
         // Resolve target format requirements before source check
@@ -202,7 +210,8 @@ public class MediaStateService : IMediaStateService
             embeddedSubtitles,
             formatSourceLanguages,
             ignoreCaptions,
-            subtitleOutputMode);
+            subtitleOutputMode,
+            sourceRuntimeSeconds);
 
         var existingTargetFormats = BuildExistingTargetFormats(
             externalSubtitles,
@@ -273,9 +282,10 @@ public class MediaStateService : IMediaStateService
                 ignoreCaptions);
             hasExternalSource = externalSourceSelection != null;
             var embeddedPrimarySelection = await _subtitleSourceSelectionService.SelectPrimaryAsync(
-                embeddedSubtitles.Where(subtitle => subtitle.IsReadableSource()).ToList(),
+                readableEmbeddedSubtitles,
                 sourceLanguages.ToList(),
-                allowCaptionFallback: !ignoreCaptions);
+                allowCaptionFallback: !ignoreCaptions,
+                contentDurationSeconds: sourceRuntimeSeconds);
             hasEmbeddedSource = embeddedPrimarySelection.SelectedSubtitle != null;
 
             if (!hasExternalSource && !hasEmbeddedSource)
@@ -582,7 +592,8 @@ public class MediaStateService : IMediaStateService
         IReadOnlyCollection<EmbeddedSubtitle> embeddedSubtitles,
         IReadOnlyCollection<string> sourceLanguages,
         bool ignoreCaptions,
-        SubtitleOutputMode subtitleOutputMode)
+        SubtitleOutputMode subtitleOutputMode,
+        double? sourceRuntimeSeconds)
     {
         var externalSource = ExternalSubtitleCandidateHelper.SelectPrimarySourceCandidate(
             externalSubtitles,
@@ -604,7 +615,8 @@ public class MediaStateService : IMediaStateService
         var embeddedSelection = await _subtitleSourceSelectionService.SelectPrimaryAsync(
             embeddedSourceCandidates,
             sourceLanguageList,
-            allowCaptionFallback: !ignoreCaptions);
+            allowCaptionFallback: !ignoreCaptions,
+            contentDurationSeconds: sourceRuntimeSeconds);
         if (embeddedSelection.SelectedSubtitle != null)
         {
             return SubtitleOutputModeHelper.GetRequiredOutputFormats(
