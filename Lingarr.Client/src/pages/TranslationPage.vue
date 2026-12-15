@@ -2,7 +2,7 @@
     <PageLayout>
         <div class="w-full">
             <!-- Tabs -->
-            <div class="bg-tertiary border-accent flex border-b">
+            <div class="bg-tertiary border-secondary flex border-b">
                 <button
                     class="px-6 py-3 font-medium transition-colors"
                     :class="
@@ -34,13 +34,13 @@
                         class="flex w-full flex-col gap-2 md:w-fit md:flex-row md:justify-between md:space-x-2">
                         <button
                             v-if="isSelectMode"
-                            class="border-accent text-primary-content hover:text-primary-content/50 cursor-pointer rounded-md border px-2 py-1 transition-colors"
+                            class="border-field text-primary-content hover:text-primary-content/50 cursor-pointer rounded-md border px-2 py-1 transition-colors"
                             @click="handleDelete">
                             {{ translate('translations.delete') }}
                             ({{ translationRequestStore.selectedRequests.length }})
                         </button>
                         <button
-                            class="border-accent text-primary-content hover:text-primary-content/50 cursor-pointer rounded-md border px-2 py-1 transition-colors"
+                            class="border-field text-primary-content hover:text-primary-content/50 cursor-pointer rounded-md border px-2 py-1 transition-colors"
                             @click="toggleSelectMode">
                             {{
                                 isSelectMode
@@ -73,7 +73,7 @@
 
                 <div class="w-full space-y-4 px-4 py-4">
                     <!-- Active translations -->
-                    <div class="border-accent bg-secondary rounded-md border p-4 shadow-sm">
+                    <div class="border-secondary bg-secondary rounded-md border p-4 shadow-sm">
                         <div class="mb-3 flex items-center justify-between">
                             <h2 class="text-sm font-semibold tracking-wide uppercase">
                                 {{ translate('common.statusInProgress') }}
@@ -183,7 +183,7 @@
                     </div>
 
                     <!-- Failed translations -->
-                    <div class="border-accent bg-secondary rounded-md border p-4 shadow-sm">
+                    <div class="border-secondary bg-secondary rounded-md border p-4 shadow-sm">
                         <div class="mb-3 flex items-center justify-between">
                             <h2 class="text-sm font-semibold tracking-wide uppercase">
                                 {{ translate('common.statusFailed') }}
@@ -197,7 +197,7 @@
                                     ({{ failedTotalCount }})
                                 </button>
                                 <button
-                                    class="border-accent text-primary-content hover:bg-accent cursor-pointer rounded-md border px-3 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+                                    class="border-field text-primary-content hover:bg-accent/20 cursor-pointer rounded-md border px-3 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60"
                                     :disabled="retryingFailed || removingFailed"
                                     @click="retryAllFailed">
                                     {{ translate('common.retry') }}
@@ -210,7 +210,7 @@
                         </div>
                         <div
                             v-if="retryResultBanner"
-                            class="border-accent/40 bg-tertiary text-secondary-content mb-3 rounded-md border px-3 py-2 text-xs">
+                            class="border-secondary bg-tertiary text-secondary-content mb-3 rounded-md border px-3 py-2 text-xs">
                             {{
                                 translate('translations.retryResultSummary', {
                                     retried: retryResultBanner.retried,
@@ -284,7 +284,7 @@
                                 <div class="flex shrink-0 items-center justify-end gap-2">
                                     <button
                                         v-if="item.status === TRANSLATION_STATUS.FAILED"
-                                        class="border-accent hover:bg-accent cursor-pointer rounded border px-2 py-1 text-xs transition-colors"
+                                        class="border-field hover:bg-accent/20 cursor-pointer rounded border px-2 py-1 text-xs transition-colors"
                                         :title="translate('translations.reviewMissing')"
                                         @click.stop="openCompareForFailed(item)">
                                         {{ translate('translations.reviewMissing') }}
@@ -294,7 +294,7 @@
                                             item.status === TRANSLATION_STATUS.FAILED ||
                                             item.status === TRANSLATION_STATUS.INTERRUPTED
                                         "
-                                        class="border-accent hover:bg-accent cursor-pointer rounded border px-2 py-1 text-xs transition-colors"
+                                        class="border-field hover:bg-accent/20 cursor-pointer rounded border px-2 py-1 text-xs transition-colors"
                                         :title="translate('translations.viewLogs')"
                                         @click.stop="openLogs(item)">
                                         {{ translate('translations.logs') }}
@@ -353,7 +353,7 @@
                     </div>
 
                     <!-- Queued translations -->
-                    <div class="border-accent bg-secondary rounded-md border p-4 shadow-sm">
+                    <div class="border-secondary bg-secondary rounded-md border p-4 shadow-sm">
                         <div class="mb-3 flex items-center justify-between">
                             <h2 class="text-sm font-semibold tracking-wide uppercase">
                                 {{ translate('common.statusPending') }}
@@ -361,14 +361,14 @@
                             <div class="flex items-center gap-2">
                                 <button
                                     v-if="queuedRequests.length"
-                                    class="border-accent text-primary-content hover:bg-accent cursor-pointer rounded-md border px-3 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+                                    class="border-field text-primary-content hover:bg-accent/20 cursor-pointer rounded-md border px-3 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60"
                                     :disabled="reenqueuingQueued"
                                     @click="reenqueueQueued">
                                     {{ translate('translations.reenqueueQueue') }}
                                 </button>
                                 <button
                                     v-if="queuedRequests.length"
-                                    class="border-accent text-primary-content hover:bg-accent cursor-pointer rounded-md border px-3 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+                                    class="border-field text-primary-content hover:bg-accent/20 cursor-pointer rounded-md border px-3 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60"
                                     :disabled="cancellingQueued"
                                     @click="cancelAllQueued">
                                     {{ translate('translations.cancelAll') }}
@@ -383,7 +383,7 @@
                         <template v-if="queuedRequests.length">
                             <!-- Queue table header -->
                             <div
-                                class="border-accent hidden border-b font-bold md:grid md:grid-cols-12">
+                                class="border-secondary hidden border-b font-bold md:grid md:grid-cols-12">
                                 <div class="col-span-5 px-4 py-2">
                                     {{ translate('translations.title') }}
                                 </div>
@@ -416,7 +416,7 @@
                             <div
                                 v-for="item in queuedRequests"
                                 :key="item.id"
-                                class="md:border-accent rounded-lg py-4 shadow-sm md:grid md:grid-cols-12 md:rounded-none md:border-b md:bg-transparent md:p-0 md:shadow-none">
+                                class="md:border-secondary rounded-lg py-4 shadow-sm md:grid md:grid-cols-12 md:rounded-none md:border-b md:bg-transparent md:p-0 md:shadow-none">
                                 <div class="deletable float-right w-5 md:hidden">
                                     <TranslationAction
                                         :status="item.status"
@@ -503,7 +503,7 @@
                                                 item.subtitleToTranslate ||
                                                 (item.mediaId && item.mediaType)
                                             "
-                                            class="border-accent hover:bg-accent cursor-pointer rounded border p-1 transition-colors"
+                                            class="border-field hover:bg-accent/20 cursor-pointer rounded border p-1 transition-colors"
                                             :title="translate('translations.runTest')"
                                             @click.stop="runTestForItem(item)">
                                             <TestIcon class="h-4 w-4" />
@@ -514,7 +514,7 @@
                                                 item.status === TRANSLATION_STATUS.FAILED ||
                                                 item.status === TRANSLATION_STATUS.INTERRUPTED
                                             "
-                                            class="border-accent hover:bg-accent cursor-pointer rounded border px-2 py-1 text-xs transition-colors"
+                                            class="border-field hover:bg-accent/20 cursor-pointer rounded border px-2 py-1 text-xs transition-colors"
                                             :title="translate('translations.viewLogs')"
                                             @click.stop="openLogs(item)">
                                             {{ translate('translations.logs') }}
@@ -560,7 +560,7 @@
                 class="fixed inset-0 z-40 flex items-center justify-center bg-black/60">
                 <div
                     class="bg-tertiary max-h-[80vh] w-full max-w-3xl overflow-hidden rounded-lg shadow-lg">
-                    <div class="border-accent flex items-center justify-between border-b px-4 py-2">
+                    <div class="border-secondary flex items-center justify-between border-b px-4 py-2">
                         <div>
                             <h2 class="text-lg font-semibold">
                                 {{ translate('translations.logs') }}
@@ -570,7 +570,7 @@
                             </p>
                         </div>
                         <button
-                            class="border-accent hover:bg-accent cursor-pointer rounded border px-3 py-1 text-xs transition-colors"
+                            class="border-field hover:bg-accent/20 cursor-pointer rounded border px-3 py-1 text-xs transition-colors"
                             @click="closeLogs">
                             {{ translate('translations.close') }}
                         </button>

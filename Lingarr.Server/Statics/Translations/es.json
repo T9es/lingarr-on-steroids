@@ -362,7 +362,10 @@
     "delete": "Eliminar",
     "details": "Detalles",
     "select": "Seleccionar",
-    "parentFolder": "Subir una carpeta"
+    "parentFolder": "Subir una carpeta",
+    "error": "Algo ha salido mal.",
+    "next": "Siguiente",
+    "previous": "Anterior"
   },
   "settings": {
     "integrations": {
@@ -1038,6 +1041,20 @@
       "available": "Hay una versión más reciente.",
       "check": "Buscar actualizaciones",
       "documentation": "Documentación"
+    },
+    "pages": {
+      "title": "Dónde está cada cosa",
+      "dashboard": "Qué se ha traducido, qué espera y cuánto se ha usado el traductor.",
+      "movies": "Tus películas: traducir, excluir o dar prioridad.",
+      "shows": "Lo mismo para las series, hasta un episodio.",
+      "translations": "La cola: reintenta lo fallido y compara lo terminado.",
+      "upload": "Traduce subtítulos o vídeos que no están en tu biblioteca.",
+      "integrations": "Radarr, Sonarr y tus propias carpetas.",
+      "services": "El traductor, tus idiomas y una prueba.",
+      "subtitle": "Qué subtítulo se traduce y cómo se guarda el resultado.",
+      "integrity": "Revisa la biblioteca en busca de traducciones ausentes o rotas.",
+      "tasks": "Las tareas programadas y cuándo se ejecutan.",
+      "logs": "Lo que ha estado haciendo la aplicación."
     }
   },
   "services": {

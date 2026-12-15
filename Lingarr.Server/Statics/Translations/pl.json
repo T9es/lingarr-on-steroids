@@ -362,7 +362,10 @@
     "delete": "Usuń",
     "details": "Szczegóły",
     "select": "Wybierz",
-    "parentFolder": "Folder wyżej"
+    "parentFolder": "Folder wyżej",
+    "error": "Coś poszło nie tak.",
+    "next": "Dalej",
+    "previous": "Wstecz"
   },
   "settings": {
     "integrations": {
@@ -1038,6 +1041,20 @@
       "available": "Dostępna jest nowsza wersja.",
       "check": "Sprawdź aktualizacje",
       "documentation": "Dokumentacja"
+    },
+    "pages": {
+      "title": "Gdzie co jest",
+      "dashboard": "Co przetłumaczono, co czeka i ile użyto tłumacza.",
+      "movies": "Filmy: tłumacz, wyklucz lub przesuń na początek.",
+      "shows": "To samo dla seriali, aż do pojedynczego odcinka.",
+      "translations": "Kolejka: ponów nieudane i porównaj gotowe.",
+      "upload": "Tłumacz napisy lub filmy spoza biblioteki.",
+      "integrations": "Radarr, Sonarr i własne foldery.",
+      "services": "Tłumacz, języki i próbne tłumaczenie.",
+      "subtitle": "Które napisy są tłumaczone i jak zapisywany jest wynik.",
+      "integrity": "Sprawdź bibliotekę pod kątem brakujących lub uszkodzonych tłumaczeń.",
+      "tasks": "Zaplanowane zadania i kiedy działają.",
+      "logs": "Co robiła aplikacja."
     }
   },
   "services": {

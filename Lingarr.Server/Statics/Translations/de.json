@@ -362,7 +362,10 @@
     "delete": "Löschen",
     "details": "Details",
     "select": "Auswählen",
-    "parentFolder": "Eine Ebene höher"
+    "parentFolder": "Eine Ebene höher",
+    "error": "Etwas ist schiefgelaufen.",
+    "next": "Weiter",
+    "previous": "Zurück"
   },
   "settings": {
     "integrations": {
@@ -1038,6 +1041,20 @@
       "available": "Eine neuere Version ist verfügbar.",
       "check": "Nach Updates suchen",
       "documentation": "Dokumentation"
+    },
+    "pages": {
+      "title": "Wo was zu finden ist",
+      "dashboard": "Was übersetzt wurde, was wartet und wie viel der Übersetzer genutzt wurde.",
+      "movies": "Ihre Filme: übersetzen, ausschließen oder vorziehen.",
+      "shows": "Dasselbe für Serien, bis zur einzelnen Folge.",
+      "translations": "Die Warteschlange: Fehlgeschlagenes wiederholen und Fertiges vergleichen.",
+      "upload": "Untertitel oder Videos übersetzen, die nicht in der Bibliothek sind.",
+      "integrations": "Radarr, Sonarr und eigene Ordner.",
+      "services": "Der Übersetzer, Ihre Sprachen und ein Probelauf.",
+      "subtitle": "Welcher Untertitel übersetzt und wie das Ergebnis gespeichert wird.",
+      "integrity": "Die Bibliothek auf fehlende oder defekte Übersetzungen prüfen.",
+      "tasks": "Die geplanten Aufgaben und wann sie laufen.",
+      "logs": "Was die App getan hat."
     }
   },
   "services": {

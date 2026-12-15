@@ -362,7 +362,10 @@
     "delete": "Verwijderen",
     "details": "Details",
     "select": "Selecteren",
-    "parentFolder": "Map omhoog"
+    "parentFolder": "Map omhoog",
+    "error": "Er ging iets mis.",
+    "next": "Volgende",
+    "previous": "Vorige"
   },
   "settings": {
     "integrations": {
@@ -1038,6 +1041,20 @@
       "available": "Er is een nieuwere versie.",
       "check": "Controleren op updates",
       "documentation": "Documentatie"
+    },
+    "pages": {
+      "title": "Waar alles staat",
+      "dashboard": "Wat vertaald is, wat wacht en hoeveel de vertaler is gebruikt.",
+      "movies": "Je films: vertalen, uitsluiten of voorrang geven.",
+      "shows": "Hetzelfde voor series, tot op de aflevering.",
+      "translations": "De wachtrij: mislukte opnieuw proberen en klare vergelijken.",
+      "upload": "Ondertitels of video's vertalen die niet in je bibliotheek staan.",
+      "integrations": "Radarr, Sonarr en je eigen mappen.",
+      "services": "De vertaler, je talen en een proefvertaling.",
+      "subtitle": "Welke ondertitel wordt vertaald en hoe het resultaat wordt opgeslagen.",
+      "integrity": "De bibliotheek controleren op ontbrekende of kapotte vertalingen.",
+      "tasks": "De geplande taken en wanneer ze draaien.",
+      "logs": "Wat de app heeft gedaan."
     }
   },
   "services": {

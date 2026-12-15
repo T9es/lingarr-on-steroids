@@ -362,7 +362,10 @@
     "delete": "Delete",
     "details": "Details",
     "select": "Select",
-    "parentFolder": "Up one folder"
+    "parentFolder": "Up one folder",
+    "error": "Something went wrong.",
+    "next": "Next",
+    "previous": "Previous"
   },
   "settings": {
     "integrations": {
@@ -1040,6 +1043,20 @@
       "available": "A newer version is available.",
       "check": "Check for updates",
       "documentation": "Documentation"
+    },
+    "pages": {
+      "title": "Where things are",
+      "dashboard": "What has been translated, what is waiting and how much the translator was used.",
+      "movies": "Your films: translate, exclude or move one to the front.",
+      "shows": "The same for series, down to a single episode.",
+      "translations": "The queue: retry what failed and compare what finished.",
+      "upload": "Translate subtitles or videos that are not in your library.",
+      "integrations": "Radarr, Sonarr and your own folders.",
+      "services": "The translator, your languages and a try-out.",
+      "subtitle": "Which subtitle is translated and how the result is written.",
+      "integrity": "Check the library for missing or broken translations.",
+      "tasks": "The scheduled jobs, and when they run.",
+      "logs": "What the app has been doing."
     }
   },
   "services": {

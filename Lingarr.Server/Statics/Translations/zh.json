@@ -362,7 +362,10 @@
     "delete": "删除",
     "details": "详情",
     "select": "选择",
-    "parentFolder": "返回上级文件夹"
+    "parentFolder": "返回上级文件夹",
+    "error": "出错了。",
+    "next": "下一页",
+    "previous": "上一页"
   },
   "settings": {
     "integrations": {
@@ -1038,6 +1041,20 @@
       "available": "有新版本可用。",
       "check": "检查更新",
       "documentation": "文档"
+    },
+    "pages": {
+      "title": "功能位置",
+      "dashboard": "已翻译和等待中的内容，以及翻译服务的用量。",
+      "movies": "电影：翻译、排除或优先处理。",
+      "shows": "剧集同样如此，可精确到单集。",
+      "translations": "队列：重试失败项，对比已完成项。",
+      "upload": "翻译不在媒体库中的字幕或视频。",
+      "integrations": "Radarr、Sonarr 和自定义文件夹。",
+      "services": "翻译服务、语言设置和试用。",
+      "subtitle": "选择翻译哪条字幕以及结果如何保存。",
+      "integrity": "检查媒体库中缺失或损坏的翻译。",
+      "tasks": "计划任务及其运行时间。",
+      "logs": "应用的运行记录。"
     }
   },
   "services": {

@@ -2,7 +2,7 @@
     <PageLayout>
         <div class="flex h-full flex-col">
             <nav
-                class="bg-secondary border-accent/30 custom-scrollbar flex-none overflow-x-auto border-b">
+                class="bg-secondary border-secondary custom-scrollbar flex-none overflow-x-auto border-b">
                 <ul class="flex w-max min-w-full">
                     <li v-for="(item, index) in menuItems" :key="index" class="flex-1 sm:flex-none">
                         <router-link

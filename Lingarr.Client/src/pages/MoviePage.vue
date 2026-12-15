@@ -226,7 +226,7 @@
                             </div>
                             <div class="col-span-2 flex items-center px-4 py-2" @click.stop>
                                 <InputComponent
-                                    :model-value="group.movies[0]?.translationAgeThreshold"
+                                    :model-value="group.movies[0]?.translationAgeThreshold ?? null"
                                     :placeholder="translate('movies.hours')"
                                     class="w-14"
                                     size="sm"
@@ -445,7 +445,7 @@
                                 </div>
                                 <div class="col-span-2 flex items-center px-4 py-2" @click.stop>
                                     <InputComponent
-                                        :model-value="item?.translationAgeThreshold"
+                                        :model-value="item?.translationAgeThreshold ?? null"
                                         :placeholder="translate('movies.hours')"
                                         class="w-14"
                                         size="sm"
