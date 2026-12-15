@@ -179,6 +179,12 @@ public static class SettingKeys
         /// Media evaluated by an older version is re-queued once after startup.
         /// </summary>
         public const string SubtitleStateEvaluatorVersion = "subtitle_state_evaluator_version";
+
+        /// <summary>
+        /// Integer version of the one-time startup recovery for media stuck in AwaitingSource.
+        /// Stored once the recovery has run, so later starts leave stored states alone.
+        /// </summary>
+        public const string StuckAwaitingSourceRecoveryVersion = "stuck_awaiting_source_recovery_version";
         
         /// <summary>
         /// Enable wrapper context for batch translations (pre/post context around entire batch)

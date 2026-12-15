@@ -16,6 +16,13 @@ public class StartupService : IHostedService
     /// </summary>
     internal const int CurrentSubtitleStateEvaluatorVersion = 1;
 
+    /// <summary>
+    /// Version of the one-time recovery for media stuck in AwaitingSource. Media that is indexed
+    /// and has no usable subtitles is a normal AwaitingSource state, so a recovery that runs on
+    /// every start sends it back to "Not checked yet" each time. Bump this to run it again.
+    /// </summary>
+    internal const int CurrentStuckAwaitingSourceRecoveryVersion = 1;
+
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<StartupService> _logger;
     private static readonly SemaphoreSlim _cleanupLock = new(1, 1);
@@ -408,11 +415,23 @@ public class StartupService : IHostedService
     /// 1. Movies with embedded subtitles recorded but state wasn't updated (previous bug)
     /// 2. Movies marked as indexed but with NO embedded subtitles (indexing failed silently)
     /// Clears their IndexedAt and State so the sync job will re-evaluate them.
+    /// Runs once per <see cref="CurrentStuckAwaitingSourceRecoveryVersion"/>, not on every start:
+    /// the same rows also describe media that legitimately has no subtitles.
     /// </summary>
     private async Task FixStuckAwaitingSourceMedia(LingarrDbContext dbContext)
     {
         try
         {
+            var recoveryMarker = await dbContext.Settings
+                .FirstOrDefaultAsync(setting => setting.Key == SettingKeys.Translation.StuckAwaitingSourceRecoveryVersion);
+            var recoveredVersion = recoveryMarker != null && int.TryParse(recoveryMarker.Value, out var version)
+                ? version
+                : 0;
+            if (recoveredVersion >= CurrentStuckAwaitingSourceRecoveryVersion)
+            {
+                return;
+            }
+
             // Case 1: Has embedded subtitles but state wasn't updated
             var moviesWithSubs = await dbContext.Movies
                 .Include(m => m.EmbeddedSubtitles)
@@ -469,6 +488,21 @@ public class StartupService : IHostedService
                     "Reset state for {Count} episodes stuck in AwaitingSource ({WithSubs} with subs, {WithoutSubs} without subs).",
                     allAffectedEpisodes.Count, episodesWithSubs.Count, episodesWithoutSubs.Count);
             }
+
+            if (recoveryMarker == null)
+            {
+                dbContext.Settings.Add(new Setting
+                {
+                    Key = SettingKeys.Translation.StuckAwaitingSourceRecoveryVersion,
+                    Value = CurrentStuckAwaitingSourceRecoveryVersion.ToString()
+                });
+            }
+            else
+            {
+                recoveryMarker.Value = CurrentStuckAwaitingSourceRecoveryVersion.ToString();
+            }
+
+            await dbContext.SaveChangesAsync();
         }
         catch (Exception ex)
         {

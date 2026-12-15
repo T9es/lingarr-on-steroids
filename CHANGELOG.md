@@ -118,6 +118,11 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
   translation with fewer than 50 lines was treated as a stub, which a four minute episode never
   reaches. Now the limit follows the episode's runtime, and never goes above 50, so longer videos are
   judged as before. Lingarr no longer translates such an episode again over a complete one.
+- Movies and episodes with no subtitles to translate from stay on **Waiting for a source** after
+  Lingarr restarts, instead of going back to **Not checked yet** every time. The startup recovery for
+  items stuck in that state now runs once. On the first start after this update it runs one last
+  time, so those items show **Not checked yet** until the next sync, or until you run a sync from
+  Tasks.
 
 ## [3.0.0] - 2026-07-06
 

@@ -223,6 +223,79 @@ public class StartupServiceTests
         }
     }
 
+    [Fact]
+    public async Task StartAsync_RecoversStuckAwaitingSourceRowsOnlyOnce()
+    {
+        using var connection = new SqliteConnection("Filename=:memory:");
+        await connection.OpenAsync();
+        var options = CreateSqliteOptions(connection);
+
+        int noSubtitlesMovieId;
+        int textSubtitleEpisodeId;
+        await using (var seedContext = new LingarrDbContext(options))
+        {
+            await seedContext.Database.EnsureCreatedAsync();
+            // Only the stuck-media recovery may act: the evaluator re-evaluation already ran.
+            seedContext.Settings.Add(new Setting
+            {
+                Key = SettingKeys.Translation.SubtitleStateEvaluatorVersion,
+                Value = StartupService.CurrentSubtitleStateEvaluatorVersion.ToString()
+            });
+
+            var noSubtitlesMovie = CreateMovie(301, "plain.mkv", TranslationState.AwaitingSource, DateTime.UtcNow);
+            noSubtitlesMovie.EmbeddedSubtitles.Clear();
+            var textSubtitleEpisode = CreateEpisode(302, TranslationState.AwaitingSource, DateTime.UtcNow);
+            textSubtitleEpisode.EmbeddedSubtitles.Clear();
+            textSubtitleEpisode.EmbeddedSubtitles.Add(new EmbeddedSubtitle
+            {
+                StreamIndex = 0,
+                Language = "eng",
+                CodecName = "subrip",
+                IsTextBased = true
+            });
+            seedContext.Movies.Add(noSubtitlesMovie);
+            seedContext.Episodes.Add(textSubtitleEpisode);
+            await seedContext.SaveChangesAsync();
+            noSubtitlesMovieId = noSubtitlesMovie.Id;
+            textSubtitleEpisodeId = textSubtitleEpisode.Id;
+        }
+
+        await RunStartupAsync(connection);
+
+        await using (var context = new LingarrDbContext(options))
+        {
+            var movie = await context.Movies.SingleAsync(row => row.Id == noSubtitlesMovieId);
+            var episode = await context.Episodes.SingleAsync(row => row.Id == textSubtitleEpisodeId);
+            Assert.Equal(TranslationState.Unknown, movie.TranslationState);
+            Assert.Null(movie.IndexedAt);
+            Assert.Equal(TranslationState.Unknown, episode.TranslationState);
+            Assert.Null(episode.IndexedAt);
+
+            var marker = await context.Settings.SingleAsync(
+                setting => setting.Key == SettingKeys.Translation.StuckAwaitingSourceRecoveryVersion);
+            Assert.Equal(StartupService.CurrentStuckAwaitingSourceRecoveryVersion.ToString(), marker.Value);
+
+            // Media without usable subtitles settles back into AwaitingSource after it is re-checked.
+            movie.TranslationState = TranslationState.AwaitingSource;
+            movie.IndexedAt = DateTime.UtcNow;
+            episode.TranslationState = TranslationState.AwaitingSource;
+            episode.IndexedAt = DateTime.UtcNow;
+            await context.SaveChangesAsync();
+        }
+
+        await RunStartupAsync(connection);
+
+        await using (var context = new LingarrDbContext(options))
+        {
+            var movie = await context.Movies.SingleAsync(row => row.Id == noSubtitlesMovieId);
+            var episode = await context.Episodes.SingleAsync(row => row.Id == textSubtitleEpisodeId);
+            Assert.Equal(TranslationState.AwaitingSource, movie.TranslationState);
+            Assert.NotNull(movie.IndexedAt);
+            Assert.Equal(TranslationState.AwaitingSource, episode.TranslationState);
+            Assert.NotNull(episode.IndexedAt);
+        }
+    }
+
     private static DbContextOptions<LingarrDbContext> CreateSqliteOptions(SqliteConnection connection)
     {
         return new DbContextOptionsBuilder<LingarrDbContext>()
