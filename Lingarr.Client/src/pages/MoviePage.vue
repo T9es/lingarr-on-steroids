@@ -43,50 +43,34 @@
             </div>
 
             <div v-else-if="layout === 'list'">
-                <template v-for="group in groupedMovies" :key="group.key">
-                    <MovieRow
-                        v-if="group.movies.length === 1"
-                        :movie="group.movies[0]"
-                        :instance-label="duplicateLabel(group.movies[0])"
-                        :busy="actions.isRunning('translate', group.movies[0])"
-                        @open="movieStore.select(group.movies[0])"
-                        @translate="actions.translate(group.movies[0])" />
+                <template v-for="group in copies.groups.value" :key="group.key">
+                    <MediaRow
+                        v-if="group.items.length === 1"
+                        kind="movie"
+                        :item="group.items[0]"
+                        :summary="languagesOf(group.items[0])"
+                        :instance-label="copies.duplicateLabel(group.items[0])"
+                        :busy="actions.isRunning('translate', group.items[0])"
+                        @open="movieStore.select(group.items[0])"
+                        @translate="actions.translate(group.items[0])" />
 
                     <!-- The same movie in more than one Radarr: one line, opened on request -->
                     <template v-else>
-                        <button
-                            type="button"
-                            class="border-field hover:bg-secondary/50 focus-visible:ring-accent flex w-full cursor-pointer items-center gap-3 border-b py-2.5 pr-3 pl-4 text-left focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset"
-                            :aria-expanded="isGroupExpanded(group.key)"
-                            @click="toggleGroup(group.key)">
-                            <CaretRightIcon
-                                class="text-secondary-content size-4 shrink-0 transition-transform"
-                                :class="{ 'rotate-90': isGroupExpanded(group.key) }" />
-                            <MediaPoster
-                                kind="movie"
-                                :images="group.movies[0].images"
-                                :title="group.title"
-                                :instance-id="group.movies[0].sourceInstanceId"
-                                sizes="40px"
-                                class="h-[3.75rem] w-10 shrink-0 rounded" />
-                            <span class="min-w-0 flex-1">
-                                <span class="block truncate font-medium">{{ group.title }}</span>
-                                <span class="text-secondary-content block truncate text-sm">
-                                    {{
-                                        translate('library.row.copies').format({
-                                            count: group.movies.length
-                                        })
-                                    }}
-                                    · {{ groupSummary(group.movies) }}
-                                </span>
-                            </span>
-                        </button>
-                        <template v-if="isGroupExpanded(group.key)">
-                            <MovieRow
-                                v-for="movie in group.movies"
+                        <MediaGroupHeader
+                            kind="movie"
+                            :item="group.items[0]"
+                            :copies="group.items.length"
+                            :summary="copies.summaryOf(group.items)"
+                            :expanded="copies.isExpanded(group.key)"
+                            @toggle="copies.toggle(group.key)" />
+                        <template v-if="copies.isExpanded(group.key)">
+                            <MediaRow
+                                v-for="movie in group.items"
                                 :key="movie.id"
-                                :movie="movie"
-                                :instance-label="duplicateLabel(movie)"
+                                kind="movie"
+                                :item="movie"
+                                :summary="languagesOf(movie)"
+                                :instance-label="copies.duplicateLabel(movie)"
                                 :busy="actions.isRunning('translate', movie)"
                                 nested
                                 @open="movieStore.select(movie)"
@@ -99,11 +83,12 @@
             <div
                 v-else
                 class="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-4 gap-y-6 p-4">
-                <MovieCard
+                <MediaCard
                     v-for="movie in movies.items"
                     :key="movie.id"
-                    :movie="movie"
-                    :instance-label="duplicateLabel(movie)"
+                    kind="movie"
+                    :item="movie"
+                    :instance-label="copies.duplicateLabel(movie)"
                     @open="movieStore.select(movie)" />
             </div>
 
@@ -117,14 +102,14 @@
 
         <MovieDetail
             :movie="selected"
-            :instance-name="selected ? instanceLabel(selected) : undefined"
+            :instance-name="selected ? copies.instanceLabel(selected) : undefined"
             :actions="actions"
             @close="movieStore.select(null)" />
     </PageLayout>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ComputedRef, ref, watch } from 'vue'
+import { computed, onMounted, ComputedRef, watch } from 'vue'
 import {
     IFilter,
     ILibraryFilter,
@@ -132,18 +117,17 @@ import {
     IPagedResult,
     LIBRARY_FILTER,
     LibraryFilterKey,
-    normalizeTranslationState,
-    SETTINGS,
-    TRANSLATION_STATE
+    MEDIA_TYPE,
+    SETTINGS
 } from '@/ts'
 import useDebounce from '@/composables/useDebounce'
-import useLibraryLayout from '@/composables/useLibraryLayout'
+import useLibraryCopies from '@/composables/useLibraryCopies'
+import useLibraryLayout, { LIBRARY_PAGE_SIZE } from '@/composables/useLibraryLayout'
 import useLibraryView from '@/composables/useLibraryView'
-import useMovieActions from '@/composables/useMovieActions'
+import useMediaActions from '@/composables/useMediaActions'
 import { useMovieStore } from '@/store/movie'
 import { useSettingStore } from '@/store/setting'
 import { useI18n } from '@/plugins/i18n'
-import { savedInstances } from '@/utils/instances'
 import { yearFromPath } from '@/utils/library'
 import PaginationComponent from '@/components/common/PaginationComponent.vue'
 import PageLayout from '@/components/layout/PageLayout.vue'
@@ -153,20 +137,16 @@ import ReloadComponent from '@/components/common/ReloadComponent.vue'
 import NoMediaNotification from '@/components/common/NoMediaNotification.vue'
 import FolderLibrary from '@/components/features/folders/FolderLibrary.vue'
 import LibrarySourceSwitch from '@/components/features/folders/LibrarySourceSwitch.vue'
-import CaretRightIcon from '@/components/icons/CaretRightIcon.vue'
 import LibraryFilterChips from '@/components/features/library/LibraryFilterChips.vue'
 import LibraryLayoutToggle from '@/components/features/library/LibraryLayoutToggle.vue'
-import MediaPoster from '@/components/features/library/MediaPoster.vue'
-import MovieCard from '@/components/features/library/MovieCard.vue'
+import MediaCard from '@/components/features/library/MediaCard.vue'
+import MediaGroupHeader from '@/components/features/library/MediaGroupHeader.vue'
+import MediaRow from '@/components/features/library/MediaRow.vue'
 import MovieDetail from '@/components/features/library/MovieDetail.vue'
-import MovieRow from '@/components/features/library/MovieRow.vue'
 
 const { translate } = useI18n()
 const movieStore = useMovieStore()
 const settingStore = useSettingStore()
-
-// A poster grid fits more on a page than rows do.
-const PAGE_SIZE = { list: 24, grid: 36 }
 
 const settingsCompleted: ComputedRef<string> = computed(
     () => settingStore.getSetting(SETTINGS.RADARR_SETTINGS_COMPLETED) as string
@@ -200,73 +180,35 @@ const reload = async () => {
     await Promise.all([movieStore.fetch(), movieStore.fetchCounts(), movieStore.refreshSelected()])
 }
 
-const actions = useMovieActions(reload)
+const actions = useMediaActions(MEDIA_TYPE.MOVIE, reload)
 
 const selected = computed(() => movieStore.getSelected)
 
-// Names the Radarr a movie came from, but only when there is more than one to tell apart.
-const radarrInstances = computed(() => savedInstances(settingStore.getSetting, 'radarr'))
-const instanceLabel = (movie: IMovie): string | undefined => {
-    if (radarrInstances.value.length < 2) return undefined
-    const id = movie.sourceInstanceId ?? 'default'
-    return radarrInstances.value.find((instance) => instance.id === id)?.name ?? id
-}
-
-interface IMovieGroup {
-    key: string
-    title: string
-    movies: IMovie[]
-}
-
 // The same movie in more than one Radarr shows as one line.
-const groupedMovies = computed<IMovieGroup[]>(() => {
-    const groups = new Map<string, IMovieGroup>()
-
-    for (const movie of movies.value.items) {
-        const key = `${movie.title.toLowerCase().trim()}-${yearFromPath(movie.path) ?? 'unknown'}`
-        const group = groups.get(key) ?? { key, title: movie.title, movies: [] }
-        group.movies.push(movie)
-        groups.set(key, group)
-    }
-
-    return [...groups.values()]
-})
-
-// Naming the Radarr on every row would be noise; it only tells copies of one movie apart.
-const copyIds = computed(
-    () =>
-        new Set(
-            groupedMovies.value
-                .filter((group) => group.movies.length > 1)
-                .flatMap((group) => group.movies.map((movie) => movie.id))
-        )
+const copies = useLibraryCopies(
+    computed(() => movies.value.items),
+    'radarr',
+    (movie) => `${movie.title.toLowerCase().trim()}-${yearFromPath(movie.path) ?? 'unknown'}`
 )
-const duplicateLabel = (movie: IMovie): string | undefined =>
-    copyIds.value.has(movie.id) ? instanceLabel(movie) : undefined
 
-const expandedGroups = ref<Set<string>>(new Set())
-const isGroupExpanded = (key: string): boolean => expandedGroups.value.has(key)
-const toggleGroup = (key: string) => {
-    if (!expandedGroups.value.delete(key)) expandedGroups.value.add(key)
-}
-
-const groupSummary = (group: IMovie[]): string => {
-    const states = group.map((movie) => normalizeTranslationState(movie.translationState))
-    const failed = states.filter((state) => state === TRANSLATION_STATE.FAILED).length
-    const pending = states.filter((state) => state === TRANSLATION_STATE.PENDING).length
-
-    if (states.every((state) => state === TRANSLATION_STATE.COMPLETE)) {
-        return translate('library.group.allTranslated')
+const languagesOf = (movie: IMovie): string => {
+    if (String(movie.excludeFromTranslation) === 'true') {
+        return translate('library.row.excluded')
     }
-    if (failed > 0) return translate('library.group.failed').format({ count: failed })
-    if (pending > 0) return translate('library.group.pending').format({ count: pending })
-    return translate('library.group.mixed')
+    const languages = [
+        ...new Set(
+            (movie.subtitles ?? []).map(
+                (subtitle) => subtitle.language.toUpperCase() || translate('common.unknownLanguage')
+            )
+        )
+    ]
+    return languages.length > 0 ? languages.join(' · ') : translate('library.row.noSubtitles')
 }
 
-watch(layout, (value) => movieStore.setPageSize(PAGE_SIZE[value]))
+watch(layout, (value) => movieStore.setPageSize(LIBRARY_PAGE_SIZE[value]))
 
 onMounted(async () => {
-    movieStore.pageSize = PAGE_SIZE[layout.value]
+    movieStore.pageSize = LIBRARY_PAGE_SIZE[layout.value]
     await reload()
 })
 </script>

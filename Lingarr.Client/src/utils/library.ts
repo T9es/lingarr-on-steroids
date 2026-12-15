@@ -49,3 +49,22 @@ export const titleWithYear = (title: string, path: string | null | undefined): s
     const year = yearFromPath(path)
     return year ? `${title} (${year})` : title
 }
+
+/** How far a show has got, such as "18 of 24 episodes translated". */
+export const describeEpisodes = (
+    show: { episodeCount: number; translatedCount: number },
+    translate: (key: string) => string
+): string => {
+    const { episodeCount, translatedCount } = show
+    if (episodeCount === 0) return translate('library.show.noEpisodes')
+    if (translatedCount === episodeCount) {
+        return translate('library.show.allTranslated').format({ count: episodeCount })
+    }
+    if (translatedCount > 0) {
+        return translate('library.show.progress').format({
+            translated: translatedCount,
+            total: episodeCount
+        })
+    }
+    return translate('library.show.episodes').format({ count: episodeCount })
+}

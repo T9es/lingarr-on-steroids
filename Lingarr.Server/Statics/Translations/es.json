@@ -1308,7 +1308,8 @@
     "empty": {
       "noMovies": "Aún no hay películas. Aparecerán aquí cuando Radarr se haya sincronizado.",
       "noMatch": "Ninguna película coincide.",
-      "clear": "Borrar filtros"
+      "clear": "Borrar filtros",
+      "noShows": "Aún no hay series. Aparecerán aquí cuando Sonarr se haya sincronizado."
     },
     "row": {
       "open": "Abrir detalles de {title}",
@@ -1323,7 +1324,8 @@
       "mixed": "Mixto"
     },
     "action": {
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "translate": "Traducir"
     },
     "detail": {
       "close": "Cerrar",
@@ -1336,12 +1338,26 @@
       "priorityHint": "Traducir esta película antes que las demás de la cola.",
       "delayHint": "Esperar estas horas tras la aparición del archivo antes de traducir.",
       "forced": "Forzado",
-      "default": "Pista predeterminada"
+      "default": "Pista predeterminada",
+      "showMore": "+{count} más",
+      "showFewer": "Mostrar menos"
     },
     "result": {
       "failed": "No funcionó. Los detalles están en los registros.",
       "repairsQueued": "{count} traducción(es) de reparación en cola",
       "integrityOk": "Verificación de integridad superada. Nada que reparar."
+    },
+    "show": {
+      "noEpisodes": "Aún no hay episodios",
+      "allTranslated": "Los {count} episodios están traducidos",
+      "progress": "{translated} de {total} episodios traducidos",
+      "episodes": "{count} episodios",
+      "seasons": "Temporadas",
+      "loadingSeasons": "Leyendo las temporadas…",
+      "rules": "Reglas para esta serie",
+      "excludeHint": "Dejar esta serie fuera de la traducción automática.",
+      "priorityHint": "Traducir esta serie antes que las demás de la cola.",
+      "delayHint": "Esperar estas horas tras la aparición de un episodio antes de traducirlo."
     }
   }
 }

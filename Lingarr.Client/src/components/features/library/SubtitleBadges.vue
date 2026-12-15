@@ -1,11 +1,11 @@
 <template>
     <div class="flex flex-wrap items-center gap-2">
-        <template v-for="item in items" :key="item.key">
+        <template v-for="item in visibleItems" :key="item.key">
             <ContextMenu
                 v-if="item.type === 'external'"
                 :subtitle="item.data"
-                :media="movie"
-                :media-type="MEDIA_TYPE.MOVIE">
+                :media="media"
+                :media-type="mediaType">
                 <BadgeComponent :title="item.data.fileName">
                     {{ formatLanguage(item.data) }}
                     <span v-if="item.data.caption" class="text-secondary-content">
@@ -17,8 +17,8 @@
                 v-else
                 v-slot="{ isExtracting }"
                 :embedded-subtitle="item.data"
-                :media="movie"
-                :media-type="MEDIA_TYPE.MOVIE">
+                :media="media"
+                :media-type="mediaType">
                 <BadgeComponent :classes="embeddedClasses(item.data)">
                     <PackageIcon class="mr-1 inline size-3.5 align-text-bottom" />
                     {{ embeddedLanguage(item.data) }}
@@ -41,12 +41,23 @@
                 </BadgeComponent>
             </ContextMenu>
         </template>
+        <button
+            v-if="hiddenCount > 0 || showingAll"
+            type="button"
+            class="border-field text-secondary-content hover:bg-secondary hover:text-primary-content focus-visible:ring-accent cursor-pointer rounded-full border px-3 py-0.5 text-xs font-semibold focus-visible:ring-2 focus-visible:outline-hidden"
+            @click="showingAll = !showingAll">
+            {{
+                showingAll
+                    ? translate('library.detail.showFewer')
+                    : translate('library.detail.showMore').format({ count: hiddenCount })
+            }}
+        </button>
     </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { IEmbeddedSubtitle, IMovie, ISubtitle, MEDIA_TYPE } from '@/ts'
+import { computed, ref } from 'vue'
+import { IEmbeddedSubtitle, ISubtitle, MediaType } from '@/ts'
 import { useI18n } from '@/plugins/i18n'
 import BadgeComponent from '@/components/common/BadgeComponent.vue'
 import ContextMenu from '@/components/layout/ContextMenu.vue'
@@ -58,17 +69,21 @@ type SubtitleItem =
     | { type: 'embedded'; key: string; data: IEmbeddedSubtitle }
 
 const props = defineProps<{
-    movie: IMovie
+    media: { id: number }
+    mediaType: MediaType
+    /** The subtitle files found next to the video. */
+    subtitles: ISubtitle[]
+    /** The tracks inside the video. */
     embedded: IEmbeddedSubtitle[]
+    /** Shows this many, and the rest on request. */
+    limit?: number
 }>()
 
 const { translate } = useI18n()
 
 // An embedded track that was extracted to a file is already listed among the files.
 const embeddedStillNeeded = computed(() => {
-    const fileLanguages = new Set(
-        (props.movie.subtitles ?? []).map((s) => s.language?.toLowerCase())
-    )
+    const fileLanguages = new Set(props.subtitles.map((s) => s.language?.toLowerCase()))
     return props.embedded.filter((track) => {
         if (!track.isExtracted) return true
         const language = track.language?.toLowerCase()
@@ -77,7 +92,7 @@ const embeddedStillNeeded = computed(() => {
 })
 
 const items = computed<SubtitleItem[]>(() => [
-    ...(props.movie.subtitles ?? []).map((data, index): SubtitleItem => ({
+    ...props.subtitles.map((data, index): SubtitleItem => ({
         type: 'external',
         key: `file-${index}-${data.fileName}`,
         data
@@ -88,6 +103,12 @@ const items = computed<SubtitleItem[]>(() => [
         data
     }))
 ])
+
+const showingAll = ref(false)
+const visibleItems = computed(() =>
+    props.limit && !showingAll.value ? items.value.slice(0, props.limit) : items.value
+)
+const hiddenCount = computed(() => items.value.length - visibleItems.value.length)
 
 // A file with no language in its name has none to show.
 const formatLanguage = (subtitle: ISubtitle): string =>

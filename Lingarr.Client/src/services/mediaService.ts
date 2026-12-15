@@ -46,11 +46,16 @@ const service = (http: AxiosStatic, resource = '/api/media'): IMediaService => (
                 })
         })
     },
+    async showCounts(): Promise<ILibraryCounts> {
+        return (await http.get(`${resource}/shows/counts`)).data
+    },
     shows<T>(
         pageNumber: number,
         searchQuery: string,
         orderBy: string,
-        ascending: boolean
+        ascending: boolean,
+        group: LibraryFilterKey = LIBRARY_FILTER.ALL,
+        pageSize?: number
     ): Promise<T> {
         return new Promise((resolve, reject) => {
             http.get(
@@ -58,7 +63,9 @@ const service = (http: AxiosStatic, resource = '/api/media'): IMediaService => (
                     pageNumber: pageNumber,
                     searchQuery: searchQuery,
                     orderBy: orderBy,
-                    ascending: ascending
+                    ascending: ascending,
+                    filter: group,
+                    ...(pageSize ? { pageSize: pageSize } : {})
                 })
             )
                 .then((response: AxiosResponse<T>) => {

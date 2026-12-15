@@ -11,7 +11,7 @@
         </option>
     </select>
     <button class="flex items-center justify-end space-x-2 md:justify-center" @click="orderBy">
-        <div class="md:hidden">Order by</div>
+        <div class="md:hidden">{{ translate('common.orderBy') }}</div>
         <CaretUpIcon v-if="modelValue.isAscending" class="h-6 w-6" />
         <CaretDownIcon v-else class="h-6 w-6" />
     </button>
@@ -19,9 +19,11 @@
 
 <script lang="ts" setup>
 import { IOptions, IFilter } from '@/ts'
+import { useI18n } from '@/plugins/i18n'
 import CaretUpIcon from '@/components/icons/CaretUpIcon.vue'
 import CaretDownIcon from '@/components/icons/CaretDownIcon.vue'
 
+const { translate } = useI18n()
 const emit = defineEmits(['update:modelValue'])
 const { modelValue, options } = defineProps<{
     modelValue: IFilter

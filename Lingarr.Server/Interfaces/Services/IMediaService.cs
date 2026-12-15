@@ -53,16 +53,18 @@ public interface IMediaService
     /// <param name="ascending">Specifies whether the sorting should be in ascending order. If false, results are sorted in descending order.</param>
     /// <param name="pageNumber">The number of the page to retrieve. Must be greater than or equal to 1.</param>
     /// <param name="pageSize">The number of items per page. Must be greater than or equal to 1.</param>
+    /// <param name="filter">The group of shows to narrow the list to (default is all of them).</param>
     /// <returns>
-    /// A task result containing a <see cref="PagedResult{Show}"/> a list of shows, 
-    /// along with the total count of shows that match the criteria.
+    /// A task result containing a <see cref="PagedResult{ShowResponse}"/> list of shows, each with the
+    /// state rolled up from its episodes, along with the total count of shows that match the criteria.
     /// </returns>
-    Task<PagedResult<Show>> GetShows(
+    Task<PagedResult<ShowResponse>> GetShows(
         string? searchQuery,
         string? orderBy,
         bool ascending,
         int pageNumber,
-        int pageSize);
+        int pageSize,
+        LibraryFilter filter = LibraryFilter.All);
 
     /// <summary>
     /// Retrieves a specific show by its ID, including its seasons and episodes.
@@ -71,7 +73,13 @@ public interface IMediaService
     /// <returns>
     /// A task result containing the show if found, or null if not found.
     /// </returns>
-    Task<Show?> GetShow(int id);
+    Task<ShowDetailResponse?> GetShow(int id);
+
+    /// <summary>
+    /// Counts the shows in each library filter group.
+    /// </summary>
+    /// <returns>The number of shows in every group.</returns>
+    Task<LibraryCounts> GetShowCounts();
 
     /// <summary>
     /// Retrieves a movie id (lingarr's id) from the database with a Radarr movie id.

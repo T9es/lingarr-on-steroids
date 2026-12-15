@@ -42,6 +42,26 @@ public static class LibraryFilters
     };
 
     /// <summary>
+    /// The group a state belongs to, or null for the states that appear only under All.
+    /// </summary>
+    public static LibraryFilter? GroupOf(TranslationState state)
+    {
+        foreach (var group in StateGroups)
+        {
+            if (StatesOf(group).Contains(state)) return group;
+        }
+        return null;
+    }
+
+    private static readonly LibraryFilter[] StateGroups =
+    [
+        LibraryFilter.NeedsAttention,
+        LibraryFilter.ToTranslate,
+        LibraryFilter.WaitingForSource,
+        LibraryFilter.Translated
+    ];
+
+    /// <summary>
     /// Totals each filter. The state groups count the items Radarr and Sonarr still have, as the
     /// Blocked media page does, so <paramref name="countByState"/> holds those only. Everything
     /// the list shows, missing or not, is in <paramref name="all"/>.
@@ -82,6 +102,30 @@ public static class LibraryFilterQueryExtensions
             default:
                 var states = LibraryFilters.StatesOf(filter).ToArray();
                 return query.WhereNotMissing().Where(movie => states.Contains(movie.TranslationState));
+        }
+    }
+
+    /// <summary>
+    /// Narrows shows to the group a library filter stands for. A show is in the group of the
+    /// state rolled up from its episodes, so the groups never share a show.
+    /// </summary>
+    public static IQueryable<Show> WhereMatches(
+        this IQueryable<Show> query,
+        LibraryFilter filter,
+        IReadOnlyDictionary<int, ShowRollUp> rollUps)
+    {
+        switch (filter)
+        {
+            case LibraryFilter.All:
+                return query;
+            case LibraryFilter.Excluded:
+                return query.Where(show => show.ExcludeFromTranslation);
+            default:
+                var showIds = rollUps
+                    .Where(entry => entry.Value.Group == filter)
+                    .Select(entry => entry.Key)
+                    .ToArray();
+                return query.Where(show => showIds.Contains(show.Id));
         }
     }
 }
