@@ -19,10 +19,10 @@
                     :key="instanceKey(item)"
                     :instance="item.instance"
                     :type="item.type"
-                    :connection-status="getConnectionStatus(item.type, item.instance.id)"
+                    :connection-status="statusOf(item.type, item.instance.id)"
                     :summary="isSummary(item)"
                     :closable="isSaved(item)"
-                    :webhook-url="buildWebhookUrl(item.type, item.instance.id)"
+                    :webhook-url="webhookUrl(item.type, item.instance.id)"
                     :last-sync="lastSynced[item.type]"
                     :syncing="syncing[item.type]"
                     @update:instance="
@@ -32,7 +32,7 @@
                     @edit="editing.add(instanceKey(item))"
                     @close="editing.delete(instanceKey(item))"
                     @sync="syncNow(item.type)"
-                    @test-connection="testConnection(item.type, item.instance)" />
+                    @test-connection="test(item.type, item.instance)" />
 
                 <FolderSources ref="folderSources" />
 
@@ -164,6 +164,17 @@ import SaveNotification from '@/components/common/SaveNotification.vue'
 import { SETTINGS } from '@/ts'
 import type { IInstance } from '@/ts/setting'
 import type { ArrType, InstanceWrapper } from '@/utils/instanceBrand'
+import {
+    ARR_TYPES,
+    duplicateUrls,
+    INSTANCE_SETTINGS,
+    isCompleteInstance,
+    newInstance,
+    savedInstances,
+    storedInstances,
+    webhookUrl
+} from '@/utils/instances'
+import { useInstanceConnections } from '@/composables/useInstanceConnections'
 import CardComponent from '@/components/common/CardComponent.vue'
 import RadarrIcon from '@/components/icons/RadarrIcon.vue'
 import SonarrIcon from '@/components/icons/SonarrIcon.vue'
@@ -172,20 +183,6 @@ import AddInstanceButton from '@/components/features/onboarding/AddInstanceButto
 import FolderSources from '@/components/features/folders/FolderSources.vue'
 import services from '@/services'
 import { useI18n } from '@/plugins/i18n'
-
-interface ConnectionStatus {
-    testing: boolean
-    tested: boolean
-    connected: boolean
-    message: string
-    version: string | null
-}
-
-interface ConnectionTestResult {
-    isConnected: boolean
-    message?: string
-    version?: string
-}
 
 interface CleanupResult {
     success: boolean
@@ -210,11 +207,6 @@ interface CleanupPreviewResult {
 
 const { translate } = useI18n()
 
-const LAST_SYNC_KEYS: Record<ArrType, string> = {
-    radarr: 'radarr_last_synced_at',
-    sonarr: 'sonarr_last_synced_at'
-}
-
 const saveNotification = ref<InstanceType<typeof SaveNotification> | null>(null)
 const settingsStore = useSettingStore()
 const folderSources = ref<InstanceType<typeof FolderSources> | null>(null)
@@ -236,16 +228,7 @@ const isCleaningUp = ref(false)
 const cleanupResult = ref<CleanupResult | null>(null)
 const cleanupPreview = ref<CleanupPreviewResult | null>(null)
 
-// Connection status per instance
-const connectionStatuses = reactive<Record<string, Record<string, ConnectionStatus>>>({
-    radarr: {},
-    sonarr: {}
-})
-
-// Generate unique ID
-const generateId = (): string => {
-    return `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
-}
+const { statusOf, test, forget } = useInstanceConnections()
 
 // Deep equality check for instances
 const instancesEqual = (a: InstanceWrapper[], b: InstanceWrapper[]): boolean => {
@@ -265,88 +248,6 @@ const isSaved = (item: InstanceWrapper): boolean =>
 
 const isSummary = (item: InstanceWrapper): boolean =>
     isSaved(item) && !editing.has(instanceKey(item))
-
-// Get connection status for an instance
-const getConnectionStatus = (type: 'radarr' | 'sonarr', id: string): ConnectionStatus => {
-    return (
-        connectionStatuses[type][id] || {
-            testing: false,
-            tested: false,
-            connected: false,
-            message: '',
-            version: null
-        }
-    )
-}
-
-// Initialize connection status for an instance
-const initConnectionStatus = (type: 'radarr' | 'sonarr', id: string): void => {
-    if (!connectionStatuses[type][id]) {
-        connectionStatuses[type][id] = {
-            testing: false,
-            tested: false,
-            connected: false,
-            message: '',
-            version: null
-        }
-    }
-}
-
-// Parse instances from settings (handle both string and array formats)
-const parseInstances = (value: string | IInstance[]): IInstance[] => {
-    if (Array.isArray(value)) {
-        return JSON.parse(JSON.stringify(value)) // Deep clone
-    }
-    if (typeof value === 'string' && value) {
-        try {
-            const parsed = JSON.parse(value)
-            return Array.isArray(parsed) ? JSON.parse(JSON.stringify(parsed)) : []
-        } catch {
-            return []
-        }
-    }
-    return []
-}
-
-// Validate that an instance has required fields
-const isValidInstance = (instance: IInstance): boolean => {
-    return !!(instance.url && instance.apiKey)
-}
-
-const normalizeInstanceUrl = (url: string): string => {
-    const trimmed = url.trim()
-
-    try {
-        const parsed = new URL(trimmed)
-        const path = parsed.pathname.replace(/\/+$/, '')
-        return `${parsed.protocol.toLowerCase()}//${parsed.host.toLowerCase()}${path}`
-    } catch {
-        return trimmed.replace(/\/+$/, '').toLowerCase()
-    }
-}
-
-const findDuplicateBackendUrls = (): string[] => {
-    const duplicateUrls: string[] = []
-
-    ;(['radarr', 'sonarr'] as const).forEach((type) => {
-        const seen = new Map<string, string>()
-
-        localInstances.value
-            .filter((wrapper) => wrapper.type === type)
-            .map((wrapper) => wrapper.instance)
-            .filter(isValidInstance)
-            .forEach((instance) => {
-                const normalizedUrl = normalizeInstanceUrl(instance.url)
-                if (seen.has(normalizedUrl)) {
-                    duplicateUrls.push(instance.url)
-                } else {
-                    seen.set(normalizedUrl, instance.id)
-                }
-            })
-    })
-
-    return duplicateUrls
-}
 
 const findDuplicateInstanceIds = (): string[] => {
     const duplicateIds: string[] = []
@@ -375,24 +276,21 @@ const validateBeforeSave = (): string | null => {
         return translate('settings.integrations.duplicateIds', { list: duplicateIds.join(', ') })
     }
 
-    const duplicateUrls = findDuplicateBackendUrls()
-    if (duplicateUrls.length > 0) {
-        return translate('settings.integrations.duplicateUrls', { list: duplicateUrls.join(', ') })
+    const repeated = duplicateUrls(localInstances.value)
+    if (repeated.length > 0) {
+        return translate('settings.integrations.duplicateUrls', { list: repeated.join(', ') })
     }
 
     return null
 }
 
-const buildWebhookUrl = (type: ArrType, instanceId: string): string => {
-    return `${window.location.origin}/api/webhook/${type}/${encodeURIComponent(instanceId)}`
-}
-
 const fetchLastSynced = async (): Promise<void> => {
     const values = await services.setting.getSettings<Record<string, string>>(
-        Object.values(LAST_SYNC_KEYS)
+        ARR_TYPES.map((type) => INSTANCE_SETTINGS[type].lastSync)
     )
-    lastSynced.radarr = values[LAST_SYNC_KEYS.radarr] ?? ''
-    lastSynced.sonarr = values[LAST_SYNC_KEYS.sonarr] ?? ''
+    for (const type of ARR_TYPES) {
+        lastSynced[type] = values[INSTANCE_SETTINGS[type].lastSync] ?? ''
+    }
 }
 
 // Starts the library sync and follows it for up to a minute
@@ -419,8 +317,8 @@ const syncNow = async (type: ArrType): Promise<void> => {
 
 const testSavedInstances = (): void => {
     originalInstances.value
-        .filter((item) => !getConnectionStatus(item.type, item.instance.id).tested)
-        .forEach((item) => testConnection(item.type, item.instance))
+        .filter((item) => !statusOf(item.type, item.instance.id).tested)
+        .forEach((item) => test(item.type, item.instance))
 }
 
 const fetchCleanupPreview = async (): Promise<void> => {
@@ -434,59 +332,11 @@ const fetchCleanupPreview = async (): Promise<void> => {
 
 // Load instances from store into local state
 const loadInstancesFromStore = (): void => {
-    let radarrInsts = parseInstances(
-        settingsStore.getSetting(SETTINGS.RADARR_INSTANCES) as string | IInstance[]
+    const combined: InstanceWrapper[] = ARR_TYPES.flatMap((type) =>
+        savedInstances(settingsStore.getSetting, type).map((instance) => ({ type, instance }))
     )
-    let sonarrInsts = parseInstances(
-        settingsStore.getSetting(SETTINGS.SONARR_INSTANCES) as string | IInstance[]
-    )
-
-    // Filter to only valid instances (non-empty URL and ApiKey)
-    radarrInsts = radarrInsts.filter(isValidInstance)
-    sonarrInsts = sonarrInsts.filter(isValidInstance)
-
-    // Fallback to legacy settings if no valid instances exist
-    if (radarrInsts.length === 0) {
-        const legacyUrl = settingsStore.getSetting(SETTINGS.RADARR_URL) as string
-        const legacyKey = settingsStore.getSetting(SETTINGS.RADARR_API_KEY) as string
-        if (legacyUrl && legacyKey) {
-            radarrInsts = [
-                {
-                    id: 'default',
-                    name: 'Radarr',
-                    url: legacyUrl,
-                    apiKey: legacyKey
-                }
-            ]
-        }
-    }
-
-    if (sonarrInsts.length === 0) {
-        const legacyUrl = settingsStore.getSetting(SETTINGS.SONARR_URL) as string
-        const legacyKey = settingsStore.getSetting(SETTINGS.SONARR_API_KEY) as string
-        if (legacyUrl && legacyKey) {
-            sonarrInsts = [
-                {
-                    id: 'default',
-                    name: 'Sonarr',
-                    url: legacyUrl,
-                    apiKey: legacyKey
-                }
-            ]
-        }
-    }
-
-    const combined: InstanceWrapper[] = [
-        ...radarrInsts.map((i) => ({ type: 'radarr' as const, instance: i })),
-        ...sonarrInsts.map((i) => ({ type: 'sonarr' as const, instance: i }))
-    ]
-
     localInstances.value = combined
     originalInstances.value = JSON.parse(JSON.stringify(combined))
-
-    // Initialize connection statuses
-    radarrInsts.forEach((inst) => initConnectionStatus('radarr', inst.id))
-    sonarrInsts.forEach((inst) => initConnectionStatus('sonarr', inst.id))
 }
 
 // Save changes to store
@@ -502,11 +352,11 @@ const saveChanges = async (): Promise<void> => {
 
         // A blank name would make the whole list be rejected, so fall back to the service name
         localInstances.value.forEach((item) => {
-            item.instance.name ||= item.type === 'radarr' ? 'Radarr' : 'Sonarr'
+            item.instance.name ||= INSTANCE_SETTINGS[item.type].name
         })
         const instancesOf = (type: ArrType) =>
             localInstances.value
-                .filter((item) => item.type === type && isValidInstance(item.instance))
+                .filter((item) => item.type === type && isCompleteInstance(item.instance))
                 .map((item) => ({ ...item.instance }))
 
         await settingsStore.updateSetting(
@@ -522,7 +372,9 @@ const saveChanges = async (): Promise<void> => {
             true
         )
 
-        localInstances.value = localInstances.value.filter((item) => isValidInstance(item.instance))
+        localInstances.value = localInstances.value.filter((item) =>
+            isCompleteInstance(item.instance)
+        )
         originalInstances.value = JSON.parse(JSON.stringify(localInstances.value))
         editing.clear()
         testSavedInstances()
@@ -540,170 +392,53 @@ const saveChanges = async (): Promise<void> => {
 
 // Discard changes and reset to original
 const discardChanges = (): void => {
+    // Edited instances must be tested again with what is saved
+    localInstances.value.forEach(({ type, instance }) => forget(type, instance.id))
     localInstances.value = JSON.parse(JSON.stringify(originalInstances.value))
     saveError.value = ''
-
-    // Re-initialize connection statuses for current instances
-    connectionStatuses.radarr = {}
-    connectionStatuses.sonarr = {}
-    localInstances.value.forEach((wrapper) =>
-        initConnectionStatus(wrapper.type, wrapper.instance.id)
-    )
     editing.clear()
     testSavedInstances()
 }
 
 // Handle add instance from unified button
-const handleAddInstance = (type: 'radarr' | 'sonarr'): void => {
-    const currentCount = localInstances.value.filter((i) => i.type === type).length
-    const id = currentCount === 0 ? 'default' : generateId()
-    const namePrefix = type === 'radarr' ? 'Radarr' : 'Sonarr'
-
-    const instance: IInstance = {
-        id,
-        name: `${namePrefix} ${currentCount + 1}`,
-        url: '',
-        apiKey: ''
-    }
-
-    initConnectionStatus(type, id)
-    localInstances.value.push({ type, instance })
+const handleAddInstance = (type: ArrType): void => {
+    const existing = localInstances.value.filter((item) => item.type === type).length
+    localInstances.value.push({ type, instance: newInstance(type, existing) })
 }
 
 // Update local instance
-const updateLocalInstance = (
-    id: string,
-    updatedInstance: IInstance,
-    type: 'radarr' | 'sonarr'
-): void => {
-    const index = localInstances.value.findIndex(
+const updateLocalInstance = (id: string, updatedInstance: IInstance, type: ArrType): void => {
+    const item = localInstances.value.find(
         (wrapper) => wrapper.instance.id === id && wrapper.type === type
     )
-    if (index !== -1) {
-        const previous = localInstances.value[index].instance
-        const status = connectionStatuses[type][id]
-        if (
-            status &&
-            (previous.url !== updatedInstance.url || previous.apiKey !== updatedInstance.apiKey)
-        ) {
-            status.tested = false
-        }
-        const newInstances = [...localInstances.value]
-        newInstances[index].instance = updatedInstance
-        localInstances.value = newInstances
-    }
+    if (!item) return
+
+    const { url, apiKey } = item.instance
+    if (url !== updatedInstance.url || apiKey !== updatedInstance.apiKey) forget(type, id)
+    item.instance = updatedInstance
 }
 
 // Remove local instance
-const removeLocalInstance = (id: string, type: 'radarr' | 'sonarr'): void => {
-    delete connectionStatuses[type][id]
+const removeLocalInstance = (id: string, type: ArrType): void => {
+    forget(type, id)
     localInstances.value = localInstances.value.filter(
         (wrapper) => !(wrapper.instance.id === id && wrapper.type === type)
     )
 }
 
-// Test Radarr connection
-const testRadarrConnection = async (instance: IInstance): Promise<void> => {
-    const status = connectionStatuses.radarr[instance.id]
-    if (!status) return
-
-    status.testing = true
-    status.tested = false
-
-    try {
-        const result = await services.setting.testRadarrInstance<ConnectionTestResult>({
-            url: instance.url,
-            apiKey: instance.apiKey
-        })
-        status.connected = result.isConnected
-        status.message = result.message || ''
-        status.version = result.version || null
-    } catch (error) {
-        status.connected = false
-        status.message = translate('settings.integrations.connectionFailed')
-    } finally {
-        status.testing = false
-        status.tested = true
-    }
-}
-
-// Test Sonarr connection
-const testSonarrConnection = async (instance: IInstance): Promise<void> => {
-    const status = connectionStatuses.sonarr[instance.id]
-    if (!status) return
-
-    status.testing = true
-    status.tested = false
-
-    try {
-        const result = await services.setting.testSonarrInstance<ConnectionTestResult>({
-            url: instance.url,
-            apiKey: instance.apiKey
-        })
-        status.connected = result.isConnected
-        status.message = result.message || ''
-        status.version = result.version || null
-    } catch (error) {
-        status.connected = false
-        status.message = translate('settings.integrations.connectionFailed')
-    } finally {
-        status.testing = false
-        status.tested = true
-    }
-}
-
-// Test connection
-const testConnection = async (type: 'radarr' | 'sonarr', instance: IInstance): Promise<void> => {
-    if (type === 'radarr') {
-        await testRadarrConnection(instance)
-    } else {
-        await testSonarrConnection(instance)
-    }
-}
-
 // Migrate legacy single instance to instances array
 // Only runs if onboarding is NOT active (prevents race condition)
 const migrateLegacySettings = (): void => {
-    const onboardingStore = useOnboardingStore()
-
     // Don't migrate if onboarding is active - let onboarding handle it
-    if (onboardingStore.isActive) {
-        return
-    }
+    if (useOnboardingStore().isActive) return
 
-    const radarrUrl = settingsStore.getSetting(SETTINGS.RADARR_URL) as string
-    const radarrApiKey = settingsStore.getSetting(SETTINGS.RADARR_API_KEY) as string
-    const sonarrUrl = settingsStore.getSetting(SETTINGS.SONARR_URL) as string
-    const sonarrApiKey = settingsStore.getSetting(SETTINGS.SONARR_API_KEY) as string
+    for (const type of ARR_TYPES) {
+        if (storedInstances(settingsStore.getSetting, type).length > 0) continue
 
-    const existingRadarrInstances = parseInstances(
-        settingsStore.getSetting(SETTINGS.RADARR_INSTANCES) as string | IInstance[]
-    ).filter(isValidInstance)
-    const existingSonarrInstances = parseInstances(
-        settingsStore.getSetting(SETTINGS.SONARR_INSTANCES) as string | IInstance[]
-    ).filter(isValidInstance)
-
-    // Only migrate if no valid instances exist AND legacy settings are complete
-    if (existingRadarrInstances.length === 0 && radarrUrl && radarrApiKey) {
-        const instance: IInstance = {
-            id: 'default',
-            name: 'Radarr',
-            url: radarrUrl,
-            apiKey: radarrApiKey
+        const legacy = savedInstances(settingsStore.getSetting, type)
+        if (legacy.length > 0) {
+            settingsStore.updateSetting(INSTANCE_SETTINGS[type].list, legacy, true, true)
         }
-        initConnectionStatus('radarr', 'default')
-        settingsStore.updateSetting(SETTINGS.RADARR_INSTANCES, [instance], true, true)
-    }
-
-    if (existingSonarrInstances.length === 0 && sonarrUrl && sonarrApiKey) {
-        const instance: IInstance = {
-            id: 'default',
-            name: 'Sonarr',
-            url: sonarrUrl,
-            apiKey: sonarrApiKey
-        }
-        initConnectionStatus('sonarr', 'default')
-        settingsStore.updateSetting(SETTINGS.SONARR_INSTANCES, [instance], true, true)
     }
 }
 

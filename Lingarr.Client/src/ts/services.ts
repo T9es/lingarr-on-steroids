@@ -1,3 +1,4 @@
+import type { IMediaAccess } from './onboarding'
 import type { ILibraryCheckService } from './libraryCheck'
 import {
     DirectoryItem,
@@ -69,6 +70,7 @@ export interface IMediaService {
     threshold<T>(mediaType: MediaType, id: number, hours: string): Promise<T>
     priority<T>(mediaType: MediaType, id: number): Promise<T>
     integrityCheck<T>(mediaType: MediaType, id: number): Promise<T>
+    access(): Promise<IMediaAccess>
 }
 
 export interface IBlockedMediaService {
@@ -155,6 +157,11 @@ export interface ITranslateService {
     reconcileOutputs<T>(): Promise<T>
     getLanguages<T>(): Promise<T>
     getModels<T>(): Promise<T>
+    translateLine(
+        subtitleLine: string,
+        sourceLanguage: string,
+        targetLanguage: string
+    ): Promise<string>
 }
 
 export interface IChutesService {
@@ -220,6 +227,7 @@ export interface IScheduleService {
     remove<T>(jobId: string): Promise<T>
     indexShows<T>(): Promise<T>
     indexMovies<T>(): Promise<T>
+    runAutomation(): Promise<void>
 }
 
 export interface IMappingService {

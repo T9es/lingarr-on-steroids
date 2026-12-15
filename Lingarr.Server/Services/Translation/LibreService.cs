@@ -83,7 +83,8 @@ public class LibreService : BaseLanguageService
         _logger.LogInformation($"Retrieving |Green|LibreTranslate|/Green| languages");
         await InitializeAsync();
 
-        var libreTranslateLanguagesUrl = "https://libretranslate.com/languages";
+        // Ask the configured server: it knows which languages it has loaded.
+        var libreTranslateLanguagesUrl = $"{_apiUrl!.TrimEnd('/')}/languages";
         List<JsonLanguage>? libreLanguages;
         try
         {
@@ -108,7 +109,8 @@ public class LibreService : BaseLanguageService
             {
                 Code = lang.Code,
                 Name = lang.Name,
-                Targets = languageCodes
+                // Older servers do not list targets.
+                Targets = (lang.Targets ?? [.. languageCodes])
                     .Where(code => code != lang.Code)
                     .ToList()
             })

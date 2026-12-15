@@ -125,6 +125,18 @@ public class MediaController : ControllerBase
         }
         return Ok(value);
     }
+
+    /// <summary>
+    /// Reports whether the folders of synced movies and episodes can be read and written.
+    /// </summary>
+    [HttpGet("access")]
+    public async Task<ActionResult<MediaAccessResult>> CheckAccess(
+        [FromServices] IMediaAccessService mediaAccessService,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await mediaAccessService.CheckAsync(cancellationToken));
+    }
+
     /// <summary>
     /// Triggers an integrity check for the specified media item.
     /// </summary>

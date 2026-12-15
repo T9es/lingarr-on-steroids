@@ -48,6 +48,9 @@ const service = (http: AxiosStatic, resource = '/api/schedule'): IScheduleServic
                 })
         })
     },
+    async runAutomation(): Promise<void> {
+        await http.get(`${resource}/job/automation`)
+    },
     indexMovies<T>(): Promise<T> {
         return new Promise((resolve, reject) => {
             http.post(`${resource}/job/index/movies`)

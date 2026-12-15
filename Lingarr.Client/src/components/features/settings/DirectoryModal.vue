@@ -21,7 +21,11 @@
                         <div class="shell-scroll grow overflow-auto text-sm">
                             <div class="text-primary-content/70 mb-2">
                                 <div v-if="currentPath.length > 0" class="flex items-center p-1">
-                                    <button class="mr-2" @click="navigateUp">
+                                    <button
+                                        type="button"
+                                        class="mr-2"
+                                        :aria-label="translate('common.parentFolder')"
+                                        @click="navigateUp">
                                         <svg
                                             class="h-5 w-5"
                                             viewBox="0 0 24 24"
@@ -90,11 +94,12 @@
                             </div>
                         </div>
                         <div class="flex justify-end pt-2">
-                            <div
+                            <button
+                                type="button"
                                 class="border-secondary-content/40 text-primary-content/70 hover:border-secondary-content hover:text-primary-content inline-flex cursor-pointer items-center rounded-md border px-4 py-1 transition duration-300"
                                 @click="selectDirectory">
-                                Select
-                            </div>
+                                {{ translate('common.select') }}
+                            </button>
                         </div>
                     </div>
                 </Transition>
@@ -107,6 +112,7 @@
 import { ref, computed, watch } from 'vue'
 import { DirectoryItem } from '@/ts'
 import services from '@/services'
+import { useI18n } from '@/plugins/i18n'
 
 const props = defineProps<{
     isOpen: boolean
@@ -116,6 +122,8 @@ const emit = defineEmits<{
     (e: 'close'): void
     (e: 'select', path: string): void
 }>()
+
+const { translate } = useI18n()
 
 const currentPath = ref<string>('/')
 const fullPath = ref<string[]>([])

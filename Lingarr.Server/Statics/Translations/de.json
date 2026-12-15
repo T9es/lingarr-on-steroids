@@ -422,7 +422,9 @@
     "updateAvailable": "Update {version} ist verfügbar",
     "waitFewMinutes": "Warten Sie ein paar Minuten, bis die Anwendung Ihre Medien gesammelt hat",
     "delete": "Löschen",
-    "details": "Details"
+    "details": "Details",
+    "select": "Auswählen",
+    "parentFolder": "Eine Ebene höher"
   },
   "settings": {
     "integrations": {
@@ -611,7 +613,6 @@
       "outputModeMatchSource": "Quelle übernehmen",
       "outputModeSrtOnly": "Nur SRT",
                     "skipWhenTargetEmbeddedDescription": "Wenn aktiviert, Übersetzung überspringen, wenn die Mediendatei bereits eine eingebettete Untertitelspur in Ihrer Zielsprache enthält. Dies spart API-Kosten und Verarbeitungszeit.",
-                    "embedMode": "Untertitel-Einbettungsmodus:",
                     "embedModeDescription": "Legt fest, ob übersetzte Untertitel als Sidecar-Dateien geschrieben oder in den MKV-Container eingebettet werden.",
                     "embedModeAlways": "Immer in MKV einbetten",
                     "embedModeWhenTooLong": "Nur wenn Pfad Grenzen überschreitet",
@@ -621,16 +622,13 @@
       "stripSubtitleFormattingDescription": "Aktivieren Sie diese Option, um alle Formatierungs-Tags (z.B. Kursiv, Fett, Farbe, Position) aus (SRT) Untertiteln zu entfernen, was zu reinen Text-Untertiteln führt.",
       "removeLanguageTagDescription": "Sprach-Tags (z.B. \".en.\") aus Dateinamen entfernen.",
       "maxBatchSize": "Maximale Batch-Größe",
-      "useSubtitleTagging": "Untertitel-Tagging verwenden",
       "useSubtitleTaggingDescription": "Fügen Sie ein benutzerdefiniertes Tag oder Text zur Untertiteldatei hinzu, um sie als von Lingarr übersetzt zu identifizieren.",
       "addTranslatorInfoDescription": "Übersetzer-Info am Anfang der Untertitel hinzufügen.",
-      "stripAssDrawingCommands": "ASS-Zeichenbefehle entfernen:",
       "stripAssDrawingCommandsDescription": "Vektorgrafikdaten (Formen, Zeichen) überspringen, die in ASS-konvertierten SRT-Dateien gefunden wurden. Diese sind nicht übersetzbar und verschwenden API-Aufrufe.",
       "cleanSourceAssDrawingsDescription": "Zusätzlich Zeichenbefehle aus der ursprünglichen Quell-Untertiteldatei entfernen.",
       "subtitleTag": "Untertitel-Tag",
       "subtitleTagShort": "Kurzer Untertitel-Tag",
       "subtitleTagShortDescription": "Ein kürzerer Tag, der verwendet wird, wenn der Dateiname mit dem Haupt-Tag zu lang ist (z.B. \"-ai-\"). Dies hilft, die Medienserver-Zuordnung zu erhalten, wenn der Dateipfad Systemgrenzen erreicht.",
-      "cleanupOrphanedSubtitles": "Verwaiste Untertitel bereinigen",
       "cleanupOrphanedSubtitlesDescription": "Automatisch KI-übersetzte Untertitel löschen, wenn Mediendateien aktualisiert werden und der Dateiname sich ändert. Entfernt nur Dateien mit Ihrem konfigurierten Untertitel-Tag.",
       "cleanupRequiresTagging": "Untertitel-Tagging muss für die automatische Bereinigung aktiviert sein, um Lingarr-erstellte Dateien zu identifizieren.",
       "reconcileOutputs": "Untertitelausgaben abgleichen",
@@ -640,7 +638,6 @@
       "subtitleIntegrityValidationEnabled": "Untertitel-Integrität validieren",
       "subtitleIntegrityValidationEnabledDescription": "Überprüfen, ob der übersetzte Untertitel ungefähr die gleiche Anzahl von Zeilen hat wie das Original, um Teilübersetzungen zu erkennen.",
       "translateSupplementalSubtitlesDescription": "Wenn aktiviert, kann Lingarr erzwungene, Schilder- und Song-Spuren als separate ergaenzende Ausgaben uebersetzen. Hauptuntertitel verwenden weiterhin nur vollstaendige Dialogquellen.",
-      "ocrEnabled": "OCR fuer Bitmap-Untertitel aktivieren",
       "ocrEnabledDescription": "Konvertiert Blu-ray-PGS-Untertitel mit Tesseract OCR in zwischengespeicherte SRT-Dateien.",
       "ocrAutoQueueDescription": "Wenn keine Textquelle vorhanden ist, stellt die Automatisierung OCR fuer die beste unterstuetzte PGS-Quelle ein und wartet vor der Uebersetzung auf Qualitaetspruefungen.",
       "ocrMinQualityScore": "Minimale OCR-Qualitaetsbewertung",
@@ -927,7 +924,6 @@
     "skipSetup": "Einrichtung überspringen",
     "back": "Zurück",
     "next": "Weiter",
-    "complete": "Fertigstellen",
     "instanceCard": {
       "url": "URL",
       "apiKey": "API-Schlüssel",
@@ -957,22 +953,9 @@
       "addRadarr": "Radarr hinzufügen",
       "addSonarr": "Sonarr hinzufügen"
     },
-    "completeStep": {
-      "title": "Einrichtung abgeschlossen!",
-      "radarrInstances": "Radarr-Instanzen:",
-      "sonarrInstances": "Sonarr-Instanzen:",
-      "translationService": "Übersetzungsdienst:",
-      "sourceLanguages": "Quellsprachen:",
-      "targetLanguages": "Zielsprachen:",
-      "subtitleTagging": "Untertitel-Tagging:",
-      "ocrEnabled": "OCR aktiviert:",
-      "embedMode": "Einbettungsmodus:",
-      "startTranslating": "Mit Übersetzung beginnen",
-      "goToSettings": "Zu den Einstellungen für weitere Konfiguration"
-    },
     "service": {
       "aiServices": "KI-Dienste",
-      "aiServicesDescription": "Unterstützung für Batch-Übersetzung für kosteneffiziente Verarbeitung",
+      "aiServicesDescription": "Große Sprachmodelle. Meist die beste Qualität und meist kostenpflichtig.",
       "cloudApis": "Cloud-APIs",
       "cloudApisDescription": "Professionelle Übersetzungsdienste mit API-Schlüsseln",
       "freeWebApis": "Kostenlose Web-APIs",
@@ -984,33 +967,94 @@
       "sourceDescription": "Welche Sprache möchten Sie aus Ihren Medien übersetzen?",
       "targetTitle": "Zielsprachen",
       "targetDescription": "Wählen Sie die Sprachen aus, in die Sie übersetzen möchten.",
-      "autoModeRecommendation": "Wir empfehlen, den automatischen Modus aktiviert zu lassen. Lingarr erkennt automatisch die beste Quellsprache für jede Datei."
-    },
-    "settings": {
-      "retryTitle": "Wiederholungseinstellungen",
-      "retryDescription": "Konfigurieren Sie, wie fehlgeschlagene Übersetzungen wiederholt werden.",
-      "parallelTitle": "Parallele Übersetzungen",
-      "parallelDescription": "Steuern Sie, wie viele Übersetzungen gleichzeitig ausgeführt werden können.",
-      "taggingTitle": "Untertitel-Tagging",
-      "taggingDescription": "Taggen Sie übersetzte Untertitel, um sie in Ihrem Mediaplayer zu identifizieren.",
-      "retries": "Wiederholungen",
-      "concurrent": "parallele",
-      "smartDefaultsApplied": "Empfohlene Standardwerte wurden angewendet. Passen Sie diese wichtigen Einstellungen jetzt an oder aendern Sie sie spaeter in den Einstellungen.",
-      "advancedAvailable": "Alle anderen Einstellungen (Batch-Uebersetzung, Wiederholungen, Formatierung, Validierung) sind vorkonfiguriert. Passen Sie sie spaeter in den Einstellungen an."
-    },
-    "integration": {
-      "radarr": "Radarr",
-      "sonarr": "Sonarr",
-      "noRadarrInstances": "Noch keine Radarr-Instanzen hinzugefügt",
-      "addFirstRadarr": "Füge deine erste Radarr-Instanz hinzu",
-      "noSonarrInstances": "Noch keine Sonarr-Instanzen hinzugefügt",
-      "addFirstSonarr": "Füge deine erste Sonarr-Instanz hinzu"
+      "needSource": "Wähle mindestens eine Ausgangssprache.",
+      "needTarget": "Wähle mindestens eine Zielsprache.",
+      "loadFailed": "Die Sprachliste des Übersetzers konnte nicht geladen werden."
     },
     "welcome": {
-      "title": "Willkommen bei Lingarr",
-      "description": "Richten Sie Ihren Medienbibliothek-Übersetzungsworkflow in wenigen Schritten ein. Verbinden Sie Radarr/Sonarr, wählen Sie einen Übersetzungsdienst und beginnen Sie mit der Untertitelübersetzung.",
       "startButton": "Einrichtung starten",
-      "skipButton": "Jetzt überspringen"
+      "skipButton": "Jetzt überspringen",
+      "theme": "Design"
+    },
+    "failed": "Das hat nicht geklappt. Siehe Protokolle.",
+    "steps": {
+      "welcome": {
+        "title": "Willkommen bei Lingarr",
+        "description": "Ein paar kurze Schritte: Bibliothek verbinden, Übersetzer und Sprachen wählen und prüfen, ob alles funktioniert."
+      },
+      "media": {
+        "title": "Medien verbinden",
+        "description": "Füge Radarr und Sonarr hinzu. Ein Verbindungstest speichert nichts."
+      },
+      "files": {
+        "title": "Dateien prüfen",
+        "description": "Lingarr muss die Ordner deiner Videos öffnen und dort Untertitel speichern können."
+      },
+      "provider": {
+        "title": "Übersetzer wählen",
+        "description": "Wähle einen Dienst, gib bei Bedarf den Schlüssel ein und sende eine Testzeile."
+      },
+      "languages": {
+        "title": "Sprachen",
+        "description": "Woraus und in welche Sprachen übersetzt wird."
+      },
+      "output": {
+        "title": "Ausgabedateien",
+        "description": "Wohin Übersetzungen kommen und was Lingarr sonst lesen darf."
+      },
+      "automation": {
+        "title": "Automatisierung",
+        "description": "Ob neue Videos ohne dein Zutun übersetzt werden."
+      },
+      "summary": {
+        "title": "Bereit?",
+        "description": "Was eingerichtet ist und was noch Aufmerksamkeit braucht."
+      }
+    },
+    "media": {
+      "incomplete": "Trage Adresse und API-Schlüssel ein oder entferne die Karte.",
+      "duplicate": "Dieselbe Adresse wurde zweimal eingetragen.",
+      "folders": "Kein Radarr oder Sonarr? Fahre fort und füge später Videoordner unter Einstellungen → Integrationen hinzu."
+    },
+    "files": {
+      "nothing": "Kein Radarr oder Sonarr hinzugefügt, daher gibt es nichts zu prüfen.",
+      "reading": "Bibliothek wird eingelesen … Das kann einige Minuten dauern.",
+      "empty": "Von {service} wurden noch keine heruntergeladenen Videos eingelesen.",
+      "unreadable": "{count} von {total} Ordnern lassen sich nicht öffnen, zum Beispiel {path}",
+      "readOnly": "Die Videos sind lesbar, aber daneben lassen sich keine Untertitel speichern. Prüfe die Ordnerrechte.",
+      "ok": "Gefundene Videos: {count}. Die Ordner sind lesbar und beschreibbar.",
+      "mappingHint": "Meist sehen {service} und Lingarr denselben Ordner unter verschiedenen Pfaden. Sag Lingarr, welcher welcher ist.",
+      "from": "Pfad, wie {service} ihn meldet",
+      "to": "Derselbe Ordner in Lingarr",
+      "browse": "Durchsuchen",
+      "apply": "Speichern und neu einlesen",
+      "checkAgain": "Erneut prüfen"
+    },
+    "provider": {
+      "test": "Testzeile senden",
+      "testing": "Übersetze …",
+      "noAnswer": "Der Übersetzer hat nicht geantwortet. Prüfe Schlüssel und Adresse, dann die Protokolle."
+    },
+    "output": {
+      "more": "Alles Weitere hat sinnvolle Voreinstellungen unter Einstellungen → Untertitel."
+    },
+    "automation": {
+      "label": "Neue Videos automatisch übersetzen",
+      "hint": "Übersetzt nach Zeitplan auch bereits Fehlendes. Das nutzt deinen Übersetzer und kann Geld kosten.",
+      "webhooks": "Neue Dateien sofort erfahren",
+      "webhooksHint": "Optional. In Radarr oder Sonarr unter Settings → Connect einen Webhook für On Import und On Upgrade anlegen und die Adresse einfügen.",
+      "tasks": "Bibliotheken werden zusätzlich nach Zeitplan eingelesen. Zeiten unter Einstellungen → Aufgaben ändern."
+    },
+    "summary": {
+      "change": "Ändern",
+      "noConnections": "Noch kein Radarr oder Sonarr",
+      "noFiles": "Noch keine Videos eingelesen",
+      "filesBroken": "Manche Ordner sind nicht les- oder beschreibbar",
+      "untested": "nicht getestet",
+      "tested": "Testzeile übersetzt",
+      "testFailed": "Test fehlgeschlagen",
+      "startTranslating": "Übersetzen starten",
+      "finish": "Fertigstellen"
     }
   },
   "help": {
@@ -1065,20 +1109,6 @@
   },
   "jobs": {
     "noJobsScheduled": "Keine Aufgaben geplant"
-  },
-  "onboardingSteps": {
-    "connectServices": "Verbinden Sie Ihre Dienste",
-    "connectServicesDesc": "Verbinden Sie Radarr und Sonarr, um Ihre Medienbibliothek zu synchronisieren",
-    "chooseService": "Übersetzungsdienst auswählen",
-    "chooseServiceDesc": "Wählen Sie, wie Sie Untertitel übersetzen möchten",
-    "configureService": "Dienst konfigurieren",
-    "configureServiceDesc": "Richten Sie Ihre Übersetzungsdienst-Anmeldedaten ein",
-    "selectLanguages": "Sprachen auswählen",
-    "selectLanguagesDesc": "Wählen Sie Quell- und Zielsprachen für die Übersetzung",
-    "translationSettings": "Übersetzungseinstellungen",
-    "translationSettingsDesc": "Stellen Sie Stapelübersetzung und Untertitelverarbeitung ein",
-    "setupComplete": "Einrichtung abgeschlossen",
-    "setupCompleteDesc": "Sie sind bereit, mit der Übersetzung zu beginnen"
   },
   "folders": {
     "folder": "Ordner",

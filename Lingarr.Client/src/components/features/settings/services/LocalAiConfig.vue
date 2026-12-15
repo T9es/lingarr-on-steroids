@@ -50,14 +50,7 @@
             <ToggleButton v-model="tokenLimitEnabled" @update:modelValue="saveTokenLimitEnabled" />
         </div>
 
-        <p class="text-secondary-content text-sm leading-6">
-            {{ translate('settings.services.batchSupportAvailable') }}
-            <a
-                class="text-accent cursor-pointer underline transition hover:brightness-125"
-                @click="router.push({ name: 'subtitle-settings' })">
-                {{ translate('settings.services.batchSupportLink') }}
-            </a>
-        </p>
+        <BatchSupportNote />
     </div>
 </template>
 
@@ -65,10 +58,10 @@
 import { computed, reactive } from 'vue'
 import { useSettingStore } from '@/store/setting'
 import { SETTINGS } from '@/ts'
-import { useRouter } from 'vue-router'
 import InputComponent from '@/components/common/InputComponent.vue'
 import ToggleButton from '@/components/common/ToggleButton.vue'
 import { useI18n } from '@/plugins/i18n'
+import BatchSupportNote from '@/components/features/settings/services/BatchSupportNote.vue'
 
 const { translate } = useI18n()
 const settingsStore = useSettingStore()
@@ -78,7 +71,6 @@ const isValid = reactive({
     model: false,
     apiKey: false
 })
-const router = useRouter()
 
 const aiModel = computed({
     get: () => settingsStore.getSetting(SETTINGS.LOCAL_AI_MODEL) as string,

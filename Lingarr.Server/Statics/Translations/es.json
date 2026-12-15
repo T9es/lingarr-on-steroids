@@ -422,7 +422,9 @@
     "updateAvailable": "Actualización {version} disponible",
     "waitFewMinutes": "Espera unos minutos para que la aplicación recopile tus medios",
     "delete": "Eliminar",
-    "details": "Detalles"
+    "details": "Detalles",
+    "select": "Seleccionar",
+    "parentFolder": "Subir una carpeta"
   },
   "settings": {
     "integrations": {
@@ -611,7 +613,6 @@
       "outputModeMatchSource": "Coincidir con el origen",
       "outputModeSrtOnly": "Solo SRT",
                     "skipWhenTargetEmbeddedDescription": "Cuando está habilitado, omitir traducción si el archivo multimedia ya contiene una pista de subtítulos incrustada en tu idioma de destino. Esto ahorra costos de API y tiempo de procesamiento.",
-                    "embedMode": "Modo de incrustación de subtítulos:",
                     "embedModeDescription": "Controla si los subtítulos traducidos se escriben como archivos secundarios o se incrustan en el contenedor MKV.",
                     "embedModeAlways": "Siempre incrustar en MKV",
                     "embedModeWhenTooLong": "Solo cuando la ruta excede límites",
@@ -621,16 +622,13 @@
       "stripSubtitleFormattingDescription": "Habilita esta opción para eliminar todas las etiquetas de formato (ej: cursiva, negrita, color, posición) de los subtítulos (SRT), resultando en subtítulos de texto plano.",
       "removeLanguageTagDescription": "Eliminar etiquetas de idioma (ej: \".en.\") de los nombres de archivo.",
       "maxBatchSize": "Tamaño máximo del lote",
-      "useSubtitleTagging": "Usar etiquetado de subtítulos",
       "useSubtitleTaggingDescription": "Añadir una etiqueta o texto personalizado al archivo de subtítulos para identificarlo como traducido por Lingarr.",
       "addTranslatorInfoDescription": "Añadir información del traductor al principio de los subtítulos.",
-      "stripAssDrawingCommands": "Eliminar comandos de dibujo ASS:",
       "stripAssDrawingCommandsDescription": "Omitir datos de gráficos vectoriales (formas, signos) encontrados en archivos SRT convertidos desde ASS. Estos son intraducibles y desperdician llamadas API.",
       "cleanSourceAssDrawingsDescription": "Además eliminar comandos de dibujo del archivo de subtítulos fuente original.",
       "subtitleTag": "Etiqueta de subtítulo",
       "subtitleTagShort": "Etiqueta de subtítulo corta",
       "subtitleTagShortDescription": "Una etiqueta más corta para usar si el nombre de archivo con la etiqueta principal es demasiado largo (ej: \"-ai-\"). Esto ayuda a preservar la asociación del servidor multimedia cuando la ruta del archivo alcanza los límites del sistema.",
-      "cleanupOrphanedSubtitles": "Limpiar subtítulos huérfanos",
       "cleanupOrphanedSubtitlesDescription": "Eliminar automáticamente subtítulos traducidos por IA cuando los archivos multimedia se actualizan y el nombre del archivo cambia. Solo elimina archivos con tu etiqueta de subtítulo configurada.",
       "cleanupRequiresTagging": "El etiquetado de subtítulos debe estar habilitado para que la limpieza automática identifique los archivos creados por Lingarr.",
       "reconcileOutputs": "Conciliar salidas de subtítulos",
@@ -640,7 +638,6 @@
       "subtitleIntegrityValidationEnabled": "Validar integridad de subtítulos",
       "subtitleIntegrityValidationEnabledDescription": "Verificar si el subtítulo traducido tiene aproximadamente el mismo número de líneas que el original para detectar traducciones parciales.",
       "translateSupplementalSubtitlesDescription": "Cuando esta activado, Lingarr puede traducir pistas forzadas, de carteles y canciones como salidas suplementarias separadas. Los subtitulos principales siguen usando solo fuentes de dialogo completo.",
-      "ocrEnabled": "Activar OCR para subtitulos bitmap",
       "ocrEnabledDescription": "Permite convertir subtitulos Blu-ray PGS a SRT en cache con Tesseract OCR.",
       "ocrAutoQueueDescription": "Si no hay fuente de texto, la automatizacion pone en cola el OCR de la mejor fuente PGS compatible y espera los controles de calidad antes de traducir.",
       "ocrMinQualityScore": "Puntuacion minima de calidad OCR",
@@ -927,7 +924,6 @@
     "skipSetup": "Omitir configuración",
     "back": "Atrás",
     "next": "Siguiente",
-    "complete": "Completar",
     "instanceCard": {
       "url": "URL",
       "apiKey": "Clave API",
@@ -957,22 +953,9 @@
       "addRadarr": "Añadir Radarr",
       "addSonarr": "Añadir Sonarr"
     },
-    "completeStep": {
-      "title": "¡Configuración completada!",
-      "radarrInstances": "Instancias Radarr:",
-      "sonarrInstances": "Instancias Sonarr:",
-      "translationService": "Servicio de traducción:",
-      "sourceLanguages": "Idiomas de origen:",
-      "targetLanguages": "Idiomas de destino:",
-      "subtitleTagging": "Etiquetado de subtítulos:",
-      "ocrEnabled": "OCR habilitado:",
-      "embedMode": "Modo de incrustación:",
-      "startTranslating": "Comenzar a traducir",
-      "goToSettings": "Ir a configuración para más opciones"
-    },
     "service": {
       "aiServices": "Servicios de IA",
-      "aiServicesDescription": "Soporte de traducción por lotes para procesamiento rentable",
+      "aiServicesDescription": "Modelos de lenguaje grandes. Suelen dar la mejor calidad y suelen ser de pago.",
       "cloudApis": "APIs en la nube",
       "cloudApisDescription": "Servicios de traducción profesionales con claves API",
       "freeWebApis": "APIs web gratuitas",
@@ -984,33 +967,94 @@
       "sourceDescription": "¿Qué idioma te gustaría traducir de tus medios?",
       "targetTitle": "Idiomas de destino",
       "targetDescription": "Selecciona los idiomas a los que quieres traducir.",
-      "autoModeRecommendation": "Recomendamos dejar el modo automático activado. Lingarr detectará automáticamente el mejor idioma de origen para cada archivo."
-    },
-    "settings": {
-      "retryTitle": "Configuración de reintentos",
-      "retryDescription": "Configura cómo se reintentan las traducciones fallidas.",
-      "parallelTitle": "Traducciones paralelas",
-      "parallelDescription": "Controla cuántas traducciones pueden ejecutarse simultáneamente.",
-      "taggingTitle": "Etiquetado de subtítulos",
-      "taggingDescription": "Etiqueta los subtítulos traducidos para identificarlos en tu reproductor multimedia.",
-      "retries": "reintentos",
-      "concurrent": "simultáneas",
-      "smartDefaultsApplied": "Se han aplicado los valores predeterminados recomendados. Ajusta estos ajustes clave ahora o cambialos mas tarde en Configuracion.",
-      "advancedAvailable": "Todos los demas ajustes (traduccion por lotes, reintentos, formato, validacion) estan preconfigurados. Personalizalos mas tarde en Configuracion."
-    },
-    "integration": {
-      "radarr": "Radarr",
-      "sonarr": "Sonarr",
-      "noRadarrInstances": "Todavía no se ha agregado ninguna instancia de Radarr",
-      "addFirstRadarr": "Agrega tu primera instancia de Radarr",
-      "noSonarrInstances": "Todavía no se ha agregado ninguna instancia de Sonarr",
-      "addFirstSonarr": "Agrega tu primera instancia de Sonarr"
+      "needSource": "Elige al menos un idioma de origen.",
+      "needTarget": "Elige al menos un idioma de destino.",
+      "loadFailed": "No se pudo cargar la lista de idiomas del traductor."
     },
     "welcome": {
-      "title": "Bienvenido a Lingarr",
-      "description": "Configura tu flujo de trabajo de traducción de biblioteca multimedia en pocos pasos. Conecta Radarr/Sonarr, elige un servicio de traducción y comienza a traducir subtítulos.",
       "startButton": "Iniciar configuración",
-      "skipButton": "Omitir por ahora"
+      "skipButton": "Omitir por ahora",
+      "theme": "Tema"
+    },
+    "failed": "No ha funcionado. Revisa los registros.",
+    "steps": {
+      "welcome": {
+        "title": "Bienvenido a Lingarr",
+        "description": "Unos pasos cortos: conecta tu biblioteca, elige traductor e idiomas y comprueba que todo funciona."
+      },
+      "media": {
+        "title": "Conecta tus medios",
+        "description": "Añade Radarr y Sonarr. Probar una conexión no guarda nada."
+      },
+      "files": {
+        "title": "Comprueba tus archivos",
+        "description": "Lingarr necesita abrir las carpetas de tus vídeos y guardar subtítulos en ellas."
+      },
+      "provider": {
+        "title": "Elige un traductor",
+        "description": "Elige un servicio, introduce su clave si la necesita y envía una línea de prueba."
+      },
+      "languages": {
+        "title": "Idiomas",
+        "description": "Desde qué idioma traducir y a cuáles."
+      },
+      "output": {
+        "title": "Archivos de salida",
+        "description": "Dónde van las traducciones y qué más puede leer Lingarr."
+      },
+      "automation": {
+        "title": "Automatización",
+        "description": "Si los vídeos nuevos se traducen sin que lo pidas."
+      },
+      "summary": {
+        "title": "¿Listo?",
+        "description": "Qué está configurado y qué requiere atención."
+      }
+    },
+    "media": {
+      "incomplete": "Rellena la dirección y la clave API, o quita la tarjeta.",
+      "duplicate": "La misma dirección está puesta dos veces.",
+      "folders": "¿Sin Radarr ni Sonarr? Continúa y añade carpetas de vídeos más tarde en Ajustes → Integraciones."
+    },
+    "files": {
+      "nothing": "No se ha añadido Radarr ni Sonarr, así que no hay nada que comprobar.",
+      "reading": "Leyendo tu biblioteca… Puede tardar unos minutos.",
+      "empty": "Todavía no se ha leído ningún vídeo descargado de {service}.",
+      "unreadable": "No se pueden abrir {count} de {total} carpetas, por ejemplo {path}",
+      "readOnly": "Los vídeos se leen, pero no se pueden guardar subtítulos junto a ellos. Revisa los permisos.",
+      "ok": "Vídeos encontrados: {count}. Las carpetas se pueden leer y escribir.",
+      "mappingHint": "Normalmente {service} y Lingarr ven la misma carpeta con rutas distintas. Indica cuál es cuál.",
+      "from": "Ruta tal como la indica {service}",
+      "to": "La misma carpeta dentro de Lingarr",
+      "browse": "Examinar",
+      "apply": "Guardar y volver a leer",
+      "checkAgain": "Comprobar de nuevo"
+    },
+    "provider": {
+      "test": "Enviar línea de prueba",
+      "testing": "Traduciendo…",
+      "noAnswer": "El traductor no respondió. Revisa la clave y la dirección, y después los registros."
+    },
+    "output": {
+      "more": "Lo demás tiene buenos valores por defecto en Ajustes → Subtítulos."
+    },
+    "automation": {
+      "label": "Traducir automáticamente los vídeos nuevos",
+      "hint": "También traduce, según un horario, lo que ya falta. Usa tu traductor y puede costar dinero.",
+      "webhooks": "Enterarse al momento de los archivos nuevos",
+      "webhooksHint": "Opcional. En Radarr o Sonarr abre Settings → Connect, añade un Webhook para On Import y On Upgrade y pega la dirección.",
+      "tasks": "Las bibliotecas también se leen según un horario. Cámbialo en Ajustes → Tareas."
+    },
+    "summary": {
+      "change": "Cambiar",
+      "noConnections": "Aún sin Radarr ni Sonarr",
+      "noFiles": "Aún no se han leído vídeos",
+      "filesBroken": "Algunas carpetas no se pueden leer o escribir",
+      "untested": "sin probar",
+      "tested": "línea de prueba traducida",
+      "testFailed": "la prueba falló",
+      "startTranslating": "Empezar a traducir",
+      "finish": "Finalizar"
     }
   },
   "help": {
@@ -1065,20 +1109,6 @@
   },
   "jobs": {
     "noJobsScheduled": "No hay tareas programadas"
-  },
-  "onboardingSteps": {
-    "connectServices": "Conecta tus servicios",
-    "connectServicesDesc": "Conecta Radarr y Sonarr para sincronizar tu biblioteca de medios",
-    "chooseService": "Elegir servicio de traducción",
-    "chooseServiceDesc": "Selecciona cómo quieres traducir los subtítulos",
-    "configureService": "Configurar servicio",
-    "configureServiceDesc": "Configura las credenciales de tu servicio de traducción",
-    "selectLanguages": "Seleccionar idiomas",
-    "selectLanguagesDesc": "Elige los idiomas de origen y destino para la traducción",
-    "translationSettings": "Configuración de traducción",
-    "translationSettingsDesc": "Configura la traducción por lotes y el procesamiento de subtítulos",
-    "setupComplete": "Configuración completada",
-    "setupCompleteDesc": "Estás listo para empezar a traducir"
   },
   "folders": {
     "folder": "Carpeta",

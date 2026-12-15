@@ -422,7 +422,9 @@
     "updateAvailable": "更新 {version} 可用",
     "waitFewMinutes": "等待几分钟，让应用程序收集您的媒体",
     "delete": "删除",
-    "details": "详情"
+    "details": "详情",
+    "select": "选择",
+    "parentFolder": "返回上级文件夹"
   },
   "settings": {
     "integrations": {
@@ -611,7 +613,6 @@
       "outputModeMatchSource": "匹配源格式",
       "outputModeSrtOnly": "仅 SRT",
                     "skipWhenTargetEmbeddedDescription": "启用后，如果媒体文件已包含目标语言的嵌入式字幕轨道，则跳过翻译。这可以节省API成本和处理时间。",
-                    "embedMode": "字幕嵌入模式：",
                     "embedModeDescription": "控制翻译后的字幕是写入侧载文件还是嵌入到MKV容器中。",
                     "embedModeAlways": "始终嵌入到MKV",
                     "embedModeWhenTooLong": "仅在路径超出限制时",
@@ -621,16 +622,13 @@
       "stripSubtitleFormattingDescription": "启用此选项可从（SRT）字幕中删除所有格式标签（例如：斜体、粗体、颜色、位置），从而生成纯文本字幕。",
       "removeLanguageTagDescription": "从文件名中删除语言标签（例如：\".en.\"）。",
       "maxBatchSize": "最大批量大小",
-      "useSubtitleTagging": "使用字幕标记",
       "useSubtitleTaggingDescription": "向字幕文件添加自定义标签或文本，以将其标识为由Lingarr翻译。",
       "addTranslatorInfoDescription": "在字幕开头添加翻译者信息。",
-      "stripAssDrawingCommands": "删除ASS绘图命令：",
       "stripAssDrawingCommandsDescription": "跳过在ASS转换的SRT文件中找到的矢量图形数据（形状、符号）。这些不可翻译且浪费API调用。",
       "cleanSourceAssDrawingsDescription": "另外从原始源字幕文件中删除绘图命令。",
       "subtitleTag": "字幕标签",
       "subtitleTagShort": "短字幕标签",
       "subtitleTagShortDescription": "如果带有主标签的文件名太长，则使用较短标签（例如：\"-ai-\"）。这有助于在文件路径达到系统限制时保留媒体服务器关联。",
-      "cleanupOrphanedSubtitles": "清理孤立字幕",
       "cleanupOrphanedSubtitlesDescription": "当媒体文件升级且文件名更改时自动删除AI翻译的字幕。仅删除带有您配置的字幕标签的文件。",
       "cleanupRequiresTagging": "必须启用字幕标记，自动清理才能识别Lingarr创建的文件。",
       "reconcileOutputs": "协调字幕输出",
@@ -640,7 +638,6 @@
       "subtitleIntegrityValidationEnabled": "验证字幕完整性",
       "subtitleIntegrityValidationEnabledDescription": "检查翻译后的字幕是否具有与原始字幕大致相同的行数，以检测部分翻译。",
       "translateSupplementalSubtitlesDescription": "启用后，Lingarr 可以将强制字幕、标识字幕和歌曲轨道作为单独的补充输出进行翻译。主字幕仍仅使用完整对白来源。",
-      "ocrEnabled": "Qiyong bitmap zimu OCR",
       "ocrEnabledDescription": "Shi yong Tesseract OCR jiang Blu-ray PGS zimu zhuanwei huancun SRT wenjian.",
       "ocrAutoQueueDescription": "Meiyou wenben yuan shi, zidonghua hui wei zuijia PGS yuan paidui OCR, bing zai fanyi qian dengdai zhiliang jiancha.",
       "ocrMinQualityScore": "Zuidi OCR zhiliang fenshu",
@@ -927,7 +924,6 @@
     "skipSetup": "跳过设置",
     "back": "返回",
     "next": "下一步",
-    "complete": "完成",
     "instanceCard": {
       "url": "URL",
       "apiKey": "API密钥",
@@ -957,22 +953,9 @@
       "addRadarr": "添加Radarr",
       "addSonarr": "添加Sonarr"
     },
-    "completeStep": {
-      "title": "设置完成！",
-      "radarrInstances": "Radarr实例：",
-      "sonarrInstances": "Sonarr实例：",
-      "translationService": "翻译服务：",
-      "sourceLanguages": "源语言：",
-      "targetLanguages": "目标语言：",
-      "subtitleTagging": "字幕标签：",
-      "ocrEnabled": "OCR 已启用：",
-      "embedMode": "嵌入模式：",
-      "startTranslating": "开始翻译",
-      "goToSettings": "转到设置进行更多配置"
-    },
     "service": {
       "aiServices": "AI服务",
-      "aiServicesDescription": "支持批量翻译以实现经济高效的处理",
+      "aiServicesDescription": "大型语言模型。通常质量最好，也通常收费。",
       "cloudApis": "云API",
       "cloudApisDescription": "使用API密钥的专业翻译服务",
       "freeWebApis": "免费Web API",
@@ -984,33 +967,94 @@
       "sourceDescription": "您想从媒体中翻译什么语言？",
       "targetTitle": "目标语言",
       "targetDescription": "选择您想翻译成的语言。",
-      "autoModeRecommendation": "我们建议保持自动模式开启。Lingarr 将自动检测每个文件的最佳源语言。"
-    },
-    "settings": {
-      "retryTitle": "重试设置",
-      "retryDescription": "配置如何重试失败的翻译。",
-      "parallelTitle": "并行翻译",
-      "parallelDescription": "控制可以同时运行多少个翻译。",
-      "taggingTitle": "字幕标记",
-      "taggingDescription": "标记翻译的字幕，以便在媒体播放器中识别它们。",
-      "retries": "次重试",
-      "concurrent": "并发",
-      "smartDefaultsApplied": "推荐的默认设置已应用。现在可以调整这些关键设置，也可以稍后在设置中更改。",
-      "advancedAvailable": "所有其他设置（批量翻译、重试、格式化、验证）已预配置。稍后可在设置中自定义。"
-    },
-    "integration": {
-      "radarr": "Radarr",
-      "sonarr": "Sonarr",
-      "noRadarrInstances": "尚未添加 Radarr 实例",
-      "addFirstRadarr": "添加您的第一个 Radarr 实例",
-      "noSonarrInstances": "尚未添加 Sonarr 实例",
-      "addFirstSonarr": "添加您的第一个 Sonarr 实例"
+      "needSource": "请至少选择一种源语言。",
+      "needTarget": "请至少选择一种目标语言。",
+      "loadFailed": "无法加载翻译服务的语言列表。"
     },
     "welcome": {
-      "title": "欢迎使用 Lingarr",
-      "description": "只需几个步骤即可设置媒体库翻译工作流。连接 Radarr/Sonarr，选择翻译服务，然后开始翻译字幕。",
       "startButton": "开始设置",
-      "skipButton": "暂时跳过"
+      "skipButton": "暂时跳过",
+      "theme": "主题"
+    },
+    "failed": "操作失败，请查看日志。",
+    "steps": {
+      "welcome": {
+        "title": "欢迎使用 Lingarr",
+        "description": "只需几步：连接媒体库、选择翻译服务和语言，并确认一切正常。"
+      },
+      "media": {
+        "title": "连接媒体",
+        "description": "添加 Radarr 和 Sonarr。测试连接不会保存任何内容。"
+      },
+      "files": {
+        "title": "检查文件",
+        "description": "Lingarr 需要能打开视频所在文件夹并在其中保存字幕。"
+      },
+      "provider": {
+        "title": "选择翻译服务",
+        "description": "选择服务，如需密钥请填写，然后发送一行测试文本。"
+      },
+      "languages": {
+        "title": "语言",
+        "description": "从什么语言翻译，以及翻译成哪些语言。"
+      },
+      "output": {
+        "title": "输出文件",
+        "description": "译文保存在哪里，以及 Lingarr 还能读取什么。"
+      },
+      "automation": {
+        "title": "自动化",
+        "description": "新视频是否无需操作即可自动翻译。"
+      },
+      "summary": {
+        "title": "准备好了吗？",
+        "description": "已完成的设置，以及仍需处理的事项。"
+      }
+    },
+    "media": {
+      "incomplete": "请同时填写地址和 API 密钥，或删除该卡片。",
+      "duplicate": "同一地址填写了两次。",
+      "folders": "没有 Radarr 或 Sonarr？请继续，稍后在“设置 → 集成”中添加视频文件夹。"
+    },
+    "files": {
+      "nothing": "尚未添加 Radarr 或 Sonarr，无需检查。",
+      "reading": "正在读取媒体库……可能需要几分钟。",
+      "empty": "尚未从 {service} 读取到任何已下载的视频。",
+      "unreadable": "{total} 个文件夹中有 {count} 个无法打开，例如 {path}",
+      "readOnly": "可以读取视频，但无法在旁边保存字幕。请检查文件夹权限。",
+      "ok": "找到视频：{count}。文件夹可读写。",
+      "mappingHint": "通常是 {service} 和 Lingarr 以不同路径访问同一文件夹。请告诉 Lingarr 两者的对应关系。",
+      "from": "{service} 报告的路径",
+      "to": "Lingarr 中的同一文件夹",
+      "browse": "浏览",
+      "apply": "保存并重新读取",
+      "checkAgain": "重新检查"
+    },
+    "provider": {
+      "test": "发送测试行",
+      "testing": "翻译中……",
+      "noAnswer": "翻译服务没有响应。请检查密钥和地址，再查看日志。"
+    },
+    "output": {
+      "more": "其余选项在“设置 → 字幕”中已有合理默认值。"
+    },
+    "automation": {
+      "label": "自动翻译新视频",
+      "hint": "还会按计划翻译现有缺失的字幕。这会使用翻译服务，可能产生费用。",
+      "webhooks": "立即获知新文件",
+      "webhooksHint": "可选。在 Radarr 或 Sonarr 中打开 Settings → Connect，为 On Import 和 On Upgrade 添加 Webhook，并粘贴地址。",
+      "tasks": "媒体库也会按计划读取。可在“设置 → 任务”中修改时间。"
+    },
+    "summary": {
+      "change": "修改",
+      "noConnections": "尚无 Radarr 或 Sonarr",
+      "noFiles": "尚未读取任何视频",
+      "filesBroken": "部分文件夹无法读写",
+      "untested": "未测试",
+      "tested": "测试行已翻译",
+      "testFailed": "测试失败",
+      "startTranslating": "开始翻译",
+      "finish": "完成"
     }
   },
   "help": {
@@ -1065,20 +1109,6 @@
   },
   "jobs": {
     "noJobsScheduled": "没有计划的任务"
-  },
-  "onboardingSteps": {
-    "connectServices": "连接您的服务",
-    "connectServicesDesc": "连接 Radarr 和 Sonarr 以同步您的媒体库",
-    "chooseService": "选择翻译服务",
-    "chooseServiceDesc": "选择您想要翻译字幕的方式",
-    "configureService": "配置服务",
-    "configureServiceDesc": "设置您的翻译服务凭据",
-    "selectLanguages": "选择语言",
-    "selectLanguagesDesc": "选择翻译的源语言和目标语言",
-    "translationSettings": "翻译设置",
-    "translationSettingsDesc": "配置批量翻译和字幕处理",
-    "setupComplete": "设置完成",
-    "setupCompleteDesc": "您已准备好开始翻译"
   },
   "folders": {
     "folder": "文件夹",
