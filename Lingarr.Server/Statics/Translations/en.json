@@ -422,7 +422,9 @@
     "updateAvailable": "Update {version} is available",
     "waitFewMinutes": "Wait a few minutes for the application to collect your media",
     "delete": "Delete",
-    "details": "Details"
+    "details": "Details",
+    "select": "Select",
+    "parentFolder": "Up one folder"
   },
   "settings": {
     "integrations": {
@@ -612,7 +614,6 @@
       "outputModeMatchSource": "Match source",
       "outputModeSrtOnly": "SRT only",
                     "skipWhenTargetEmbeddedDescription": "When enabled, skip translation if the media file already contains an embedded subtitle track in your target language. This saves API costs and processing time.",
-                    "embedMode": "Subtitle embedding mode:",
                     "embedModeDescription": "Controls whether translated subtitles are written as sidecar files or embedded into the MKV container.",
                     "embedModeAlways": "Always embed in MKV",
                     "embedModeWhenTooLong": "Only when path exceeds limits",
@@ -624,16 +625,13 @@
       "stripSubtitleFormattingDescription": "Enable this option to remove all formatting tags (e.g., italics, bold, color, position) from (SRT) subtitles, resulting in plain text subtitles.",
       "removeLanguageTagDescription": "Remove language tags (e.g., \".en.\") from file names.",
       "maxBatchSize": "Maximum batch size",
-      "useSubtitleTagging": "Use subtitle tagging",
       "useSubtitleTaggingDescription": "Add a custom tag or text to the subtitle file to identify it as translated by Lingarr.",
       "addTranslatorInfoDescription": "Add translator info at the beginning of subtitles.",
-      "stripAssDrawingCommands": "Remove ASS drawing commands:",
       "stripAssDrawingCommandsDescription": "Skip vector graphics data (shapes, signs) found in ASS-converted SRT files. These are untranslatable and waste API calls.",
       "cleanSourceAssDrawingsDescription": "Additionally remove drawing commands from the original source subtitle file.",
       "subtitleTag": "Subtitle tag",
       "subtitleTagShort": "Short Subtitle Tag",
       "subtitleTagShortDescription": "A shorter tag to use if the filename with the main tag is too long (e.g. \"-ai-\"). This helps preserve media server association when the file path hits system limits.",
-      "cleanupOrphanedSubtitles": "Cleanup Orphaned Subtitles",
       "cleanupOrphanedSubtitlesDescription": "Automatically delete AI-translated subtitles when media files are upgraded and the filename changes. Only removes files with your configured subtitle tag.",
       "cleanupRequiresTagging": "Subtitle tagging must be enabled for automatic cleanup to identify Lingarr-created files.",
       "reconcileOutputs": "Reconcile subtitle outputs",
@@ -642,7 +640,6 @@
       "recreateAllOutputsDescription": "Re-run translations for your whole library using the current output mode. This uses translation providers again, only replaces Lingarr-managed subtitle files, and leaves manual subtitles untouched.",
       "subtitleIntegrityValidationEnabled": "Validate Subtitle Integrity",
       "subtitleIntegrityValidationEnabledDescription": "Check if the translated subtitle has roughly the same number of lines as the original to detect partial translations.",
-      "ocrEnabled": "Enable bitmap subtitle OCR",
       "ocrEnabledDescription": "Allow Blu-ray PGS subtitles to be converted to cached SRT files with Tesseract OCR.",
       "ocrAutoQueueDescription": "When no text source exists, automation queues OCR for the best supported PGS source and waits for quality checks before translating.",
       "ocrMinQualityScore": "Minimum OCR quality score",
@@ -929,7 +926,6 @@
     "skipSetup": "Skip Setup",
     "back": "Back",
     "next": "Next",
-    "complete": "Complete",
     "instanceCard": {
       "url": "URL",
       "apiKey": "API Key",
@@ -959,22 +955,9 @@
       "addRadarr": "Add Radarr",
       "addSonarr": "Add Sonarr"
     },
-    "completeStep": {
-      "title": "Setup Complete!",
-      "radarrInstances": "Radarr instances:",
-      "sonarrInstances": "Sonarr instances:",
-      "translationService": "Translation service:",
-      "sourceLanguages": "Source languages:",
-      "targetLanguages": "Target languages:",
-      "subtitleTagging": "Subtitle tagging:",
-      "ocrEnabled": "OCR enabled:",
-      "embedMode": "Embedding mode:",
-      "startTranslating": "Start Translating",
-      "goToSettings": "Go to Settings for more configuration"
-    },
     "service": {
       "aiServices": "AI Services",
-      "aiServicesDescription": "Support batch translation for cost-effective processing",
+      "aiServicesDescription": "Large language models. Usually the best quality, and usually paid.",
       "cloudApis": "Cloud APIs",
       "cloudApisDescription": "Professional translation services with API keys",
       "freeWebApis": "Free Web APIs",
@@ -986,33 +969,94 @@
       "sourceDescription": "What language would you like to translate from your media?",
       "targetTitle": "Target Languages",
       "targetDescription": "Select the languages you want to translate to.",
-      "autoModeRecommendation": "We recommend leaving auto mode enabled. Lingarr will detect the best source language for each file automatically."
-    },
-    "settings": {
-      "retryTitle": "Retry Settings",
-      "retryDescription": "Configure how failed translations are retried.",
-      "parallelTitle": "Parallel Translations",
-      "parallelDescription": "Control how many translations can run simultaneously.",
-      "taggingTitle": "Subtitle Tagging",
-      "taggingDescription": "Tag translated subtitles to identify them in your media player.",
-      "retries": "retries",
-      "concurrent": "concurrent",
-      "smartDefaultsApplied": "Recommended defaults have been applied. Adjust these key settings now or change them later in Settings.",
-      "advancedAvailable": "All other settings (batch translation, retries, formatting, validation) are pre-configured. Customize them later in Settings."
-    },
-    "integration": {
-      "radarr": "Radarr",
-      "sonarr": "Sonarr",
-      "noRadarrInstances": "No Radarr instances added yet",
-      "addFirstRadarr": "Add your first Radarr instance",
-      "noSonarrInstances": "No Sonarr instances added yet",
-      "addFirstSonarr": "Add your first Sonarr instance"
+      "needSource": "Pick at least one language to translate from.",
+      "needTarget": "Pick at least one language to translate into.",
+      "loadFailed": "The translator’s language list could not be loaded."
     },
     "welcome": {
-      "title": "Welcome to Lingarr",
-      "description": "Set up your media library translation workflow in just a few steps. Connect your Radarr/Sonarr, choose a translation service, and start translating subtitles.",
       "startButton": "Start Setup",
-      "skipButton": "Skip for now"
+      "skipButton": "Skip for now",
+      "theme": "Theme"
+    },
+    "failed": "That did not work. See the logs.",
+    "steps": {
+      "welcome": {
+        "title": "Welcome to Lingarr",
+        "description": "A few short steps: connect your library, pick a translator and your languages, and check that it all works."
+      },
+      "media": {
+        "title": "Connect your media",
+        "description": "Add Radarr and Sonarr. Testing a connection saves nothing."
+      },
+      "files": {
+        "title": "Check your files",
+        "description": "Lingarr needs to open your videos’ folders and save subtitles in them."
+      },
+      "provider": {
+        "title": "Choose a translator",
+        "description": "Pick a service, enter its key if it needs one, and send it a test line."
+      },
+      "languages": {
+        "title": "Languages",
+        "description": "What to translate from, and into which languages."
+      },
+      "output": {
+        "title": "Output files",
+        "description": "Where translations go and what else Lingarr may read."
+      },
+      "automation": {
+        "title": "Automation",
+        "description": "Whether new videos are translated without you asking."
+      },
+      "summary": {
+        "title": "Ready?",
+        "description": "What is set up, and what still needs attention."
+      }
+    },
+    "media": {
+      "incomplete": "Fill in both the address and the API key, or remove the card.",
+      "duplicate": "The same address is entered twice.",
+      "folders": "No Radarr or Sonarr? Continue, and add folders of videos later under Settings → Integrations."
+    },
+    "files": {
+      "nothing": "No Radarr or Sonarr was added, so there is nothing to check.",
+      "reading": "Reading your library… This can take a few minutes.",
+      "empty": "No downloaded videos have been read from {service} yet.",
+      "unreadable": "{count} of {total} folders cannot be opened, for example {path}",
+      "readOnly": "The videos can be read, but no subtitles can be saved next to them. Check the folder permissions.",
+      "ok": "Videos found: {count}. Their folders can be read and written.",
+      "mappingHint": "Usually {service} and Lingarr see the same folder under different paths. Tell Lingarr which is which.",
+      "from": "Path as {service} reports it",
+      "to": "The same folder inside Lingarr",
+      "browse": "Browse",
+      "apply": "Save and read again",
+      "checkAgain": "Check again"
+    },
+    "provider": {
+      "test": "Send a test line",
+      "testing": "Translating…",
+      "noAnswer": "The translator did not answer. Check the key and address, then the logs."
+    },
+    "output": {
+      "more": "Everything else has sensible defaults under Settings → Subtitle."
+    },
+    "automation": {
+      "label": "Translate new videos automatically",
+      "hint": "Also translates what is already missing, on a schedule. This uses your translator, which may cost money.",
+      "webhooks": "Hear about new files at once",
+      "webhooksHint": "Optional. In Radarr or Sonarr open Settings → Connect, add a Webhook for On Import and On Upgrade, and paste the address.",
+      "tasks": "Libraries are also read on a schedule. Change the times under Settings → Tasks."
+    },
+    "summary": {
+      "change": "Change",
+      "noConnections": "No Radarr or Sonarr yet",
+      "noFiles": "No videos read yet",
+      "filesBroken": "Some folders cannot be read or written",
+      "untested": "not tested",
+      "tested": "test line translated",
+      "testFailed": "test failed",
+      "startTranslating": "Start translating",
+      "finish": "Finish"
     }
   },
   "help": {
@@ -1067,20 +1111,6 @@
   },
   "jobs": {
     "noJobsScheduled": "No jobs scheduled"
-  },
-  "onboardingSteps": {
-    "connectServices": "Connect Your Services",
-    "connectServicesDesc": "Connect Radarr and Sonarr to sync your media library",
-    "chooseService": "Choose Translation Service",
-    "chooseServiceDesc": "Select how you want subtitles translated",
-    "configureService": "Configure Service",
-    "configureServiceDesc": "Set up your translation service credentials",
-    "selectLanguages": "Select Languages",
-    "selectLanguagesDesc": "Choose source and target languages for translation",
-    "translationSettings": "Translation Settings",
-    "translationSettingsDesc": "Configure batch translation and subtitle processing",
-    "setupComplete": "Setup Complete",
-    "setupCompleteDesc": "You're ready to start translating"
   },
   "folders": {
     "folder": "Folder",

@@ -1,10 +1,10 @@
 <template>
     <div
         :class="[
-            'border-secondary/40 flex items-center justify-between gap-4 border-b py-3 last:border-b-0',
+            'border-secondary/40 flex flex-wrap items-center gap-x-4 gap-y-2 border-b py-3 last:border-b-0',
             nested ? 'ml-6' : ''
         ]">
-        <div class="min-w-0 flex-1">
+        <div class="min-w-0 flex-1 basis-52">
             <span class="text-primary-content block text-sm leading-snug font-semibold">
                 {{ label }}
             </span>
@@ -18,7 +18,8 @@
                 <p class="mt-1">{{ details }}</p>
             </details>
         </div>
-        <div class="flex shrink-0 items-center gap-2">
+        <!-- Wraps under the label rather than squeezing it. -->
+        <div class="ml-auto flex max-w-full items-center gap-2">
             <slot></slot>
         </div>
     </div>

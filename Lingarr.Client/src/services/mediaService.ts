@@ -102,6 +102,9 @@ const service = (http: AxiosStatic, resource = '/api/media'): IMediaService => (
                 })
         })
     },
+    async access() {
+        return (await http.get(`${resource}/access`)).data
+    },
     integrityCheck<T>(mediaType: MediaType, id: number): Promise<T> {
         return new Promise((resolve, reject) => {
             http.post(`${resource}/integrity-check`, {

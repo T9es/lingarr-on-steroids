@@ -1,7 +1,8 @@
 <template>
     <div ref="containerRef" class="relative w-full sm:w-[340px]">
-        <div
-            class="border-field hover:bg-secondary/50 flex min-h-[228px] cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 text-center transition-colors"
+        <button
+            type="button"
+            class="border-field hover:bg-secondary/50 flex min-h-[228px] w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 text-center transition-colors"
             :style="tileStyle"
             @click="handleClick">
             <component :is="displayIcon" class="text-primary-content mb-3 h-9 w-9" />
@@ -15,7 +16,7 @@
                         : translate('onboarding.addInstance.addSonarr')
                 }}
             </span>
-        </div>
+        </button>
 
         <!-- Dropdown Menu -->
         <Transition

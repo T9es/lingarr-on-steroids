@@ -28,10 +28,6 @@
                 </div>
 
                 <div class="min-w-0 flex-1 space-y-1">
-                    <p
-                        class="text-secondary-content text-xs font-semibold tracking-[0.18em] uppercase">
-                        {{ translate('onboardingSteps.configureService') }}
-                    </p>
                     <h3 class="text-primary-content text-lg font-semibold sm:text-xl">
                         {{
                             translate('onboarding.service.configureSelected', {
@@ -102,7 +98,7 @@ const serviceName = computed(() => {
     }
 
     const nameKey = nameKeys[serviceType.value]
-    return nameKey ? translate(nameKey) : translate('onboardingSteps.configureService')
+    return nameKey ? translate(nameKey) : serviceType.value
 })
 
 const serviceConfigComponent = computed(() => {

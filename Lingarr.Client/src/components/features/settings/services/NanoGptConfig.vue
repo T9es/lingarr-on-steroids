@@ -66,20 +66,12 @@
             {{ translate('settings.services.nanoGptStructuredOutputWarning') }}
         </div>
 
-        <p class="text-secondary-content text-sm leading-6">
-            {{ translate('settings.services.batchSupportAvailable') }}
-            <a
-                class="text-accent cursor-pointer underline transition hover:brightness-125"
-                @click="router.push({ name: 'subtitle-settings' })">
-                {{ translate('settings.services.batchSupportLink') }}
-            </a>
-        </p>
+        <BatchSupportNote />
     </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue'
-import { useRouter } from 'vue-router'
 import InputComponent from '@/components/common/InputComponent.vue'
 import SelectComponent from '@/components/common/SelectComponent.vue'
 import ToggleButton from '@/components/common/ToggleButton.vue'
@@ -87,12 +79,12 @@ import { useSettingStore } from '@/store/setting'
 import { SETTINGS, type SelectComponentExpose } from '@/ts'
 import { useModelOptions } from '@/composables/useModelOptions'
 import { useI18n } from '@/plugins/i18n'
+import BatchSupportNote from '@/components/features/settings/services/BatchSupportNote.vue'
 
 const { translate } = useI18n()
 const settingsStore = useSettingStore()
 const selectRef = useTemplateRef<SelectComponentExpose>('selectRef')
 const { options, errorMessage, loadOptions } = useModelOptions(selectRef)
-const router = useRouter()
 const emit = defineEmits(['save'])
 
 const apiKeyIsValid = ref(false)

@@ -422,7 +422,9 @@
     "updateAvailable": "Dostępna aktualizacja {version}",
     "waitFewMinutes": "Poczekaj kilka minut, aż aplikacja zbierze Twoje media",
     "delete": "Usuń",
-    "details": "Szczegóły"
+    "details": "Szczegóły",
+    "select": "Wybierz",
+    "parentFolder": "Folder wyżej"
   },
   "settings": {
     "integrations": {
@@ -611,7 +613,6 @@
       "outputModeMatchSource": "Dopasuj do źródła",
       "outputModeSrtOnly": "Tylko SRT",
                     "skipWhenTargetEmbeddedDescription": "Gdy włączone, pomiń tłumaczenie, jeśli plik multimedialny już zawiera osadzoną ścieżkę napisów w Twoim języku docelowym. To oszczędza koszty API i czas przetwarzania.",
-                    "embedMode": "Tryb osadzania napisów:",
                     "embedModeDescription": "Określa, czy przetłumaczone napisy są zapisywane jako pliki boczne, czy osadzane w kontenerze MKV.",
                     "embedModeAlways": "Zawsze osadzaj w MKV",
                     "embedModeWhenTooLong": "Tylko gdy ścieżka przekracza limity",
@@ -621,16 +622,13 @@
       "stripSubtitleFormattingDescription": "Włącz tę opcję, aby usunąć wszystkie tagi formatowania (np. kursywa, pogrubienie, kolor, pozycja) z napisów (SRT), co skutkuje napisami w zwykłym tekście.",
       "removeLanguageTagDescription": "Usuń tagi językowe (np. \".en.\") z nazw plików.",
       "maxBatchSize": "Maksymalny rozmiar partii",
-      "useSubtitleTagging": "Użyj tagowania napisów",
       "useSubtitleTaggingDescription": "Dodaj niestandardowy tag lub tekst do pliku napisów, aby zidentyfikować go jako przetłumaczony przez Lingarr.",
       "addTranslatorInfoDescription": "Dodaj informacje o tłumaczu na początku napisów.",
-      "stripAssDrawingCommands": "Usuń polecenia rysowania ASS:",
       "stripAssDrawingCommandsDescription": "Pomiń dane grafiki wektorowej (kształty, znaki) znalezione w plikach SRT przekonwertowanych z ASS. Są one nieprzetłumaczalne i marnują wywołania API.",
       "cleanSourceAssDrawingsDescription": "Dodatkowo usuń polecenia rysowania z oryginalnego źródłowego pliku napisów.",
       "subtitleTag": "Tag napisów",
       "subtitleTagShort": "Krótki tag napisów",
       "subtitleTagShortDescription": "Krótszy tag do użycia, jeśli nazwa pliku z głównym tagiem jest zbyt długa (np. \"-ai-\"). To pomaga zachować skojarzenie serwera multimedialnego, gdy ścieżka pliku osiąga limity systemowe.",
-      "cleanupOrphanedSubtitles": "Wyczyść osierocone napisy",
       "cleanupOrphanedSubtitlesDescription": "Automatycznie usuń napisy przetłumaczone przez AI, gdy pliki multimedialne są aktualizowane i nazwa pliku się zmienia. Usuwa tylko pliki ze skonfigurowanym tagiem napisów.",
       "cleanupRequiresTagging": "Tagowanie napisów musi być włączone, aby automatyczne czyszczenie identyfikowało pliki utworzone przez Lingarr.",
       "reconcileOutputs": "Uzgodnij wyjścia napisów",
@@ -640,7 +638,6 @@
       "subtitleIntegrityValidationEnabled": "Waliduj integralność napisów",
       "subtitleIntegrityValidationEnabledDescription": "Sprawdź, czy przetłumaczone napisy mają z grubsza taką samą liczbę linii jak oryginał, aby wykryć częściowe tłumaczenia.",
       "translateSupplementalSubtitlesDescription": "Po wlaczeniu Lingarr moze tlumaczyc sciezki wymuszone, napisy ekranowe i piosenki jako osobne dodatkowe pliki. Glowne napisy nadal uzywaja wylacznie pelnych zrodel dialogowych.",
-      "ocrEnabled": "Wlacz OCR napisow bitmapowych",
       "ocrEnabledDescription": "Pozwala konwertowac napisy Blu-ray PGS do buforowanych plikow SRT przy uzyciu Tesseract OCR.",
       "ocrAutoQueueDescription": "Gdy nie ma zrodla tekstowego, automatyzacja kolejkuje OCR dla najlepszego obslugiwanego zrodla PGS i czeka na kontrole jakosci przed tlumaczeniem.",
       "ocrMinQualityScore": "Minimalny wynik jakosci OCR",
@@ -927,7 +924,6 @@
     "skipSetup": "Pomiń konfigurację",
     "back": "Wstecz",
     "next": "Dalej",
-    "complete": "Zakończ",
     "instanceCard": {
       "url": "URL",
       "apiKey": "Klucz API",
@@ -957,22 +953,9 @@
       "addRadarr": "Dodaj Radarr",
       "addSonarr": "Dodaj Sonarr"
     },
-    "completeStep": {
-      "title": "Konfiguracja zakończona!",
-      "radarrInstances": "Instancje Radarr:",
-      "sonarrInstances": "Instancje Sonarr:",
-      "translationService": "Usługa tłumaczeń:",
-      "sourceLanguages": "Języki źródłowe:",
-      "targetLanguages": "Języki docelowe:",
-      "subtitleTagging": "Tagowanie napisów:",
-      "ocrEnabled": "OCR włączone:",
-      "embedMode": "Tryb osadzania:",
-      "startTranslating": "Zacznij tłumaczyć",
-      "goToSettings": "Przejdź do ustawień, aby uzyskać więcej konfiguracji"
-    },
     "service": {
       "aiServices": "Usługi AI",
-      "aiServicesDescription": "Obsługa tłumaczeń wsadowych dla opłacalnego przetwarzania",
+      "aiServicesDescription": "Duże modele językowe. Zwykle najlepsza jakość i zwykle płatne.",
       "cloudApis": "API w chmurze",
       "cloudApisDescription": "Profesjonalne usługi tłumaczeń z kluczami API",
       "freeWebApis": "Darmowe API webowe",
@@ -984,33 +967,94 @@
       "sourceDescription": "Z jakiego języka chcesz tłumaczyć swoje media?",
       "targetTitle": "Języki docelowe",
       "targetDescription": "Wybierz języki, na które chcesz tłumaczyć.",
-      "autoModeRecommendation": "Zalecamy pozostawienie trybu automatycznego włączonego. Lingarr automatycznie wykryje najlepszy język źródłowy dla każdego pliku."
-    },
-    "settings": {
-      "retryTitle": "Ustawienia ponownych prób",
-      "retryDescription": "Skonfiguruj, jak nieudane tłumaczenia są ponawiane.",
-      "parallelTitle": "Równoległe tłumaczenia",
-      "parallelDescription": "Kontroluj, ile tłumaczeń może działać jednocześnie.",
-      "taggingTitle": "Tagowanie napisów",
-      "taggingDescription": "Oznacz przetłumaczone napisy, aby zidentyfikować je w odtwarzaczu multimedialnym.",
-      "retries": "prób",
-      "concurrent": "jednoczesnych",
-      "smartDefaultsApplied": "Zastosowano zalecane wartosci domyslne. Dostosuj te kluczowe ustawienia teraz lub zmien je pozniej w Ustawieniach.",
-      "advancedAvailable": "Wszystkie pozostale ustawienia (tlumaczenie wsadowe, powtorzenia, formatowanie, walidacja) sa wstepnie skonfigurowane. Dostosuj je pozniej w Ustawieniach."
-    },
-    "integration": {
-      "radarr": "Radarr",
-      "sonarr": "Sonarr",
-      "noRadarrInstances": "Nie dodano jeszcze ?adnych instancji Radarr",
-      "addFirstRadarr": "Dodaj swoj? pierwsz? instancj? Radarr",
-      "noSonarrInstances": "Nie dodano jeszcze ?adnych instancji Sonarr",
-      "addFirstSonarr": "Dodaj swoj? pierwsz? instancj? Sonarr"
+      "needSource": "Wybierz co najmniej jeden język źródłowy.",
+      "needTarget": "Wybierz co najmniej jeden język docelowy.",
+      "loadFailed": "Nie udało się wczytać listy języków tłumacza."
     },
     "welcome": {
-      "title": "Witaj w Lingarr",
-      "description": "Skonfiguruj workflow tłumaczenia biblioteki multimediów w kilku prostych krokach. Połącz Radarr/Sonarr, wybierz usługę tłumaczenia i zacznij tłumaczyć napisy.",
       "startButton": "Rozpocznij konfigurację",
-      "skipButton": "Pomiń na razie"
+      "skipButton": "Pomiń na razie",
+      "theme": "Motyw"
+    },
+    "failed": "Nie udało się. Zajrzyj do logów.",
+    "steps": {
+      "welcome": {
+        "title": "Witaj w Lingarr",
+        "description": "Kilka krótkich kroków: podłącz bibliotekę, wybierz tłumacza i języki, a potem sprawdź, czy wszystko działa."
+      },
+      "media": {
+        "title": "Podłącz multimedia",
+        "description": "Dodaj Radarr i Sonarr. Test połączenia niczego nie zapisuje."
+      },
+      "files": {
+        "title": "Sprawdź pliki",
+        "description": "Lingarr musi otwierać foldery z filmami i zapisywać w nich napisy."
+      },
+      "provider": {
+        "title": "Wybierz tłumacza",
+        "description": "Wybierz usługę, podaj klucz, jeśli jest potrzebny, i wyślij linię testową."
+      },
+      "languages": {
+        "title": "Języki",
+        "description": "Z jakiego języka tłumaczyć i na jakie."
+      },
+      "output": {
+        "title": "Pliki wyjściowe",
+        "description": "Gdzie trafiają tłumaczenia i co jeszcze Lingarr może czytać."
+      },
+      "automation": {
+        "title": "Automatyzacja",
+        "description": "Czy nowe filmy mają być tłumaczone bez proszenia."
+      },
+      "summary": {
+        "title": "Gotowe?",
+        "description": "Co jest ustawione i co jeszcze wymaga uwagi."
+      }
+    },
+    "media": {
+      "incomplete": "Uzupełnij adres i klucz API albo usuń kartę.",
+      "duplicate": "Ten sam adres wpisano dwukrotnie.",
+      "folders": "Bez Radarr i Sonarr? Przejdź dalej, a foldery z filmami dodasz później w Ustawienia → Integracje."
+    },
+    "files": {
+      "nothing": "Nie dodano Radarr ani Sonarr, więc nie ma czego sprawdzać.",
+      "reading": "Odczytywanie biblioteki… To może potrwać kilka minut.",
+      "empty": "Nie odczytano jeszcze żadnych pobranych filmów z {service}.",
+      "unreadable": "Nie można otworzyć {count} z {total} folderów, na przykład {path}",
+      "readOnly": "Filmy można czytać, ale nie da się obok nich zapisać napisów. Sprawdź uprawnienia folderu.",
+      "ok": "Znalezione filmy: {count}. Foldery można czytać i zapisywać.",
+      "mappingHint": "Zwykle {service} i Lingarr widzą ten sam folder pod różnymi ścieżkami. Wskaż, która odpowiada której.",
+      "from": "Ścieżka podawana przez {service}",
+      "to": "Ten sam folder w Lingarr",
+      "browse": "Przeglądaj",
+      "apply": "Zapisz i odczytaj ponownie",
+      "checkAgain": "Sprawdź ponownie"
+    },
+    "provider": {
+      "test": "Wyślij linię testową",
+      "testing": "Tłumaczenie…",
+      "noAnswer": "Tłumacz nie odpowiedział. Sprawdź klucz i adres, a potem logi."
+    },
+    "output": {
+      "more": "Reszta ma rozsądne ustawienia domyślne w Ustawienia → Napisy."
+    },
+    "automation": {
+      "label": "Automatycznie tłumacz nowe filmy",
+      "hint": "Według harmonogramu tłumaczy też to, czego już brakuje. Używa tłumacza i może kosztować.",
+      "webhooks": "Dowiaduj się o nowych plikach od razu",
+      "webhooksHint": "Opcjonalnie. W Radarr lub Sonarr otwórz Settings → Connect, dodaj Webhook dla On Import i On Upgrade i wklej adres.",
+      "tasks": "Biblioteki są też odczytywane według harmonogramu. Godziny zmienisz w Ustawienia → Zadania."
+    },
+    "summary": {
+      "change": "Zmień",
+      "noConnections": "Brak Radarr i Sonarr",
+      "noFiles": "Nie odczytano jeszcze filmów",
+      "filesBroken": "Części folderów nie można czytać lub zapisać",
+      "untested": "nie przetestowano",
+      "tested": "linia testowa przetłumaczona",
+      "testFailed": "test nieudany",
+      "startTranslating": "Rozpocznij tłumaczenie",
+      "finish": "Zakończ"
     }
   },
   "help": {
@@ -1065,20 +1109,6 @@
   },
   "jobs": {
     "noJobsScheduled": "Brak zaplanowanych zadań"
-  },
-  "onboardingSteps": {
-    "connectServices": "Połącz swoje usługi",
-    "connectServicesDesc": "Połącz Radarr i Sonarr, aby zsynchronizować bibliotekę multimediów",
-    "chooseService": "Wybierz usługę tłumaczenia",
-    "chooseServiceDesc": "Wybierz, jak chcesz tłumaczyć napisy",
-    "configureService": "Skonfiguruj usługę",
-    "configureServiceDesc": "Skonfiguruj poświadczenia usługi tłumaczenia",
-    "selectLanguages": "Wybierz języki",
-    "selectLanguagesDesc": "Wybierz języki źródłowe i docelowe do tłumaczenia",
-    "translationSettings": "Ustawienia tłumaczenia",
-    "translationSettingsDesc": "Skonfiguruj tłaczenie wsadowe i przetwarzanie napisów",
-    "setupComplete": "Konfiguracja zakończona",
-    "setupCompleteDesc": "Możesz zacząć tłumaczyć"
   },
   "folders": {
     "folder": "Folder",

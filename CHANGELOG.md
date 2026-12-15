@@ -11,6 +11,10 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
 ### Changed
 
+- **Setup** is eight steps that check as they go: connections are tested without saving, a new
+  **Check your files** step finds folders Lingarr cannot open or write and maps the path for you, the
+  translator gets a test line, and the last step summarises what still needs attention. It also covers
+  automation and webhooks, and can be run again without losing what is configured.
 - **Upload** is its own page in the sidebar: pick a language, drop files, press translate. It replaces
   the Upload Workspace tab under Translations and its settings tab, whose options are now behind
   **Upload settings** on the page. It is translated into all seven languages.
@@ -37,6 +41,7 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
 ### Fixed
 
+- **LibreTranslate** languages are read from your configured server instead of libretranslate.com.
 - A video without a text subtitle track no longer stops the rest of its upload batch from starting.
 - Renaming an upload batch or changing its language no longer resets per-file choices about adding the
   subtitle into the video.

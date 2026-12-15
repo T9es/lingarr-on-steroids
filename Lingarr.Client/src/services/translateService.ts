@@ -75,6 +75,10 @@ const service = (http: AxiosStatic, resource = '/api/translate'): ITranslateServ
                 })
         })
     },
+    async translateLine(subtitleLine: string, sourceLanguage: string, targetLanguage: string) {
+        const request = { subtitleLine, sourceLanguage, targetLanguage }
+        return (await http.post(`${resource}/line`, request)).data
+    },
     getModels<T>(): Promise<T> {
         return new Promise((resolve, reject) => {
             http.get(`${resource}/models`)
