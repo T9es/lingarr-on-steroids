@@ -87,6 +87,7 @@ export interface IBlockedMediaService {
         page?: number
         pageSize?: number
         state?: string
+        searchQuery?: string
     }): Promise<IBlockedMediaPage>
     recheck(mediaType: 'movie' | 'episode', mediaId: number): Promise<IBlockedMediaRecheckResult>
 }

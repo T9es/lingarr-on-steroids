@@ -48,6 +48,7 @@ public class BlockedMediaService : IBlockedMediaService
         int page = 1,
         int pageSize = DefaultPageSize,
         TranslationState? state = null,
+        string? searchQuery = null,
         CancellationToken cancellationToken = default)
     {
         var ocrMinimumQualityScore = await GetOcrMinimumQualityScoreAsync(cancellationToken);
@@ -86,15 +87,23 @@ public class BlockedMediaService : IBlockedMediaService
             e.LastSubtitleCheckAt,
             ocrMinimumQualityScore)));
 
-        await PopulateFailureMessagesAsync(items, cancellationToken);
-
         var countsByState = items
             .GroupBy(item => item.TranslationState.ToString())
             .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
 
-        var filteredItems = state.HasValue
-            ? items.Where(item => item.TranslationState == state.Value)
-            : items;
+        IEnumerable<BlockedMediaItemResponse> filteredItems = items;
+
+        if (state.HasValue)
+        {
+            filteredItems = filteredItems.Where(item => item.TranslationState == state.Value);
+        }
+
+        var trimmedSearch = searchQuery?.Trim();
+        if (!string.IsNullOrEmpty(trimmedSearch))
+        {
+            filteredItems = filteredItems.Where(item =>
+                item.Title.Contains(trimmedSearch, StringComparison.OrdinalIgnoreCase));
+        }
 
         var orderedItems = filteredItems
             .OrderBy(item => StateRank(item.TranslationState))
@@ -103,7 +112,9 @@ public class BlockedMediaService : IBlockedMediaService
             .ThenBy(item => item.MediaId)
             .ToList();
 
-        return BuildPage(orderedItems, countsByState, page, pageSize);
+        var result = BuildPage(orderedItems, countsByState, page, pageSize);
+        await PopulateFailureMessagesAsync(result.Items.ToList(), cancellationToken);
+        return result;
     }
 
     /// <inheritdoc />
