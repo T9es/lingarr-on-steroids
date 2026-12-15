@@ -140,8 +140,6 @@ public class StartupService : IHostedService
             // Validation
             { SettingKeys.SubtitleValidation.ValidateSubtitles, "false" },
             { SettingKeys.SubtitleValidation.IntegrityValidationEnabled, "false" },
-            { SettingKeys.SubtitleValidation.BulkIntegrityAutoQueue, "false" },
-            { SettingKeys.SubtitleValidation.BulkIntegrityMaxAutoQueuePerRun, "25" },
             { SettingKeys.SubtitleValidation.MaxFileSizeBytes, "1048576" },
             { SettingKeys.SubtitleValidation.MaxSubtitleLength, "500" },
             { SettingKeys.SubtitleValidation.MinSubtitleLength, "2" },

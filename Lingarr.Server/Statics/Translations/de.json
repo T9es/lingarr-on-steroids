@@ -361,11 +361,9 @@
       "languageDetection": "Spracherkennung",
       "subtitleLanguageCheck": "Untertitel-Sprachprüfung",
       "subtitleOcr": "Untertitel-OCR",
-      "bulkIntegrityCheck": "Massen-Integritätsprüfung",
       "verifyAssIntegrity": "ASS-Integritätsprüfung",
-      "subtitleTypeValidation": "Untertitel-Typ-Validierung",
-      "subtitleQualityAudit": "Untertitel-Qualitätsprüfung",
-      "webhook": "Webhook-Verarbeitung"
+      "webhook": "Webhook-Verarbeitung",
+      "libraryCheck": "Bibliotheksprüfung"
     }
   },
   "common": {
@@ -423,7 +421,8 @@
     "unsavedChanges": "Sie haben ungespeicherte Änderungen",
     "updateAvailable": "Update {version} ist verfügbar",
     "waitFewMinutes": "Warten Sie ein paar Minuten, bis die Anwendung Ihre Medien gesammelt hat",
-    "delete": "Löschen"
+    "delete": "Löschen",
+    "details": "Details"
   },
   "settings": {
     "integrations": {
@@ -599,15 +598,11 @@
       "repairContextRadiusDescription": "Anzahl der umgebenden Zeilen, die mit jeder fehlgeschlagenen Zeile für bessere Übersetzungsqualität einbezogen werden (nur verzögerter Modus).",
       "repairMaxRetries": "Reparatur-Wiederholungen:",
       "repairMaxRetriesDescription": "Wie oft den Reparatur-Batch erneut versuchen, wenn er fehlschlägt (nur verzögerter Modus).",
-      "enablePostTranslationQualityGate": "Qualitätskontrolle nach Übersetzung:",
       "enablePostTranslationQualityGateDescription": "Wenn aktiviert, blockieren Fehler bei der Qualitätsprüfung die Veröffentlichung. Wenn deaktiviert, wird nur eine Warnung protokolliert und die Übersetzung trotzdem veröffentlicht."
     },
     "subtitle": {
       "title": "Untertitel",
-      "description": "Konfigurieren Sie, wie Untertitel bereinigt und getimet werden, um Überlappungen zu verhindern und unerwünschte Formatierungen zu entfernen.",
-      "ignoreCaptions": "Übersetzung überspringen, wenn Untertitel mit Beschriftungs-Tags existieren:",
       "ignoreCaptionsDescription": "Übersetzung überspringen, wenn ein Ziel-Untertitel mit Beschriftungen wie Hörgeschädigt oder Erzwungen bereits existiert.",
-      "keepAssSsaWithSrt": "Zusätzlich reine SRT für ASS/SSA erstellen:",
       "keepAssSsaWithSrtDescription": "Wenn aktiviert, behalten übersetzte ASS/SSA-Untertitel ihr Originalformat und erzeugen zusätzlich eine reine SRT-Sidecar-Datei. SRT-Quellen erzeugen weiterhin nur eine SRT.",
       "outputMode": "ASS/SSA-SRT-Sidecar:",
       "outputModeDescription": "Wenn aktiviert, behalten übersetzte ASS/SSA-Untertitel ihr Originalformat und erzeugen zusätzlich eine reine SRT-Sidecar-Datei. SRT-Quellen erzeugen weiterhin nur eine SRT.",
@@ -615,29 +610,22 @@
       "outputModeBoth": "ASS + SRT",
       "outputModeMatchSource": "Quelle übernehmen",
       "outputModeSrtOnly": "Nur SRT",
-      "skipWhenTargetEmbedded": "Übersetzung überspringen, wenn Zielsprache bereits eingebettet ist:",
                     "skipWhenTargetEmbeddedDescription": "Wenn aktiviert, Übersetzung überspringen, wenn die Mediendatei bereits eine eingebettete Untertitelspur in Ihrer Zielsprache enthält. Dies spart API-Kosten und Verarbeitungszeit.",
                     "embedMode": "Untertitel-Einbettungsmodus:",
                     "embedModeDescription": "Legt fest, ob übersetzte Untertitel als Sidecar-Dateien geschrieben oder in den MKV-Container eingebettet werden.",
                     "embedModeAlways": "Immer in MKV einbetten",
                     "embedModeWhenTooLong": "Nur wenn Pfad Grenzen überschreitet",
                     "embedModeNever": "Nie einbetten (Sidecar-Dateien)",
-                    "detectUnknownLanguages": "Unbekannte Untertitelsprachen erkennen:",
                     "detectUnknownLanguagesDescription": "KI verwenden, um die Sprache von eingebetteten Untertitelspuren ohne Sprachkennzeichnung automatisch zu erkennen. Erkannte Sprachen werden für die Quellauswahl in der Datenbank gespeichert.",
-                    "fixOverlappingSubtitles": "Überlappende Untertitel korrigieren:",
       "fixOverlappingSubtitlesDescription": "Löst automatisch überlappende Untertitel durch Anpassung der Zeitsteuerung des vorherigen, aktuellen und nächsten Untertitels basierend auf der Textlänge.",
-      "stripSubtitleFormatting": "Untertitel-Formatierung entfernen:",
       "stripSubtitleFormattingDescription": "Aktivieren Sie diese Option, um alle Formatierungs-Tags (z.B. Kursiv, Fett, Farbe, Position) aus (SRT) Untertiteln zu entfernen, was zu reinen Text-Untertiteln führt.",
-      "removeLanguageTag": "Sprach-Tag entfernen",
       "removeLanguageTagDescription": "Sprach-Tags (z.B. \".en.\") aus Dateinamen entfernen.",
       "maxBatchSize": "Maximale Batch-Größe",
       "useSubtitleTagging": "Untertitel-Tagging verwenden",
       "useSubtitleTaggingDescription": "Fügen Sie ein benutzerdefiniertes Tag oder Text zur Untertiteldatei hinzu, um sie als von Lingarr übersetzt zu identifizieren.",
-      "addTranslatorInfo": "Übersetzer-Info hinzufügen",
       "addTranslatorInfoDescription": "Übersetzer-Info am Anfang der Untertitel hinzufügen.",
       "stripAssDrawingCommands": "ASS-Zeichenbefehle entfernen:",
       "stripAssDrawingCommandsDescription": "Vektorgrafikdaten (Formen, Zeichen) überspringen, die in ASS-konvertierten SRT-Dateien gefunden wurden. Diese sind nicht übersetzbar und verschwenden API-Aufrufe.",
-      "cleanSourceAssDrawings": "Auch Quelldateien bereinigen:",
       "cleanSourceAssDrawingsDescription": "Zusätzlich Zeichenbefehle aus der ursprünglichen Quell-Untertiteldatei entfernen.",
       "subtitleTag": "Untertitel-Tag",
       "subtitleTagShort": "Kurzer Untertitel-Tag",
@@ -651,24 +639,151 @@
       "recreateAllOutputsDescription": "Führe Übersetzungen für die gesamte Bibliothek mit dem aktuellen Ausgabemodus erneut aus. Dabei werden Übersetzungsanbieter erneut verwendet, nur von Lingarr verwaltete Untertitel ersetzt und manuelle Untertitel nicht berührt.",
       "subtitleIntegrityValidationEnabled": "Untertitel-Integrität validieren",
       "subtitleIntegrityValidationEnabledDescription": "Überprüfen, ob der übersetzte Untertitel ungefähr die gleiche Anzahl von Zeilen hat wie das Original, um Teilübersetzungen zu erkennen.",
-      "translateSupplementalSubtitles": "Ergaenzende erzwungene/Schilder-Untertitel uebersetzen:",
       "translateSupplementalSubtitlesDescription": "Wenn aktiviert, kann Lingarr erzwungene, Schilder- und Song-Spuren als separate ergaenzende Ausgaben uebersetzen. Hauptuntertitel verwenden weiterhin nur vollstaendige Dialogquellen.",
       "ocrEnabled": "OCR fuer Bitmap-Untertitel aktivieren",
       "ocrEnabledDescription": "Konvertiert Blu-ray-PGS-Untertitel mit Tesseract OCR in zwischengespeicherte SRT-Dateien.",
-      "ocrAutoQueue": "Automatische OCR fuer reine Bitmap-Medien",
       "ocrAutoQueueDescription": "Wenn keine Textquelle vorhanden ist, stellt die Automatisierung OCR fuer die beste unterstuetzte PGS-Quelle ein und wartet vor der Uebersetzung auf Qualitaetspruefungen.",
       "ocrMinQualityScore": "Minimale OCR-Qualitaetsbewertung",
       "ocrMinQualityScoreDescription": "OCR-Ausgaben unter dieser Bewertung werden bis zur manuellen Freigabe blockiert.",
       "ocrLanguages": "OCR-Sprachmodus",
       "ocrLanguagesDescription": "auto ordnet Untertitelsprachen Tesseract-Sprachen zu. Alternativ kann ein Code wie eng, jpn, fra, spa, deu oder pol eingegeben werden.",
-      "ocrTranslationPrompt": "OCR-bewussten Uebersetzungsprompt verwenden",
       "ocrTranslationPromptDescription": "Fuegt bei OCR-abgeleiteten Untertiteln konservative OCR-Korrekturhinweise und Medienkontext zu KI-Prompts hinzu.",
-      "groupSourceSelection": "Quellauswahl",
-      "groupOcr": "OCR (Bitmap-Untertitel)",
-      "groupFormatCleaning": "Format & Bereinigung",
-      "groupTagging": "Tagging & Identifikation",
-      "groupOutputEmbedding": "Ausgabe & Einbettung",
-      "groupValidation": "Validierung"
+      "section": {
+        "source": {
+          "name": "Quelle",
+          "question": "Welchen Untertitel übersetzen wir?"
+        },
+        "ocr": {
+          "name": "Gescannt (OCR)",
+          "question": "Wie lesen wir bildbasierte Untertitel?"
+        },
+        "output": {
+          "name": "Ausgabedateien",
+          "question": "Was speichern wir zu deinen Videos?"
+        },
+        "checks": {
+          "name": "Prüfungen",
+          "question": "Welche Untertitel lehnen wir ab?"
+        }
+      },
+      "advanced": "Erweitert",
+      "ocrMinQualityScoreHint": "0 bis 100. Niedrigere Ergebnisse warten auf deine Freigabe.",
+      "ocrLanguagesHint": "auto oder ein Tesseract-Code wie eng.",
+      "option": {
+        "embed": {
+          "label": "Wohin die Übersetzung geschrieben wird",
+          "hint": "Eigene Datei neben dem Video oder in der MKV."
+        },
+        "skipTarget": {
+          "label": "Überspringen, wenn das Video meine Sprache schon hat",
+          "hint": "Eine eingebettete Spur in einer Zielsprache zählt als erledigt."
+        },
+        "skipCaptioned": {
+          "label": "Überspringen, wenn es eine SDH/Forced-Fassung gibt",
+          "hint": "Ein SDH- oder Forced-Untertitel in einer Zielsprache genügt."
+        },
+        "supplemental": {
+          "label": "Auch Spuren für Schilder und Lieder übersetzen",
+          "hint": "Als eigene Dateien neben dem vollständigen Dialog."
+        },
+        "detectLanguage": {
+          "label": "Sprache unbeschrifteter Spuren erraten",
+          "hint": "Fragt deinen Übersetzungsanbieter und verbraucht daher Kontingent."
+        },
+        "stripDrawings": {
+          "label": "Zeichenbefehle weglassen",
+          "hint": "Vektorformen aus ASS-Dateien sind kein Text und werden nicht gesendet."
+        },
+        "cleanSource": {
+          "label": "Auch aus der Quelldatei entfernen",
+          "hint": "Das verändert deine ursprüngliche Untertiteldatei."
+        },
+        "ocr": {
+          "label": "Bildbasierte Untertitel auslesen",
+          "hint": "Wandelt Blu-ray-Untertitel (PGS) per OCR in Text um."
+        },
+        "ocrAuto": {
+          "label": "OCR von selbst starten",
+          "hint": "Wenn ein Video gar keinen Textuntertitel hat."
+        },
+        "ocrPrompt": {
+          "label": "Dem Übersetzer sagen, dass der Text aus OCR stammt",
+          "hint": "Er korrigiert dann offensichtliche Lesefehler beim Übersetzen."
+        },
+        "plainSrt": {
+          "label": "Für ASS-Untertitel zusätzlich eine einfache SRT schreiben",
+          "hint": "Die formatierte Datei bleibt; Player ohne Unterstützung nutzen die SRT."
+        },
+        "stripFormatting": {
+          "label": "Formatierung aus SRT-Ausgaben entfernen",
+          "hint": "Kursiv, Farben und Positionen entfallen."
+        },
+        "cleanupOrphans": {
+          "label": "Alte Übersetzungen nach einem Upgrade löschen",
+          "hint": "Nur Dateien mit deinem Tag."
+        },
+        "tagging": {
+          "label": "Von Lingarr erstellte Dateien kennzeichnen",
+          "hint": "Fügt dem Dateinamen ein Kürzel hinzu, damit Lingarr eigene Dateien erkennt."
+        },
+        "fixOverlaps": {
+          "label": "Überlappende Zeilen korrigieren",
+          "hint": "Verschiebt Zeiten, damit nicht zwei Zeilen gleichzeitig erscheinen."
+        },
+        "translatorInfo": {
+          "label": "Hinweiszeile am Anfang",
+          "hint": "Eine erste Zeile mit dem Dienst, der übersetzt hat."
+        },
+        "removeLanguageTag": {
+          "label": "Sprache nicht in den Dateinamen schreiben",
+          "hint": "Am Dateinamen ist die Sprache dann nicht mehr erkennbar."
+        },
+        "qualityGate": {
+          "label": "Übersetzung nicht speichern, wenn die Prüfung fehlschlägt",
+          "hint": "Aus: wird trotzdem gespeichert und nur protokolliert."
+        },
+        "validation": {
+          "label": "Quelle vor dem Übersetzen prüfen",
+          "hint": "Eine Quelle außerhalb dieser Grenzen wird nicht übersetzt."
+        }
+      },
+      "limit": {
+        "minDuration": {
+          "label": "Kürzeste Anzeigedauer einer Zeile",
+          "hint": "Millisekunden"
+        },
+        "maxDuration": {
+          "label": "Längste Anzeigedauer einer Zeile",
+          "hint": "Sekunden"
+        },
+        "minLength": {
+          "label": "Mindestzahl Zeichen pro Zeile",
+          "hint": "Zeichen"
+        },
+        "maxLength": {
+          "label": "Höchstzahl Zeichen pro Zeile",
+          "hint": "Zeichen"
+        },
+        "maxFileSize": {
+          "label": "Größte Untertiteldatei",
+          "hint": "Bytes ({size})"
+        }
+      },
+      "maintenance": {
+        "title": "Wartung",
+        "description": "Diese Aktionen betreffen die gesamte Bibliothek.",
+        "reconcile": "Abgleichen",
+        "recreate": "Alles neu erstellen",
+        "working": "Läuft…",
+        "reconcileHint": "Gleicht Untertiteldateien an die aktuellen Einstellungen an.",
+        "recreateHint": "Übersetzt alles neu. Dein Anbieter kann dafür Kosten berechnen.",
+        "reconcileConfirm": "Alle Filme und Folgen prüfen? Lingarr erstellt fehlende Dateien aus Vorhandenem, entfernt eigene veraltete Dateien und stellt nur dann eine Übersetzung an, wenn nötig.",
+        "recreateConfirm": "Die gesamte Bibliothek neu übersetzen? Das nutzt deinen Übersetzungsanbieter und kann Geld kosten. Dateien von Lingarr werden ersetzt, deine eigenen bleiben unberührt.",
+        "reconcileDone": "{scanned} Einträge geprüft: {created} Dateien erstellt, {removed} entfernt, {queued} Übersetzungen eingereiht.",
+        "recreateDone": "{queued} Übersetzungen eingereiht.",
+        "problems": "{count} Probleme; siehe Protokolle.",
+        "failed": "Das hat nicht geklappt. Siehe Protokolle."
+      }
     },
     "indexing": {
       "title": "Indizierung",
@@ -714,16 +829,7 @@
       "addParameter": "Parameter hinzufügen"
     },
     "validation": {
-      "title": "Untertitel-Validierung",
-      "description": "Konfigurieren Sie Validierungsregeln für Untertitel. Diese Regeln werden bei der Verarbeitung von Untertiteldateien angewendet. Wenn eine Validierung fehlschlägt, wird die Übersetzung abgebrochen.",
-      "enabled": "Validierung aktivieren:",
-      "maxDurationSecs": "Die maximale Zeitdauer in Sekunden, die ein Untertitel angezeigt werden kann:",
-      "minDurationMs": "Die minimale Zeitdauer in Millisekunden, die ein Untertitel angezeigt werden muss:",
-      "minSubtitleLength": "Die minimale Anzahl von Zeichen, die ein Untertitel enthalten muss:",
-      "maxSubtitleLength": "Die maximale Anzahl von Zeichen, die ein Untertitel enthalten darf:",
-      "maxFileSizeBytes": "Die maximale Größe einer Untertiteldatei in Bytes:",
-      "integrityEnabled": "Integritätsvalidierung aktivieren:",
-      "integrityDescription": "Erkennen und Wiederherstellen von teilweisen/korrupten Übersetzungen. Wenn aktiviert, vergleicht Lingarr die Zeilenanzahl vorhandener übersetzter Untertitel mit der Quelle. Wenn weniger Zeilen gefunden wurden (was auf eine fehlgeschlagene Übersetzung hindeutet), wird der Untertitel erneut übersetzt. Nützlich, wenn Übersetzungen durch Abstürze oder API-Fehler unterbrochen wurden."
+      "description": "Konfigurieren Sie Validierungsregeln für Untertitel. Diese Regeln werden bei der Verarbeitung von Untertiteldateien angewendet. Wenn eine Validierung fehlschlägt, wird die Übersetzung abgebrochen."
     },
     "prompt": {
       "title": "System- & Kontext-Prompts",
@@ -789,28 +895,6 @@
       "autoScroll": "Auto-Scroll",
       "enabled": "Aktiviert",
       "disabled": "Deaktiviert"
-    },
-    "integrity": {
-      "title": "Massen-Integritätsprüfung",
-      "description": "Validiert alle Medien im Status Abgeschlossen, um teilweise oder beschaedigte Untertiteluebersetzungen zu erkennen. Standardmaessig werden Funde nur gemeldet und keine Reparaturen eingereiht.",
-      "startButton": "Integritätsprüfung starten",
-      "running": "Prüfe...",
-      "progress": "Fortschritt",
-      "completed": "Integritätsprüfung erfolgreich abgeschlossen!",
-      "stats": {
-        "processed": "Verarbeitet",
-        "valid": "Gültig",
-        "corrupt": "Korrupt",
-        "queued": "In Warteschlange",
-        "total": "Gesamt",
-        "movies": "Filme",
-        "episodes": "Episoden"
-      },
-      "autoQueue": "Reparaturuebersetzungen automatisch einreihen:",
-      "autoQueueDescription": "Fuer reine Berichtsscans deaktiviert lassen. Wenn aktiviert, reiht Lingarr Reparaturen bis zum Limit pro Lauf ein.",
-      "maxAutoQueuePerRun": "Maximale Reparaturen pro Lauf:",
-      "completedReportOnly": "Integritaetspruefung abgeschlossen. Funde wurden gemeldet, ohne Reparaturen einzureihen.",
-      "completedWithQueue": "Integritaetspruefung abgeschlossen. Reparaturuebersetzungen wurden fuer die gemeldeten Funde eingereiht."
     }
   },
   "translationState": {
@@ -968,16 +1052,13 @@
     }
   },
   "subtitleSelector": {
-    "title": "Untertitelquelle auswählen",
-    "loadingSubtitles": "Untertitel werden geladen...",
-    "stream": "Spur",
-    "incompleteSubtitle": "Dieser Untertitel ist möglicherweise unvollständig (Erzwungen/Nur Zeichen)",
-    "selectSubtitle": "Untertitel auswählen",
-    "selectSubtitleDescription": "Wählen Sie einen Untertitel-Stream zur Verwendung für die Übersetzung:",
-    "extractAndTranslate": "Extrahieren & Übersetzen",
-    "queuing": "Wird eingereiht...",
-    "selected": "Ausgewählt:",
-    "cancel": "Abbrechen"
+    "title": "Quelluntertitel wählen",
+    "none": "Dieses Video hat keine eingebetteten Untertitel.",
+    "forced": "Forced: enthält vielleicht nur fremdsprachige Dialoge.",
+    "sparse": "Sehr wenige Zeilen: vielleicht nur Schilder und Lieder.",
+    "needsOcr": "Bildbasiert: zuerst OCR nötig.",
+    "lines": "{count} Zeilen",
+    "use": "Hieraus übersetzen"
   },
   "contextMenu": {
     "translateTo": "Übersetzen nach ..."
@@ -1081,5 +1162,85 @@
       "failed": "Diese Datei konnte nicht übersetzt werden."
     },
     "original": "Original"
+  },
+  "libraryCheck": {
+    "title": "Bibliothek prüfen",
+    "description": "Sucht bei jedem fertigen Film und jeder Folge nach fehlenden oder fehlerhaften Übersetzungen. Es wird nur gelesen: nichts wird geändert oder eingereiht.",
+    "running": "Prüfe {processed} von {total}…",
+    "checking": "Prüfe…",
+    "stopped": "Die letzte Prüfung wurde vorzeitig beendet. Siehe Protokolle.",
+    "never": "Noch nicht geprüft.",
+    "summary": "Zuletzt geprüft {date}. Einträge: {checked}, Probleme: {count}.",
+    "notCompared": "{count} konnten nicht verglichen werden, da keine Quelle lesbar war.",
+    "unreadable": "{count} konnten nicht gelesen werden; siehe Protokolle.",
+    "noProblems": "Keine Probleme gefunden.",
+    "all": "Alle",
+    "translateAgain": "Neu übersetzen",
+    "translateShown": "Diese neu übersetzen",
+    "queued": "Eingereiht",
+    "chooseSource": "Quelle wählen",
+    "ignore": "Ignorieren",
+    "confirm": "{count} neue Übersetzungen einreihen? Das nutzt deinen Übersetzungsanbieter und kann Geld kosten.",
+    "queuedCount": "Eingereihte Übersetzungen: {count}.",
+    "nothingQueued": "Nichts eingereiht. Es wartet vielleicht schon, oder es gibt keine nutzbare Quelle.",
+    "ignoredCount": "{count} ignoriert.",
+    "restore": "Wieder anzeigen",
+    "failed": "Das hat nicht geklappt. Siehe Protokolle.",
+    "group": {
+      "Missing": {
+        "name": "Fehlt",
+        "hint": "Eine erwartete Übersetzung ist nicht vorhanden."
+      },
+      "Outdated": {
+        "name": "Veraltet",
+        "hint": "Die Quelle wurde nach dem Übersetzen geändert."
+      },
+      "Incomplete": {
+        "name": "Unvollständig",
+        "hint": "Deutlich weniger Zeilen als die Quelle."
+      },
+      "WrongLanguage": {
+        "name": "Falsche Sprache",
+        "hint": "Nicht in der Zielsprache oder unübersetzt."
+      },
+      "Formatting": {
+        "name": "Formatierung",
+        "hint": "Beschädigte Formatierung, Zeichenreste, zusätzliche Zeilen oder unlesbare Datei."
+      },
+      "BadSource": {
+        "name": "Schlechte Quelle",
+        "hint": "Die Quelle selbst ist zu kurz, um richtig zu sein."
+      }
+    },
+    "problem": {
+      "no_file": "Es gibt keinen Untertitel in {language}.",
+      "no_format": "Die {format}-Kopie in {language} fehlt.",
+      "source_changed": "Aus einem inzwischen geänderten Untertitel übersetzt.",
+      "too_short": "{target} Zeilen, die Quelle hat {source}.",
+      "too_long": "{target} Zeilen, die Quelle hat nur {source}.",
+      "unchanged_source_text": "Ein großer Teil des Texts blieb unübersetzt.",
+      "target_language_mismatch": "Das sieht nicht nach {language} aus.",
+      "drawing_artifact": "Enthält übrig gebliebene Zeichenbefehle.",
+      "unexpected_ass_tags": "Ein einfacher Untertitel enthält ASS-Formatcodes.",
+      "ass_tag_mismatch": "Die Formatierung passt nicht zur Quelle.",
+      "inline_ass_tag_placement": "Formatcodes stehen an der falschen Stelle.",
+      "validation_error": "Die Datei konnte nicht gelesen werden.",
+      "sparse_source": "Die Quelle hat nur {source} Zeilen."
+    },
+    "automatic": {
+      "title": "Automatische Reparatur",
+      "label": "Fehlerhafte Übersetzungen neu machen, auf die Lingarr stößt",
+      "hint": "Wenn Lingarr erneut an einem Video arbeitet, für eine neue Sprache oder eine geänderte Quelle, macht es auch vorhandene fehlerhafte Übersetzungen neu. Fertige Videos geht es nicht von selbst durch; dafür gibt es Bibliothek prüfen."
+    },
+    "repair": {
+      "title": "Dateien reparieren",
+      "label": "Beschädigte ASS-Untertitel reparieren",
+      "hint": "Dabei werden Untertiteldateien aus noch gespeicherten Übersetzungen neu geschrieben. Nichts geht an deinen Anbieter.",
+      "start": "Reparieren",
+      "confirm": "Beschädigte Untertiteldateien neu schreiben? Von Lingarr übersetzte Dateien können ersetzt werden.",
+      "running": "Repariere {processed} von {total}…",
+      "done": "Letzter Lauf: {scanned} Dateien gelesen, {repaired} neu geschrieben, {damaged} noch beschädigt."
+    },
+    "translatedSince": "Seitdem übersetzt. Zur Bestätigung erneut prüfen."
   }
 }

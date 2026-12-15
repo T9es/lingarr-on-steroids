@@ -89,6 +89,11 @@ public class QueueWithSubtitleRequest
     /// Source language code
     /// </summary>
     public string SourceLanguage { get; set; } = "";
+
+    /// <summary>
+    /// Translate only into this language; all configured languages when empty
+    /// </summary>
+    public string? TargetLanguage { get; set; }
 }
 
 /// <summary>

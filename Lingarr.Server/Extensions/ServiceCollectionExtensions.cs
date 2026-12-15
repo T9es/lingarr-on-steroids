@@ -173,6 +173,7 @@ public static class ServiceCollectionExtensions
         builder.Services.AddScoped<ISubtitleIntegrityService, SubtitleIntegrityService>();
         builder.Services.AddScoped<ISubtitleAlignmentCheckService, SubtitleAlignmentCheckService>();
         builder.Services.AddScoped<ISubtitleQualityValidatorService, SubtitleQualityValidatorService>();
+        builder.Services.AddScoped<ILibraryCheckService, LibraryCheckService>();
         builder.Services.AddScoped<ITranslationDiagnosticsService, TranslationDiagnosticsService>();
         builder.Services.AddScoped<ISubtitleSourceSelectionService, SubtitleSourceSelectionService>();
         builder.Services.AddSingleton<IMediaDurationProvider, MediaDurationProvider>();
@@ -317,7 +318,7 @@ public static class ServiceCollectionExtensions
                 configuration.UsePostgreSqlStorage(opts => opts
                     .UseNpgsqlConnection(connectionString), new PostgreSqlStorageOptions
                     {
-                        // Increase lock timeout for long-running jobs (e.g., BulkIntegrityCheck, SyncJobs)
+                        // Increase lock timeout for long-running jobs (e.g., LibraryCheck, SyncJobs)
                         // Default is 10 minutes which causes premature lock expiration
                         DistributedLockTimeout = TimeSpan.FromHours(24)
                     });

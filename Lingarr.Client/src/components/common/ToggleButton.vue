@@ -7,6 +7,7 @@
             type="button"
             role="switch"
             :aria-checked="String(modelValue) === 'true'"
+            :aria-label="ariaLabel"
             :class="[
                 'focus-visible:ring-accent focus-visible:ring-offset-primary relative inline-flex shrink-0 cursor-pointer items-center border transition-colors duration-200 ease-in-out focus-visible:ring-2 focus-visible:ring-offset-2',
                 String(modelValue) === 'true' ? 'border-accent bg-accent/30' : 'border-field',
@@ -36,9 +37,11 @@
 const {
     label,
     modelValue,
-    size = 'default'
+    size = 'default',
+    ariaLabel
 } = defineProps<{
     label?: string
+    ariaLabel?: string
     modelValue: string | boolean
     size?: 'default' | 'small'
 }>()

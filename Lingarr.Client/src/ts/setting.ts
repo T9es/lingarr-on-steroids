@@ -68,8 +68,6 @@ export const SETTINGS = {
     SUBTITLE_VALIDATION_MAXSUBTITLELENGTH: 'subtitle_validation_maxsubtitlelength',
     SUBTITLE_VALIDATION_MAXFILESIZEBYTES: 'subtitle_validation_maxfilesizebytes',
     SUBTITLE_INTEGRITY_VALIDATION_ENABLED: 'subtitle_integrity_validation_enabled',
-    BULK_INTEGRITY_AUTO_QUEUE: 'bulk_integrity_auto_queue',
-    BULK_INTEGRITY_MAX_AUTO_QUEUE_PER_RUN: 'bulk_integrity_max_auto_queue_per_run',
     AI_CONTEXT_PROMPT_ENABLED: 'ai_context_prompt_enabled',
     AI_CONTEXT_PROMPT: 'ai_context_prompt',
     AI_CONTEXT_BEFORE: 'ai_context_before',
@@ -227,8 +225,6 @@ export interface ISettings {
     subtitle_validation_mindurationms: string
     subtitle_validation_maxdurationsecs: string
     subtitle_integrity_validation_enabled: string
-    bulk_integrity_auto_queue: string
-    bulk_integrity_max_auto_queue_per_run: string
     ai_context_prompt_enabled: string
     ai_context_prompt: string
     ai_context_before: string

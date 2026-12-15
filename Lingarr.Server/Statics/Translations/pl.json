@@ -361,11 +361,9 @@
       "languageDetection": "Wykrywanie Języka",
       "subtitleLanguageCheck": "Sprawdzanie Języka Napisów",
       "subtitleOcr": "OCR Napisów",
-      "bulkIntegrityCheck": "Masowa Kontrola Integralności",
       "verifyAssIntegrity": "Kontrola Integralności ASS",
-      "subtitleTypeValidation": "Walidacja Typu Napisów",
-      "subtitleQualityAudit": "Audyt Jakości Napisów",
-      "webhook": "Przetwarzanie Webhook"
+      "webhook": "Przetwarzanie Webhook",
+      "libraryCheck": "Sprawdzanie biblioteki"
     }
   },
   "common": {
@@ -423,7 +421,8 @@
     "unsavedChanges": "Masz niezapisane zmiany",
     "updateAvailable": "Dostępna aktualizacja {version}",
     "waitFewMinutes": "Poczekaj kilka minut, aż aplikacja zbierze Twoje media",
-    "delete": "Usuń"
+    "delete": "Usuń",
+    "details": "Szczegóły"
   },
   "settings": {
     "integrations": {
@@ -599,15 +598,11 @@
       "repairContextRadiusDescription": "Liczba otaczających linii do uwzględnienia z każdą nieudaną linią dla lepszej jakości tłumaczenia (tylko tryb odroczony).",
       "repairMaxRetries": "Ponowne próby naprawy:",
       "repairMaxRetriesDescription": "Ile razy ponowić partię naprawy, jeśli się nie powiedzie (tylko tryb odroczony).",
-      "enablePostTranslationQualityGate": "Bramka jakości po tłumaczeniu:",
       "enablePostTranslationQualityGateDescription": "Po włączeniu, błędy walidacji jakości blokują publikację. Po wyłączeniu, błędy są tylko logowane, a tłumaczenie jest publikowane."
     },
     "subtitle": {
       "title": "Napisy",
-      "description": "Skonfiguruj, jak napisy są czyszczone i czasowane, aby zapobiec nakładaniu się i usunąć niechciane formatowanie.",
-      "ignoreCaptions": "Pomiń tłumaczenie, jeśli istnieją napisy z tagami napisów:",
       "ignoreCaptionsDescription": "Pomiń tłumaczenie, jeśli docelowe napisy z napisami takimi jak Niedosłyszący lub Wymuszone już istnieją.",
-      "keepAssSsaWithSrt": "Utwórz też zwykły SRT dla ASS/SSA:",
       "keepAssSsaWithSrtDescription": "Po włączeniu przetłumaczone napisy ASS/SSA zachowują oryginalny format i dodatkowo generują zwykły plik SRT obok. Źródła SRT nadal tworzą tylko jeden SRT.",
       "outputMode": "SRT obok ASS/SSA:",
       "outputModeDescription": "Po włączeniu przetłumaczone napisy ASS/SSA zachowują oryginalny format i dodatkowo generują zwykły plik SRT obok. Źródła SRT nadal tworzą tylko jeden SRT.",
@@ -615,29 +610,22 @@
       "outputModeBoth": "ASS + SRT",
       "outputModeMatchSource": "Dopasuj do źródła",
       "outputModeSrtOnly": "Tylko SRT",
-      "skipWhenTargetEmbedded": "Pomiń tłumaczenie, gdy język docelowy jest już osadzony:",
                     "skipWhenTargetEmbeddedDescription": "Gdy włączone, pomiń tłumaczenie, jeśli plik multimedialny już zawiera osadzoną ścieżkę napisów w Twoim języku docelowym. To oszczędza koszty API i czas przetwarzania.",
                     "embedMode": "Tryb osadzania napisów:",
                     "embedModeDescription": "Określa, czy przetłumaczone napisy są zapisywane jako pliki boczne, czy osadzane w kontenerze MKV.",
                     "embedModeAlways": "Zawsze osadzaj w MKV",
                     "embedModeWhenTooLong": "Tylko gdy ścieżka przekracza limity",
                     "embedModeNever": "Nigdy nie osadzaj (pliki boczne)",
-                    "detectUnknownLanguages": "Wykryj nieznane języki napisów:",
                     "detectUnknownLanguagesDescription": "Użyj AI do automatycznego wykrywania języka osadzonych ścieżek napisów bez tagu językowego. Wykryte języki są przechowywane do wyboru źródła.",
-                    "fixOverlappingSubtitles": "Napraw nakładające się napisy:",
       "fixOverlappingSubtitlesDescription": "Automatycznie rozwiązuje nakładające się napisy, dostosowując czas poprzedniego, bieżącego i następnego napisu na podstawie długości tekstu.",
-      "stripSubtitleFormatting": "Usuń formatowanie napisów:",
       "stripSubtitleFormattingDescription": "Włącz tę opcję, aby usunąć wszystkie tagi formatowania (np. kursywa, pogrubienie, kolor, pozycja) z napisów (SRT), co skutkuje napisami w zwykłym tekście.",
-      "removeLanguageTag": "Usuń tag języka",
       "removeLanguageTagDescription": "Usuń tagi językowe (np. \".en.\") z nazw plików.",
       "maxBatchSize": "Maksymalny rozmiar partii",
       "useSubtitleTagging": "Użyj tagowania napisów",
       "useSubtitleTaggingDescription": "Dodaj niestandardowy tag lub tekst do pliku napisów, aby zidentyfikować go jako przetłumaczony przez Lingarr.",
-      "addTranslatorInfo": "Dodaj informacje o tłumaczu",
       "addTranslatorInfoDescription": "Dodaj informacje o tłumaczu na początku napisów.",
       "stripAssDrawingCommands": "Usuń polecenia rysowania ASS:",
       "stripAssDrawingCommandsDescription": "Pomiń dane grafiki wektorowej (kształty, znaki) znalezione w plikach SRT przekonwertowanych z ASS. Są one nieprzetłumaczalne i marnują wywołania API.",
-      "cleanSourceAssDrawings": "Także wyczyść pliki źródłowe:",
       "cleanSourceAssDrawingsDescription": "Dodatkowo usuń polecenia rysowania z oryginalnego źródłowego pliku napisów.",
       "subtitleTag": "Tag napisów",
       "subtitleTagShort": "Krótki tag napisów",
@@ -651,24 +639,151 @@
       "recreateAllOutputsDescription": "Uruchom ponownie tłumaczenia dla całej biblioteki z użyciem bieżącego trybu wyjścia. Ponownie używa dostawców tłumaczeń, zastępuje tylko napisy zarządzane przez Lingarr, a napisy dodane ręcznie pozostają bez zmian.",
       "subtitleIntegrityValidationEnabled": "Waliduj integralność napisów",
       "subtitleIntegrityValidationEnabledDescription": "Sprawdź, czy przetłumaczone napisy mają z grubsza taką samą liczbę linii jak oryginał, aby wykryć częściowe tłumaczenia.",
-      "translateSupplementalSubtitles": "Tlumacz dodatkowe napisy wymuszone/napisy ekranowe:",
       "translateSupplementalSubtitlesDescription": "Po wlaczeniu Lingarr moze tlumaczyc sciezki wymuszone, napisy ekranowe i piosenki jako osobne dodatkowe pliki. Glowne napisy nadal uzywaja wylacznie pelnych zrodel dialogowych.",
       "ocrEnabled": "Wlacz OCR napisow bitmapowych",
       "ocrEnabledDescription": "Pozwala konwertowac napisy Blu-ray PGS do buforowanych plikow SRT przy uzyciu Tesseract OCR.",
-      "ocrAutoQueue": "Automatyczny OCR dla mediow tylko z bitmapami",
       "ocrAutoQueueDescription": "Gdy nie ma zrodla tekstowego, automatyzacja kolejkuje OCR dla najlepszego obslugiwanego zrodla PGS i czeka na kontrole jakosci przed tlumaczeniem.",
       "ocrMinQualityScore": "Minimalny wynik jakosci OCR",
       "ocrMinQualityScoreDescription": "Wynik OCR ponizej tej wartosci jest blokowany do recznego zatwierdzenia.",
       "ocrLanguages": "Tryb jezyka OCR",
       "ocrLanguagesDescription": "Uzyj auto, aby mapowac jezyk napisow na jezyk Tesseract, albo wpisz kod, np. eng, jpn, fra, spa, deu lub pol.",
-      "ocrTranslationPrompt": "Uzywaj promptu tlumaczenia swiadomego OCR",
       "ocrTranslationPromptDescription": "Podczas tlumaczenia napisow po OCR dodaje ostrozne wskazowki korekty OCR i kontekst materialu do promptow AI.",
-      "groupSourceSelection": "Wybor zrodla",
-      "groupOcr": "OCR (Napisy bitmapowe)",
-      "groupFormatCleaning": "Format i Czyszczenie",
-      "groupTagging": "Tagowanie i Identyfikacja",
-      "groupOutputEmbedding": "Wyjście i Osadzanie",
-      "groupValidation": "Walidacja"
+      "section": {
+        "source": {
+          "name": "Źródło",
+          "question": "Z których napisów tłumaczymy?"
+        },
+        "ocr": {
+          "name": "Obrazkowe (OCR)",
+          "question": "Jak odczytujemy napisy zapisane jako obrazy?"
+        },
+        "output": {
+          "name": "Pliki wynikowe",
+          "question": "Co zapisujemy obok Twoich filmów?"
+        },
+        "checks": {
+          "name": "Kontrole",
+          "question": "Które napisy odrzucamy?"
+        }
+      },
+      "advanced": "Zaawansowane",
+      "ocrMinQualityScoreHint": "Od 0 do 100. Niższe wyniki czekają na Twoją zgodę.",
+      "ocrLanguagesHint": "auto albo kod Tesseract, np. eng.",
+      "option": {
+        "embed": {
+          "label": "Gdzie trafia tłumaczenie",
+          "hint": "Osobny plik obok filmu albo wewnątrz MKV."
+        },
+        "skipTarget": {
+          "label": "Pomiń, jeśli film ma już mój język",
+          "hint": "Wbudowana ścieżka w języku docelowym oznacza, że gotowe."
+        },
+        "skipCaptioned": {
+          "label": "Pomiń, jeśli istnieje wersja SDH/wymuszona",
+          "hint": "Wystarczą napisy SDH lub wymuszone w języku docelowym."
+        },
+        "supplemental": {
+          "label": "Tłumacz też ścieżki z napisami na ekranie i piosenkami",
+          "hint": "Zapisywane jako osobne pliki obok pełnych dialogów."
+        },
+        "detectLanguage": {
+          "label": "Zgaduj język nieoznaczonych ścieżek",
+          "hint": "Pyta dostawcę tłumaczeń, więc zużywa część limitu."
+        },
+        "stripDrawings": {
+          "label": "Pomijaj polecenia rysowania",
+          "hint": "Kształty wektorowe z plików ASS to nie tekst, więc nie są wysyłane."
+        },
+        "cleanSource": {
+          "label": "Usuń je też z pliku źródłowego",
+          "hint": "To zmienia oryginalny plik napisów."
+        },
+        "ocr": {
+          "label": "Odczytuj napisy obrazkowe",
+          "hint": "Zamienia napisy Blu-ray (PGS) na tekst za pomocą OCR."
+        },
+        "ocrAuto": {
+          "label": "Uruchamiaj OCR samoczynnie",
+          "hint": "Gdy film nie ma żadnych napisów tekstowych."
+        },
+        "ocrPrompt": {
+          "label": "Informuj tłumacza, że tekst pochodzi z OCR",
+          "hint": "Wtedy poprawia oczywiste błędy odczytu podczas tłumaczenia."
+        },
+        "plainSrt": {
+          "label": "Dla napisów ASS zapisuj też zwykły SRT",
+          "hint": "Plik ze stylami zostaje; odtwarzacze, które go nie pokażą, użyją SRT."
+        },
+        "stripFormatting": {
+          "label": "Usuwaj formatowanie z wynikowych SRT",
+          "hint": "Kursywa, kolory i pozycje są pomijane."
+        },
+        "cleanupOrphans": {
+          "label": "Usuwaj stare tłumaczenia po wymianie pliku",
+          "hint": "Tylko pliki z Twoim znacznikiem."
+        },
+        "tagging": {
+          "label": "Oznaczaj pliki tworzone przez Lingarr",
+          "hint": "Dodaje znacznik do nazwy, by Lingarr rozpoznawał własne pliki."
+        },
+        "fixOverlaps": {
+          "label": "Naprawiaj nakładające się kwestie",
+          "hint": "Przesuwa czasy, by dwie kwestie nie wyświetlały się naraz."
+        },
+        "translatorInfo": {
+          "label": "Linia z informacją na początku",
+          "hint": "Pierwsza linia z nazwą usługi, która przetłumaczyła."
+        },
+        "removeLanguageTag": {
+          "label": "Nie wpisuj języka w nazwie pliku",
+          "hint": "Nazwa pliku nie będzie wtedy wskazywać języka."
+        },
+        "qualityGate": {
+          "label": "Nie zapisuj tłumaczenia, które nie przejdzie kontroli",
+          "hint": "Wyłączone: i tak się zapisze, a problem trafi tylko do logu."
+        },
+        "validation": {
+          "label": "Sprawdzaj źródło przed tłumaczeniem",
+          "hint": "Źródło poza tymi granicami nie zostanie przetłumaczone."
+        }
+      },
+      "limit": {
+        "minDuration": {
+          "label": "Najkrótszy czas wyświetlania kwestii",
+          "hint": "Milisekundy"
+        },
+        "maxDuration": {
+          "label": "Najdłuższy czas wyświetlania kwestii",
+          "hint": "Sekundy"
+        },
+        "minLength": {
+          "label": "Najmniej znaków w kwestii",
+          "hint": "Znaki"
+        },
+        "maxLength": {
+          "label": "Najwięcej znaków w kwestii",
+          "hint": "Znaki"
+        },
+        "maxFileSize": {
+          "label": "Największy plik napisów",
+          "hint": "Bajty ({size})"
+        }
+      },
+      "maintenance": {
+        "title": "Konserwacja",
+        "description": "Te działania obejmują całą bibliotekę.",
+        "reconcile": "Uzgodnij",
+        "recreate": "Utwórz od nowa",
+        "working": "Trwa…",
+        "reconcileHint": "Dopasowuje pliki napisów do bieżących ustawień.",
+        "recreateHint": "Tłumaczy wszystko od nowa. Dostawca może naliczyć opłaty.",
+        "reconcileConfirm": "Sprawdzić wszystkie filmy i odcinki? Lingarr utworzy brakujące pliki z tego, co już ma, usunie własne przestarzałe pliki i doda tłumaczenie do kolejki tylko w razie potrzeby.",
+        "recreateConfirm": "Przetłumaczyć całą bibliotekę od nowa? Użyje to dostawcy tłumaczeń i może kosztować. Pliki utworzone przez Lingarr zostaną zastąpione; Twoje pozostaną bez zmian.",
+        "reconcileDone": "Sprawdzono {scanned} pozycji: utworzono {created} plików, usunięto {removed}, dodano {queued} tłumaczeń do kolejki.",
+        "recreateDone": "Dodano do kolejki tłumaczeń: {queued}.",
+        "problems": "Problemy: {count}; zajrzyj do logów.",
+        "failed": "Nie udało się. Zajrzyj do logów."
+      }
     },
     "indexing": {
       "title": "Indeksowanie",
@@ -714,16 +829,7 @@
       "addParameter": "Dodaj parametr"
     },
     "validation": {
-      "title": "Walidacja napisów",
-      "description": "Skonfiguruj reguły walidacji dla napisów. Reguły te będą stosowane podczas przetwarzania plików napisów. Jeśli walidacja nie powiedzie się, tłumaczenie zostanie anulowane.",
-      "enabled": "Włącz walidację:",
-      "maxDurationSecs": "Maksymalny czas trwania w sekundach, przez jaki napisy mogą być wyświetlane:",
-      "minDurationMs": "Minimalny czas trwania w milisekundach, przez jaki napisy muszą być wyświetlane:",
-      "minSubtitleLength": "Minimalna liczba znaków, jaką napisy muszą zawierać:",
-      "maxSubtitleLength": "Maksymalna liczba znaków, jaką napisy mogą zawierać:",
-      "maxFileSizeBytes": "Maksymalny rozmiar pliku napisów w bajtach:",
-      "integrityEnabled": "Włącz walidację integralności:",
-      "integrityDescription": "Wykryj i odzyskaj częściowe/uszkodzone tłumaczenia. Gdy włączone, Lingarr porównuje liczbę linii istniejących przetłumaczonych napisów ze źródłem. Jeśli zostanie znalezionych mniej linii (wskazując nieudane tłumaczenie), napisy zostaną ponownie przetłumaczone. Przydatne, gdy tłumaczenia są przerywane przez awarie lub błędy API."
+      "description": "Skonfiguruj reguły walidacji dla napisów. Reguły te będą stosowane podczas przetwarzania plików napisów. Jeśli walidacja nie powiedzie się, tłumaczenie zostanie anulowane."
     },
     "prompt": {
       "title": "Prompty systemowe i kontekstowe",
@@ -789,28 +895,6 @@
       "autoScroll": "Automatyczne przewijanie",
       "enabled": "Włączone",
       "disabled": "Wyłączone"
-    },
-    "integrity": {
-      "title": "Masowe sprawdzanie integralności",
-      "description": "Sprawdza wszystkie media w stanie Ukonczone, aby wykryc czesciowe lub uszkodzone tlumaczenia napisow. Domyslnie wyniki sa tylko raportowane, bez kolejkowania napraw.",
-      "startButton": "Rozpocznij sprawdzanie integralności",
-      "running": "Sprawdzanie...",
-      "progress": "Postęp",
-      "completed": "Sprawdzanie integralności zakończone pomyślnie!",
-      "stats": {
-        "processed": "Przetworzone",
-        "valid": "Prawidłowe",
-        "corrupt": "Uszkodzone",
-        "queued": "W kolejce",
-        "total": "Łącznie",
-        "movies": "filmy",
-        "episodes": "odcinki"
-      },
-      "autoQueue": "Automatycznie kolejkuj tlumaczenia naprawcze:",
-      "autoQueueDescription": "Pozostaw wylaczone dla skanow tylko raportujacych. Po wlaczeniu Lingarr kolejkuje naprawy do limitu na jedno uruchomienie.",
-      "maxAutoQueuePerRun": "Maksymalna liczba napraw na uruchomienie:",
-      "completedReportOnly": "Sprawdzanie integralnosci zakonczone. Wyniki zgloszono bez kolejkowania napraw.",
-      "completedWithQueue": "Sprawdzanie integralnosci zakonczone. Tlumaczenia naprawcze zostaly dodane do kolejki dla wykrytych pozycji."
     }
   },
   "translationState": {
@@ -968,16 +1052,13 @@
     }
   },
   "subtitleSelector": {
-    "title": "Wybierz źródło napisów",
-    "loadingSubtitles": "Ładowanie napisów...",
-    "stream": "Ścieżka",
-    "incompleteSubtitle": "Te napisy mogą być niekompletne (Wymuszone/Tylko znaki)",
-    "selectSubtitle": "Wybierz napisy",
-    "selectSubtitleDescription": "Wybierz strumień napisów do użycia do tłumaczenia:",
-    "extractAndTranslate": "Wyodrębnij i przetłumacz",
-    "queuing": "Kolejkowanie...",
-    "selected": "Wybrane:",
-    "cancel": "Anuluj"
+    "title": "Wybierz napisy źródłowe",
+    "none": "Ten film nie ma wbudowanych napisów.",
+    "forced": "Wymuszone: mogą obejmować tylko obcojęzyczne kwestie.",
+    "sparse": "Bardzo mało linii: być może tylko napisy na ekranie i piosenki.",
+    "needsOcr": "Obrazkowe: najpierw potrzebny OCR.",
+    "lines": "linii: {count}",
+    "use": "Tłumacz z tych"
   },
   "contextMenu": {
     "translateTo": "Tłumacz na ..."
@@ -1081,5 +1162,85 @@
       "failed": "Nie udało się przetłumaczyć tego pliku."
     },
     "original": "Oryginał"
+  },
+  "libraryCheck": {
+    "title": "Sprawdź bibliotekę",
+    "description": "Szuka brakujących lub uszkodzonych tłumaczeń w każdym ukończonym filmie i odcinku. Tylko odczytuje: nic nie zmienia i nie dodaje do kolejki.",
+    "running": "Sprawdzanie {processed} z {total}…",
+    "checking": "Sprawdzanie…",
+    "stopped": "Ostatnie sprawdzanie zostało przerwane. Zajrzyj do logów.",
+    "never": "Jeszcze nie sprawdzano.",
+    "summary": "Ostatnio sprawdzono {date}. Pozycji: {checked}, problemów: {count}.",
+    "notCompared": "Nie porównano {count}: brak czytelnych napisów źródłowych.",
+    "unreadable": "Nie odczytano {count}; zajrzyj do logów.",
+    "noProblems": "Nie znaleziono problemów.",
+    "all": "Wszystkie",
+    "translateAgain": "Przetłumacz ponownie",
+    "translateShown": "Przetłumacz te ponownie",
+    "queued": "W kolejce",
+    "chooseSource": "Wybierz źródło",
+    "ignore": "Ignoruj",
+    "confirm": "Dodać {count} nowych tłumaczeń do kolejki? Użyje to dostawcy tłumaczeń i może kosztować.",
+    "queuedCount": "Dodano do kolejki tłumaczeń: {count}.",
+    "nothingQueued": "Nic nie dodano. Być może już czeka albo nie ma użytecznego źródła.",
+    "ignoredCount": "Zignorowane: {count}.",
+    "restore": "Pokaż ponownie",
+    "failed": "Nie udało się. Zajrzyj do logów.",
+    "group": {
+      "Missing": {
+        "name": "Brakuje",
+        "hint": "Brakuje tłumaczenia, które powinno być."
+      },
+      "Outdated": {
+        "name": "Nieaktualne",
+        "hint": "Źródło zmieniło się po tłumaczeniu."
+      },
+      "Incomplete": {
+        "name": "Niepełne",
+        "hint": "Znacznie mniej linii niż w źródle."
+      },
+      "WrongLanguage": {
+        "name": "Zły język",
+        "hint": "Nie w języku docelowym albo nieprzetłumaczone."
+      },
+      "Formatting": {
+        "name": "Formatowanie",
+        "hint": "Uszkodzone style, resztki rysunków, nadmiarowe linie lub nieczytelny plik."
+      },
+      "BadSource": {
+        "name": "Złe źródło",
+        "hint": "Samo źródło jest zbyt krótkie, by było poprawne."
+      }
+    },
+    "problem": {
+      "no_file": "Brak napisów w języku {language}.",
+      "no_format": "Brakuje kopii {format} w języku {language}.",
+      "source_changed": "Przetłumaczone z napisów, które się od tego czasu zmieniły.",
+      "too_short": "Linii: {target}, a w źródle {source}.",
+      "too_long": "Linii: {target}, a w źródle tylko {source}.",
+      "unchanged_source_text": "Duża część tekstu została nieprzetłumaczona.",
+      "target_language_mismatch": "To nie wygląda na język {language}.",
+      "drawing_artifact": "Zawiera pozostałości poleceń rysowania.",
+      "unexpected_ass_tags": "Zwykłe napisy zawierają kody stylów ASS.",
+      "ass_tag_mismatch": "Style nie zgadzają się ze źródłem.",
+      "inline_ass_tag_placement": "Kody stylów są w złym miejscu.",
+      "validation_error": "Nie udało się odczytać pliku.",
+      "sparse_source": "Źródło ma tylko {source} linii."
+    },
+    "automatic": {
+      "title": "Automatyczna naprawa",
+      "label": "Poprawiaj uszkodzone tłumaczenia, na które trafi Lingarr",
+      "hint": "Gdy Lingarr ponownie pracuje nad filmem (nowy język lub zmienione źródło), poprawia też istniejące uszkodzone tłumaczenia. Sam nie wraca do ukończonych filmów; do tego służy Sprawdź bibliotekę."
+    },
+    "repair": {
+      "title": "Naprawa plików",
+      "label": "Napraw uszkodzone napisy ASS",
+      "hint": "Przepisuje pliki napisów na podstawie przechowywanych jeszcze tłumaczeń. Nic nie jest wysyłane do dostawcy.",
+      "start": "Napraw",
+      "confirm": "Przepisać uszkodzone pliki napisów? Pliki przetłumaczone przez Lingarr mogą zostać zastąpione.",
+      "running": "Naprawianie {processed} z {total}…",
+      "done": "Ostatnio: odczytano {scanned} plików, przepisano {repaired}, nadal uszkodzonych {damaged}."
+    },
+    "translatedSince": "Przetłumaczone od tego czasu. Sprawdź ponownie, aby potwierdzić."
   }
 }

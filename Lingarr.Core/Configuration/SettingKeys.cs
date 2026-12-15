@@ -280,8 +280,6 @@ public static class SettingKeys
         public const string MaxDurationSecs = "subtitle_validation_maxdurationsecs";
         public const string ValidateSubtitles = "subtitle_validation_enabled";
         public const string IntegrityValidationEnabled = "subtitle_integrity_validation_enabled";
-        public const string BulkIntegrityAutoQueue = "bulk_integrity_auto_queue";
-        public const string BulkIntegrityMaxAutoQueuePerRun = "bulk_integrity_max_auto_queue_per_run";
         
         /// <summary>
         /// When enabled, skip translation if the target language subtitle is already embedded in the media container.
@@ -290,9 +288,9 @@ public static class SettingKeys
         public const string SkipWhenTargetEmbedded = "skip_when_target_embedded";
         
         // Persistent scan results
-        public const string LastIntegrityCheckResult = "subtitle_integrity_last_result";
+        public const string LibraryCheckResult = "library_check_result";
+        public const string LibraryCheckIgnored = "library_check_ignored";
         public const string LastAssVerificationResult = "subtitle_ass_verification_last_result";
-        public const string LastQualityAuditResult = "subtitle_quality_audit_last_result";
     }
 
 public static class SubtitleExtraction

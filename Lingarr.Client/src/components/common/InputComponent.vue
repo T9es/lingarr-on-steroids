@@ -9,6 +9,7 @@
         <div class="relative">
             <input
                 :id="id"
+                :aria-label="ariaLabel"
                 autocomplete="off"
                 :value="modelValue"
                 :type="type == 'password' ? (showPassword ? 'text' : 'password') : type"
@@ -50,6 +51,7 @@ import EyeOffIcon from '@/components/icons/EyeOffIcon.vue'
 const props = withDefaults(
     defineProps<{
         id?: string
+        ariaLabel?: string
         type?: string
         label?: string
         modelValue: string | number | null

@@ -361,11 +361,9 @@
       "languageDetection": "Taaldetectie",
       "subtitleLanguageCheck": "Controle van Ondertiteltaal",
       "subtitleOcr": "Ondertitel-OCR",
-      "bulkIntegrityCheck": "Bulk Integriteitscontrole",
       "verifyAssIntegrity": "ASS Integriteitscontrole",
-      "subtitleTypeValidation": "Validatie van Ondertiteltype",
-      "subtitleQualityAudit": "Kwaliteitscontrole van Ondertitels",
-      "webhook": "Webhook-verwerking"
+      "webhook": "Webhook-verwerking",
+      "libraryCheck": "Bibliotheekcontrole"
     }
   },
   "common": {
@@ -423,7 +421,8 @@
     "unsavedChanges": "Je hebt niet-opgeslagen wijzigingen",
     "updateAvailable": "Update {version} is beschikbaar",
     "waitFewMinutes": "Wacht een paar minuten tot de applicatie je media verzamelt",
-    "delete": "Verwijderen"
+    "delete": "Verwijderen",
+    "details": "Details"
   },
   "settings": {
     "integrations": {
@@ -599,15 +598,11 @@
       "repairContextRadiusDescription": "Aantal omliggende regels om toe te voegen aan elke mislukte regel voor betere vertaalkwaliteit (alleen uitgestelde modus).",
       "repairMaxRetries": "Reparatie retries:",
       "repairMaxRetriesDescription": "Hoe vaak de reparatiebatch opnieuw proberen als deze mislukt (alleen uitgestelde modus).",
-      "enablePostTranslationQualityGate": "Kwaliteitscontrole na vertaling:",
       "enablePostTranslationQualityGateDescription": "Wanneer ingeschakeld, blokkeren kwaliteitsvalidatiefouten de publicatie. Wanneer uitgeschakeld, wordt er een waarschuwing gelogd en wordt de vertaling toch gepubliceerd."
     },
     "subtitle": {
       "title": "Ondertitel",
-      "description": "Configureer hoe ondertitels worden opgeschoond en getimed om overlappingen te voorkomen en ongewenste opmaak te verwijderen.",
-      "ignoreCaptions": "Vertaling overslaan als ondertitels met bijschrift-tags bestaan:",
       "ignoreCaptionsDescription": "Vertaling overslaan als een doelondertitel met bijschriften zoals Slechthorend of Geforceerd al bestaat.",
-      "keepAssSsaWithSrt": "Ook platte SRT maken voor ASS/SSA:",
       "keepAssSsaWithSrtDescription": "Wanneer ingeschakeld behouden vertaalde ASS/SSA-ondertitels hun oorspronkelijke formaat en wordt er ook een platte SRT-sidecar gemaakt. SRT-bronnen maken nog steeds maar één SRT.",
       "outputMode": "ASS/SSA SRT-sidecar:",
       "outputModeDescription": "Wanneer ingeschakeld behouden vertaalde ASS/SSA-ondertitels hun oorspronkelijke formaat en wordt er ook een platte SRT-sidecar gemaakt. SRT-bronnen maken nog steeds maar één SRT.",
@@ -615,29 +610,22 @@
       "outputModeBoth": "ASS + SRT",
       "outputModeMatchSource": "Bron volgen",
       "outputModeSrtOnly": "Alleen SRT",
-      "skipWhenTargetEmbedded": "Vertaling overslaan wanneer doeltaal al ingebed is:",
                     "skipWhenTargetEmbeddedDescription": "Wanneer ingeschakeld, vertaling overslaan als het mediabestand al een ingebed ondertitelspoor bevat in je doeltaal. Dit bespaart API-kosten en verwerkingstijd.",
                     "embedMode": "Ondertitelinsluitingsmodus:",
                     "embedModeDescription": "Bepaalt of vertaalde ondertitels worden weggeschreven als zijbestanden of worden ingesloten in de MKV-container.",
                     "embedModeAlways": "Altijd insluiten in MKV",
                     "embedModeWhenTooLong": "Alleen wanneer pad limieten overschrijdt",
                     "embedModeNever": "Nooit insluiten (zijbestanden)",
-                    "detectUnknownLanguages": "Onbekende ondertiteltalen detecteren:",
                     "detectUnknownLanguagesDescription": "Gebruik AI om automatisch de taal te detecteren van ingebedde ondertitelsporen zonder taaltag. Gedetecteerde talen worden opgeslagen in de database voor gebruik bij bronselectie.",
-                    "fixOverlappingSubtitles": "Overlappende ondertitels corrigeren:",
       "fixOverlappingSubtitlesDescription": "Lost automatisch overlappende ondertitels op door de timing van de vorige, huidige en volgende ondertitel aan te passen op basis van tekstlengte.",
-      "stripSubtitleFormatting": "Ondertitelopmaak verwijderen:",
       "stripSubtitleFormattingDescription": "Schakel deze optie in om alle opmaak-tags (bijv. cursief, vet, kleur, positie) van (SRT) ondertitels te verwijderen, resulterend in platte-tekst ondertitels.",
-      "removeLanguageTag": "Taaltag verwijderen",
       "removeLanguageTagDescription": "Verwijder taaltags (bijv. \".en.\") uit bestandsnamen.",
       "maxBatchSize": "Maximale batchgrootte",
       "useSubtitleTagging": "Ondertitel tagging gebruiken",
       "useSubtitleTaggingDescription": "Voeg een aangepaste tag of tekst toe aan het ondertitelbestand om het te identificeren als vertaald door Lingarr.",
-      "addTranslatorInfo": "Vertalerinfo toevoegen",
       "addTranslatorInfoDescription": "Voeg vertalerinfo toe aan het begin van ondertitels.",
       "stripAssDrawingCommands": "ASS-tekenopdrachten verwijderen:",
       "stripAssDrawingCommandsDescription": "Sla vectorgegevens (vormen, tekens) over die zijn gevonden in ASS-geconverteerde SRT-bestanden. Deze zijn onvertaalbaar en verspillen API-aanroepen.",
-      "cleanSourceAssDrawings": "Ook bronbestanden opschonen:",
       "cleanSourceAssDrawingsDescription": "Verwijder daarnaast tekenopdrachten uit het oorspronkelijke bronondertitelbestand.",
       "subtitleTag": "Ondertitel tag",
       "subtitleTagShort": "Korte ondertitel tag",
@@ -651,24 +639,151 @@
       "recreateAllOutputsDescription": "Voer vertalingen voor je hele bibliotheek opnieuw uit met de huidige uitvoermodus. Dit gebruikt vertaalproviders opnieuw, vervangt alleen door Lingarr beheerde ondertitels en laat handmatige ondertitels ongemoeid.",
       "subtitleIntegrityValidationEnabled": "Ondertitelintegriteit valideren",
       "subtitleIntegrityValidationEnabledDescription": "Controleer of de vertaalde ondertitel ongeveer hetzelfde aantal regels heeft als het origineel om gedeeltelijke vertalingen te detecteren.",
-      "translateSupplementalSubtitles": "Aanvullende geforceerde/tekens-ondertitels vertalen:",
       "translateSupplementalSubtitlesDescription": "Als dit is ingeschakeld, kan Lingarr geforceerde, tekens- en songtracks als aparte aanvullende uitvoer vertalen. Hoofdondertitels gebruiken nog steeds alleen volledige dialoogbronnen.",
       "ocrEnabled": "OCR voor bitmapondertitels inschakelen",
       "ocrEnabledDescription": "Sta toe dat Blu-ray PGS-ondertitels met Tesseract OCR worden omgezet naar gecachte SRT-bestanden.",
-      "ocrAutoQueue": "Bitmap-only media automatisch OCR-en",
       "ocrAutoQueueDescription": "Als er geen tekstbron bestaat, zet automatisering OCR in de wachtrij voor de beste ondersteunde PGS-bron en wacht op kwaliteitscontrole voordat er wordt vertaald.",
       "ocrMinQualityScore": "Minimale OCR-kwaliteitsscore",
       "ocrMinQualityScoreDescription": "OCR-uitvoer onder deze score wordt geblokkeerd tot handmatige goedkeuring.",
       "ocrLanguages": "OCR-taalmodus",
       "ocrLanguagesDescription": "Gebruik auto om ondertiteltalen naar Tesseract-talen te mappen, of voer een Tesseract-code in zoals eng, jpn, fra, spa, deu of pol.",
-      "ocrTranslationPrompt": "OCR-bewuste vertaalprompt gebruiken",
       "ocrTranslationPromptDescription": "Voeg bij OCR-afgeleide ondertitels conservatieve OCR-correctie-instructies en mediacontext toe aan AI-prompts.",
-      "groupSourceSelection": "Bronselectie",
-      "groupOcr": "OCR (Bitmap-ondertitels)",
-      "groupFormatCleaning": "Formaat & Reiniging",
-      "groupTagging": "Tagging & Identificatie",
-      "groupOutputEmbedding": "Output & Insluiting",
-      "groupValidation": "Validatie"
+      "section": {
+        "source": {
+          "name": "Bron",
+          "question": "Welke ondertitel vertalen we?"
+        },
+        "ocr": {
+          "name": "Gescand (OCR)",
+          "question": "Hoe lezen we ondertitels die uit plaatjes bestaan?"
+        },
+        "output": {
+          "name": "Uitvoerbestanden",
+          "question": "Wat zetten we bij je video's?"
+        },
+        "checks": {
+          "name": "Controles",
+          "question": "Welke ondertitels keuren we af?"
+        }
+      },
+      "advanced": "Geavanceerd",
+      "ocrMinQualityScoreHint": "0 tot 100. Lagere uitkomsten wachten op je goedkeuring.",
+      "ocrLanguagesHint": "auto, of een Tesseract-code zoals eng.",
+      "option": {
+        "embed": {
+          "label": "Waar de vertaling terechtkomt",
+          "hint": "Een los bestand naast de video, of in de MKV."
+        },
+        "skipTarget": {
+          "label": "Overslaan als de video mijn taal al heeft",
+          "hint": "Een ingebouwd spoor in een doeltaal telt als klaar."
+        },
+        "skipCaptioned": {
+          "label": "Overslaan als er een SDH/forced-versie is",
+          "hint": "Een SDH- of forced-ondertitel in een doeltaal is genoeg."
+        },
+        "supplemental": {
+          "label": "Ook sporen met borden en liedjes vertalen",
+          "hint": "Als losse bestanden naast de volledige dialoog."
+        },
+        "detectLanguage": {
+          "label": "De taal van sporen zonder label raden",
+          "hint": "Vraagt het aan je vertaalprovider en verbruikt dus wat tegoed."
+        },
+        "stripDrawings": {
+          "label": "Tekencommando’s weglaten",
+          "hint": "Vectorvormen uit ASS-bestanden zijn geen tekst en worden niet verstuurd."
+        },
+        "cleanSource": {
+          "label": "Ook uit het bronbestand verwijderen",
+          "hint": "Dit wijzigt je oorspronkelijke ondertitelbestand."
+        },
+        "ocr": {
+          "label": "Ondertitels uit plaatjes uitlezen",
+          "hint": "Zet Blu-ray-ondertitels (PGS) met OCR om in tekst."
+        },
+        "ocrAuto": {
+          "label": "OCR vanzelf starten",
+          "hint": "Als een video geen enkele tekstondertitel heeft."
+        },
+        "ocrPrompt": {
+          "label": "De vertaler melden dat de tekst uit OCR komt",
+          "hint": "Dan verbetert die duidelijke leesfouten tijdens het vertalen."
+        },
+        "plainSrt": {
+          "label": "Ook een gewone SRT schrijven bij ASS-ondertitels",
+          "hint": "Het opgemaakte bestand blijft; spelers die het niet tonen gebruiken de SRT."
+        },
+        "stripFormatting": {
+          "label": "Opmaak uit SRT-uitvoer verwijderen",
+          "hint": "Cursief, kleuren en posities vervallen."
+        },
+        "cleanupOrphans": {
+          "label": "Oude vertalingen na een upgrade verwijderen",
+          "hint": "Alleen bestanden met jouw tag."
+        },
+        "tagging": {
+          "label": "Bestanden van Lingarr labelen",
+          "hint": "Zet een label in de bestandsnaam zodat Lingarr eigen bestanden herkent."
+        },
+        "fixOverlaps": {
+          "label": "Overlappende regels herstellen",
+          "hint": "Verschuift tijden zodat er geen twee regels tegelijk staan."
+        },
+        "translatorInfo": {
+          "label": "Vermelding aan het begin",
+          "hint": "Een eerste regel met de dienst die vertaald heeft."
+        },
+        "removeLanguageTag": {
+          "label": "Taal niet in de bestandsnaam zetten",
+          "hint": "De bestandsnaam vertelt dan niet meer welke taal het is."
+        },
+        "qualityGate": {
+          "label": "Een vertaling die de controle niet haalt niet opslaan",
+          "hint": "Uit: het wordt toch opgeslagen en alleen gelogd."
+        },
+        "validation": {
+          "label": "De bron controleren vóór het vertalen",
+          "hint": "Een bron buiten deze grenzen wordt niet vertaald."
+        }
+      },
+      "limit": {
+        "minDuration": {
+          "label": "Kortste tijd dat een regel in beeld staat",
+          "hint": "Milliseconden"
+        },
+        "maxDuration": {
+          "label": "Langste tijd dat een regel in beeld staat",
+          "hint": "Seconden"
+        },
+        "minLength": {
+          "label": "Minste tekens per regel",
+          "hint": "Tekens"
+        },
+        "maxLength": {
+          "label": "Meeste tekens per regel",
+          "hint": "Tekens"
+        },
+        "maxFileSize": {
+          "label": "Grootste ondertitelbestand",
+          "hint": "Bytes ({size})"
+        }
+      },
+      "maintenance": {
+        "title": "Onderhoud",
+        "description": "Deze acties raken je hele bibliotheek.",
+        "reconcile": "Bijwerken",
+        "recreate": "Alles opnieuw",
+        "working": "Bezig…",
+        "reconcileHint": "Brengt ondertitelbestanden in lijn met je huidige instellingen.",
+        "recreateHint": "Vertaalt alles opnieuw. Je provider kan daarvoor kosten rekenen.",
+        "reconcileConfirm": "Alle films en afleveringen controleren? Lingarr maakt ontbrekende bestanden uit wat er al is, verwijdert eigen verouderde bestanden en zet alleen een vertaling in de wachtrij als het moet.",
+        "recreateConfirm": "Je hele bibliotheek opnieuw vertalen? Dit gebruikt je vertaalprovider en kan geld kosten. Bestanden van Lingarr worden vervangen; je eigen bestanden blijven staan.",
+        "reconcileDone": "{scanned} items gecontroleerd: {created} bestanden gemaakt, {removed} verwijderd, {queued} vertalingen in de wachtrij.",
+        "recreateDone": "{queued} vertalingen in de wachtrij gezet.",
+        "problems": "{count} problemen; zie de logs.",
+        "failed": "Dat is niet gelukt. Zie de logs."
+      }
     },
     "indexing": {
       "title": "Indexering",
@@ -714,16 +829,7 @@
       "addParameter": "Parameter toevoegen"
     },
     "validation": {
-      "title": "Ondertitelvalidatie",
-      "description": "Configureer validatieregels voor ondertitels. Deze regels worden toegepast bij het verwerken van ondertitelbestanden. Als een validatie mislukt, wordt de vertaling geannuleerd.",
-      "enabled": "Validatie inschakelen:",
-      "maxDurationSecs": "De maximale tijdsduur in seconden dat een ondertitel mag worden weergegeven:",
-      "minDurationMs": "De minimale tijdsduur in milliseconden dat een ondertitel moet worden weergegeven:",
-      "minSubtitleLength": "Het minimale aantal tekens dat een ondertitel moet bevatten:",
-      "maxSubtitleLength": "Het maximale aantal tekens dat een ondertitel mag bevatten:",
-      "maxFileSizeBytes": "De maximale grootte van een ondertitelbestand in bytes:",
-      "integrityEnabled": "Integriteitsvalidatie inschakelen:",
-      "integrityDescription": "Detecteer en herstel gedeeltelijke/corrupte vertalingen. Wanneer ingeschakeld, vergelijkt Lingarr het aantal regels van bestaande vertaalde ondertitels met de bron. Als er minder regels worden gevonden (wat duidt op een mislukte vertaling), wordt de ondertitel opnieuw vertaald. Nuttig wanneer vertalingen worden onderbroken door crashes of API-storingen."
+      "description": "Configureer validatieregels voor ondertitels. Deze regels worden toegepast bij het verwerken van ondertitelbestanden. Als een validatie mislukt, wordt de vertaling geannuleerd."
     },
     "prompt": {
       "title": "Systeem- en Contextprompts",
@@ -789,28 +895,6 @@
       "autoScroll": "Automatisch scrollen",
       "enabled": "Ingeschakeld",
       "disabled": "Uitgeschakeld"
-    },
-    "integrity": {
-      "title": "Bulk integriteitscontrole",
-      "description": "Valideer alle media met status Voltooid om gedeeltelijke of beschadigde ondertitelvertalingen te vinden. Standaard worden bevindingen alleen gerapporteerd zonder reparaties in de wachtrij te zetten.",
-      "startButton": "Start integriteitscontrole",
-      "running": "Controleren...",
-      "progress": "Voortgang",
-      "completed": "Integriteitscontrole succesvol voltooid!",
-      "stats": {
-        "processed": "Verwerkt",
-        "valid": "Geldig",
-        "corrupt": "Beschadigd",
-        "queued": "In wachtrij",
-        "total": "Totaal",
-        "movies": "films",
-        "episodes": "afleveringen"
-      },
-      "autoQueue": "Reparatievertalingen automatisch in de wachtrij zetten:",
-      "autoQueueDescription": "Laat uitgeschakeld voor scans die alleen rapporteren. Als dit is ingeschakeld, zet Lingarr reparaties in de wachtrij tot de limiet per run.",
-      "maxAutoQueuePerRun": "Maximaal aantal reparaties per run:",
-      "completedReportOnly": "Integriteitscontrole voltooid. Bevindingen zijn gerapporteerd zonder reparaties in de wachtrij te zetten.",
-      "completedWithQueue": "Integriteitscontrole voltooid. Reparatievertalingen zijn in de wachtrij gezet voor de vermelde bevindingen."
     }
   },
   "translationState": {
@@ -968,16 +1052,13 @@
     }
   },
   "subtitleSelector": {
-    "title": "Ondertitelbron selecteren",
-    "loadingSubtitles": "Ondertitels laden...",
-    "stream": "Spoor",
-    "incompleteSubtitle": "Deze ondertitel is mogelijk onvolledig (Geforceerd/Alleen tekens)",
-    "selectSubtitle": "Selecteer een ondertitel",
-    "selectSubtitleDescription": "Selecteer een ondertitelstream om te gebruiken voor vertaling:",
-    "extractAndTranslate": "Extraheren & Vertalen",
-    "queuing": "In de wacht plaatsen...",
-    "selected": "Geselecteerd:",
-    "cancel": "Annuleren"
+    "title": "Bronondertitel kiezen",
+    "none": "Deze video heeft geen ingebouwde ondertitels.",
+    "forced": "Forced: mogelijk alleen anderstalige dialoog.",
+    "sparse": "Heel weinig regels: mogelijk alleen borden en liedjes.",
+    "needsOcr": "Uit plaatjes: eerst OCR nodig.",
+    "lines": "{count} regels",
+    "use": "Hiervan vertalen"
   },
   "contextMenu": {
     "translateTo": "Vertalen naar ..."
@@ -1081,5 +1162,85 @@
       "failed": "Dit bestand kon niet worden vertaald."
     },
     "original": "Origineel"
+  },
+  "libraryCheck": {
+    "title": "Mijn bibliotheek controleren",
+    "description": "Kijkt bij elke afgeronde film en aflevering naar ontbrekende of kapotte vertalingen. Er wordt alleen gelezen: niets wordt gewijzigd of in de wachtrij gezet.",
+    "running": "Bezig met {processed} van {total}…",
+    "checking": "Bezig…",
+    "stopped": "De laatste controle is voortijdig gestopt. Zie de logs.",
+    "never": "Nog niet gecontroleerd.",
+    "summary": "Laatst gecontroleerd {date}. Items: {checked}, problemen: {count}.",
+    "notCompared": "{count} konden niet vergeleken worden: geen leesbare bronondertitel.",
+    "unreadable": "{count} konden niet gelezen worden; zie de logs.",
+    "noProblems": "Geen problemen gevonden.",
+    "all": "Alles",
+    "translateAgain": "Opnieuw vertalen",
+    "translateShown": "Deze opnieuw vertalen",
+    "queued": "In wachtrij",
+    "chooseSource": "Bron kiezen",
+    "ignore": "Negeren",
+    "confirm": "{count} nieuwe vertalingen in de wachtrij zetten? Dit gebruikt je vertaalprovider en kan geld kosten.",
+    "queuedCount": "Vertalingen in de wachtrij: {count}.",
+    "nothingQueued": "Niets in de wachtrij gezet. Mogelijk staat het al klaar, of is er geen bruikbare bron.",
+    "ignoredCount": "{count} genegeerd.",
+    "restore": "Weer tonen",
+    "failed": "Dat is niet gelukt. Zie de logs.",
+    "group": {
+      "Missing": {
+        "name": "Ontbreekt",
+        "hint": "Een vertaling die er hoort te zijn, ontbreekt."
+      },
+      "Outdated": {
+        "name": "Verouderd",
+        "hint": "De bron is na het vertalen gewijzigd."
+      },
+      "Incomplete": {
+        "name": "Onvolledig",
+        "hint": "Veel minder regels dan de bron."
+      },
+      "WrongLanguage": {
+        "name": "Verkeerde taal",
+        "hint": "Niet in de doeltaal, of onvertaald gebleven."
+      },
+      "Formatting": {
+        "name": "Opmaak",
+        "hint": "Beschadigde opmaak, tekenresten, extra regels of een onleesbaar bestand."
+      },
+      "BadSource": {
+        "name": "Slechte bron",
+        "hint": "De bron zelf is te kort om te kloppen."
+      }
+    },
+    "problem": {
+      "no_file": "Er is geen {language} ondertitel.",
+      "no_format": "De {format}-kopie in het {language} ontbreekt.",
+      "source_changed": "Vertaald uit een ondertitel die sindsdien is gewijzigd.",
+      "too_short": "{target} regels terwijl de bron er {source} heeft.",
+      "too_long": "{target} regels terwijl de bron er maar {source} heeft.",
+      "unchanged_source_text": "Veel tekst is onvertaald gebleven.",
+      "target_language_mismatch": "Dit lijkt geen {language}.",
+      "drawing_artifact": "Bevat achtergebleven tekencommando’s.",
+      "unexpected_ass_tags": "Een gewone ondertitel bevat ASS-opmaakcodes.",
+      "ass_tag_mismatch": "De opmaak komt niet overeen met de bron.",
+      "inline_ass_tag_placement": "Opmaakcodes staan op de verkeerde plek.",
+      "validation_error": "Het bestand kon niet gelezen worden.",
+      "sparse_source": "De bron heeft maar {source} regels."
+    },
+    "automatic": {
+      "title": "Automatisch herstel",
+      "label": "Kapotte vertalingen die Lingarr tegenkomt opnieuw doen",
+      "hint": "Als Lingarr opnieuw met een video bezig is, voor een nieuwe taal of een gewijzigde bron, doet het ook kapotte vertalingen die er al zijn opnieuw. Afgeronde video’s loopt het niet uit zichzelf na; gebruik daarvoor Mijn bibliotheek controleren."
+    },
+    "repair": {
+      "title": "Bestanden herstellen",
+      "label": "Beschadigde ASS-ondertitels herstellen",
+      "hint": "Dit herschrijft ondertitelbestanden met vertalingen die Lingarr nog bewaart. Er gaat niets naar je provider.",
+      "start": "Herstellen",
+      "confirm": "Beschadigde ondertitelbestanden herschrijven? Door Lingarr vertaalde bestanden kunnen worden vervangen.",
+      "running": "Herstellen {processed} van {total}…",
+      "done": "Laatste keer: {scanned} bestanden gelezen, {repaired} herschreven, {damaged} nog beschadigd."
+    },
+    "translatedSince": "Sindsdien vertaald. Controleer opnieuw ter bevestiging."
   }
 }

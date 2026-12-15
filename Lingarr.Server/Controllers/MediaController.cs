@@ -135,29 +135,4 @@ public class MediaController : ControllerBase
         var queuedCount = await _mediaService.IntegrityCheck(request.MediaType, request.Id);
         return Ok(queuedCount);
     }
-    
-    /// <summary>
-    /// Triggers a bulk integrity check for all Complete-state media items.
-    /// Returns the job ID for tracking progress.
-    /// </summary>
-    [HttpPost("bulk-integrity-check")]
-    public ActionResult<string> BulkIntegrityCheck()
-    {
-        var jobId = _mediaService.StartBulkIntegrityCheck();
-        return Ok(new { jobId });
-    }
-    
-    /// <summary>
-    /// Gets the current status of the bulk integrity check job.
-    /// </summary>
-    [HttpGet("bulk-integrity-status")]
-    public ActionResult GetBulkIntegrityStatus()
-    {
-        var current = Jobs.BulkIntegrityStats.Current;
-        if (current == null)
-        {
-            return Ok(new { isRunning = false });
-        }
-        return Ok(current);
-    }
 }

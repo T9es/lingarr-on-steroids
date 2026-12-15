@@ -361,11 +361,9 @@
       "languageDetection": "Language Detection",
       "subtitleLanguageCheck": "Subtitle Language Check",
       "subtitleOcr": "Subtitle OCR",
-      "bulkIntegrityCheck": "Bulk Integrity Check",
       "verifyAssIntegrity": "ASS Integrity Check",
-      "subtitleTypeValidation": "Subtitle Type Validation",
-      "subtitleQualityAudit": "Subtitle Quality Audit",
-      "webhook": "Webhook Processing"
+      "webhook": "Webhook Processing",
+      "libraryCheck": "Library Check"
     }
   },
   "common": {
@@ -423,7 +421,8 @@
     "unsavedChanges": "You have unsaved changes",
     "updateAvailable": "Update {version} is available",
     "waitFewMinutes": "Wait a few minutes for the application to collect your media",
-    "delete": "Delete"
+    "delete": "Delete",
+    "details": "Details"
   },
   "settings": {
     "integrations": {
@@ -599,17 +598,12 @@
       "repairContextRadiusDescription": "Number of surrounding lines to include with each failed line for better translation quality (deferred mode only).",
       "repairMaxRetries": "Repair retries:",
       "repairMaxRetriesDescription": "How many times to retry the repair batch if it fails (deferred mode only).",
-      "enablePostTranslationQualityGate": "Post-translation quality gate:",
       "enablePostTranslationQualityGateDescription": "When enabled, translation quality validation failures block publication. When disabled, failures log a warning and the translation publishes anyway."
     },
     "subtitle": {
       "title": "Subtitle",
-      "description": "Configure how subtitles are cleaned, and timed to prevent overlaps and remove unwanted formatting.",
-      "ignoreCaptions": "Skip translation if subtitles with caption tags exist:",
       "ignoreCaptionsDescription": "Skip translation if a target subtitle with captions such as Hearing Impaired or Forced already exists.",
-      "translateSupplementalSubtitles": "Translate supplemental forced/signs subtitles:",
       "translateSupplementalSubtitlesDescription": "When enabled, Lingarr may translate forced, signs, and songs tracks as separate supplemental outputs. Main subtitles still use full-dialogue sources only.",
-      "keepAssSsaWithSrt": "Also create plain SRT for ASS/SSA:",
       "keepAssSsaWithSrtDescription": "When enabled, translated ASS/SSA subtitles keep their original format and also generate a plain SRT sidecar. SRT sources still generate only one SRT.",
       "outputMode": "ASS/SSA SRT sidecar:",
       "outputModeDescription": "When enabled, translated ASS/SSA subtitles keep their original format and also generate a plain SRT sidecar. SRT sources still generate only one SRT.",
@@ -617,7 +611,6 @@
       "outputModeBoth": "ASS + SRT",
       "outputModeMatchSource": "Match source",
       "outputModeSrtOnly": "SRT only",
-      "skipWhenTargetEmbedded": "Skip translation when target language is already embedded:",
                     "skipWhenTargetEmbeddedDescription": "When enabled, skip translation if the media file already contains an embedded subtitle track in your target language. This saves API costs and processing time.",
                     "embedMode": "Subtitle embedding mode:",
                     "embedModeDescription": "Controls whether translated subtitles are written as sidecar files or embedded into the MKV container.",
@@ -626,22 +619,16 @@
                     "embedModeNever": "Never embed (sidecar files)",
                     
                     
-                    "detectUnknownLanguages": "Detect unknown subtitle languages:",
                     "detectUnknownLanguagesDescription": "Use AI to automatically detect the language of embedded subtitle streams that have no language tag. Detected languages are stored in the database for use during source selection.",
-                    "fixOverlappingSubtitles": "Fix overlapping subtitles:",
       "fixOverlappingSubtitlesDescription": "Automatically resolves overlapping subtitles by adjusting the timing of the previous, current and next subtitle based on text length.",
-      "stripSubtitleFormatting": "Strip subtitle formatting:",
       "stripSubtitleFormattingDescription": "Enable this option to remove all formatting tags (e.g., italics, bold, color, position) from (SRT) subtitles, resulting in plain text subtitles.",
-      "removeLanguageTag": "Remove language tag",
       "removeLanguageTagDescription": "Remove language tags (e.g., \".en.\") from file names.",
       "maxBatchSize": "Maximum batch size",
       "useSubtitleTagging": "Use subtitle tagging",
       "useSubtitleTaggingDescription": "Add a custom tag or text to the subtitle file to identify it as translated by Lingarr.",
-      "addTranslatorInfo": "Add translator info",
       "addTranslatorInfoDescription": "Add translator info at the beginning of subtitles.",
       "stripAssDrawingCommands": "Remove ASS drawing commands:",
       "stripAssDrawingCommandsDescription": "Skip vector graphics data (shapes, signs) found in ASS-converted SRT files. These are untranslatable and waste API calls.",
-      "cleanSourceAssDrawings": "Also clean source files:",
       "cleanSourceAssDrawingsDescription": "Additionally remove drawing commands from the original source subtitle file.",
       "subtitleTag": "Subtitle tag",
       "subtitleTagShort": "Short Subtitle Tag",
@@ -657,20 +644,148 @@
       "subtitleIntegrityValidationEnabledDescription": "Check if the translated subtitle has roughly the same number of lines as the original to detect partial translations.",
       "ocrEnabled": "Enable bitmap subtitle OCR",
       "ocrEnabledDescription": "Allow Blu-ray PGS subtitles to be converted to cached SRT files with Tesseract OCR.",
-      "ocrAutoQueue": "Automatically OCR bitmap-only media",
       "ocrAutoQueueDescription": "When no text source exists, automation queues OCR for the best supported PGS source and waits for quality checks before translating.",
       "ocrMinQualityScore": "Minimum OCR quality score",
       "ocrMinQualityScoreDescription": "OCR output below this score is blocked until manually approved.",
       "ocrLanguages": "OCR language mode",
       "ocrLanguagesDescription": "Use auto to map subtitle language tags to Tesseract languages, or enter a Tesseract code like eng, jpn, fra, spa, deu, or pol.",
-      "ocrTranslationPrompt": "Use OCR-aware translation prompt",
       "ocrTranslationPromptDescription": "When translating OCR-derived subtitles, add conservative OCR correction guidance and media context to AI prompts.",
-      "groupSourceSelection": "Source Selection",
-      "groupOcr": "OCR (Bitmap Subtitles)",
-      "groupFormatCleaning": "Format & Cleaning",
-      "groupTagging": "Tagging & Identification",
-      "groupOutputEmbedding": "Output & Embedding",
-      "groupValidation": "Validation"
+      "section": {
+        "source": {
+          "name": "Source",
+          "question": "Which subtitle do we translate from?"
+        },
+        "ocr": {
+          "name": "Scanned (OCR)",
+          "question": "How do we read picture-based subtitles?"
+        },
+        "output": {
+          "name": "Output files",
+          "question": "What do we write next to your videos?"
+        },
+        "checks": {
+          "name": "Checks",
+          "question": "Which subtitles do we reject?"
+        }
+      },
+      "advanced": "Advanced",
+      "ocrMinQualityScoreHint": "0 to 100. Lower results wait for your approval.",
+      "ocrLanguagesHint": "auto, or a Tesseract code such as eng.",
+      "option": {
+        "embed": {
+          "label": "Where the translation goes",
+          "hint": "A separate file next to the video, or inside the MKV."
+        },
+        "skipTarget": {
+          "label": "Skip if the video already has my language",
+          "hint": "A built-in track in a target language counts as done."
+        },
+        "skipCaptioned": {
+          "label": "Skip if a captioned (SDH/forced) one exists",
+          "hint": "An SDH or forced subtitle in a target language is enough."
+        },
+        "supplemental": {
+          "label": "Also translate signs and songs tracks",
+          "hint": "Written as separate files beside the full dialogue."
+        },
+        "detectLanguage": {
+          "label": "Guess the language of untagged tracks",
+          "hint": "Asks your translation provider, so it uses some quota."
+        },
+        "stripDrawings": {
+          "label": "Leave out drawing commands",
+          "hint": "Vector shapes from ASS files are not text, so they are not sent."
+        },
+        "cleanSource": {
+          "label": "Also remove them from the source file",
+          "hint": "This changes your original subtitle file."
+        },
+        "ocr": {
+          "label": "Read picture-based subtitles",
+          "hint": "Turns Blu-ray (PGS) subtitles into text with OCR."
+        },
+        "ocrAuto": {
+          "label": "Start OCR on its own",
+          "hint": "When a video has no text subtitle at all."
+        },
+        "ocrPrompt": {
+          "label": "Tell the translator the text came from OCR",
+          "hint": "It then corrects obvious reading mistakes while translating."
+        },
+        "plainSrt": {
+          "label": "Also write a plain SRT for ASS subtitles",
+          "hint": "The styled file stays; players that cannot show it use the SRT."
+        },
+        "stripFormatting": {
+          "label": "Remove styling from SRT output",
+          "hint": "Italics, colours and positions are dropped."
+        },
+        "cleanupOrphans": {
+          "label": "Delete old translations after an upgrade",
+          "hint": "Only files that carry your tag."
+        },
+        "tagging": {
+          "label": "Tag the files Lingarr writes",
+          "hint": "Adds a tag to the file name so Lingarr can tell its own files apart."
+        },
+        "fixOverlaps": {
+          "label": "Fix overlapping lines",
+          "hint": "Shifts timings so two lines are not shown at once."
+        },
+        "translatorInfo": {
+          "label": "Credit line at the start",
+          "hint": "A first line naming the service that translated it."
+        },
+        "removeLanguageTag": {
+          "label": "Leave the language out of file names",
+          "hint": "The file name then no longer says which language it is."
+        },
+        "qualityGate": {
+          "label": "Don’t save a translation that fails the quality check",
+          "hint": "Off: it is saved anyway and the problem is only logged."
+        },
+        "validation": {
+          "label": "Check the source before translating",
+          "hint": "A source outside these limits is not translated."
+        }
+      },
+      "limit": {
+        "minDuration": {
+          "label": "Shortest time a line may stay on screen",
+          "hint": "Milliseconds"
+        },
+        "maxDuration": {
+          "label": "Longest time a line may stay on screen",
+          "hint": "Seconds"
+        },
+        "minLength": {
+          "label": "Fewest characters in a line",
+          "hint": "Characters"
+        },
+        "maxLength": {
+          "label": "Most characters in a line",
+          "hint": "Characters"
+        },
+        "maxFileSize": {
+          "label": "Largest subtitle file",
+          "hint": "Bytes ({size})"
+        }
+      },
+      "maintenance": {
+        "title": "Maintenance",
+        "description": "These act on your whole library.",
+        "reconcile": "Reconcile",
+        "recreate": "Recreate all",
+        "working": "Working…",
+        "reconcileHint": "Brings subtitle files in line with your current settings.",
+        "recreateHint": "Translates everything again. Your provider may charge for it.",
+        "reconcileConfirm": "Check every movie and episode? Lingarr creates missing files from what it already has, removes its own outdated files, and queues a translation only where it must.",
+        "recreateConfirm": "Translate your whole library again? This uses your translation provider, which may cost money. Subtitle files Lingarr made are replaced; files you made yourself are left alone.",
+        "reconcileDone": "Checked {scanned} items: {created} files created, {removed} removed, {queued} translations queued.",
+        "recreateDone": "{queued} translations queued.",
+        "problems": "{count} problems; see the logs.",
+        "failed": "That did not work. See the logs."
+      }
     },
     "indexing": {
       "title": "Indexing",
@@ -716,16 +831,7 @@
       "addParameter": "Add Parameter"
     },
     "validation": {
-      "title": "Subtitle Validation",
-      "description": "Configure validation rules for subtitles. These rules will be applied when processing subtitle files. If a validation fails, the translation will be canceled.",
-      "enabled": "Enable validation:",
-      "maxDurationSecs": "The maximum time duration in seconds that a subtitle can be displayed:",
-      "minDurationMs": "The minimum time duration in milliseconds that a subtitle must be displayed:",
-      "minSubtitleLength": "The minimum number of characters that a subtitle must contain:",
-      "maxSubtitleLength": "The maximum number of characters that a subtitle can contain:",
-      "maxFileSizeBytes": "The maximum size of a subtitle file in bytes:",
-      "integrityEnabled": "Enable integrity validation:",
-      "integrityDescription": "Detect and recover partial/corrupted translations. When enabled, Lingarr compares the line count of existing translated subtitles against the source. If fewer lines are found (indicating a failed translation), the subtitle will be re-translated. Useful when translations are interrupted by crashes or API failures."
+      "description": "Configure validation rules for subtitles. These rules will be applied when processing subtitle files. If a validation fails, the translation will be canceled."
     },
     "prompt": {
       "title": "System & Context Prompts",
@@ -791,28 +897,6 @@
       "autoScroll": "Auto-scroll",
       "enabled": "Enabled",
       "disabled": "Disabled"
-    },
-    "integrity": {
-      "title": "Bulk Integrity Check",
-      "description": "Validate all Complete-state media to detect partial or corrupted subtitle translations. By default this reports findings without queueing repairs.",
-      "autoQueue": "Automatically queue repair translations:",
-      "autoQueueDescription": "Keep disabled for report-only scans. When enabled, Lingarr queues repairs up to the per-run cap.",
-      "maxAutoQueuePerRun": "Maximum repairs to queue per run:",
-      "startButton": "Start Integrity Check",
-      "running": "Checking...",
-      "progress": "Progress",
-      "completed": "Integrity check completed successfully!",
-      "completedReportOnly": "Integrity check completed. Findings were reported without queueing repairs.",
-      "completedWithQueue": "Integrity check completed. Repair translations were queued for the listed findings.",
-      "stats": {
-        "processed": "Processed",
-        "valid": "Valid",
-        "corrupt": "Corrupt",
-        "queued": "Queued",
-        "total": "Total",
-        "movies": "movies",
-        "episodes": "episodes"
-      }
     }
   },
   "translationState": {
@@ -970,16 +1054,13 @@
     }
   },
   "subtitleSelector": {
-    "title": "Select Subtitle Source",
-    "loadingSubtitles": "Loading subtitles...",
-    "stream": "Stream",
-    "incompleteSubtitle": "This subtitle may be incomplete (Forced/Signs-only)",
-    "selectSubtitle": "Select a subtitle",
-    "selectSubtitleDescription": "Select a subtitle stream to use for translation:",
-    "extractAndTranslate": "Extract & Translate",
-    "queuing": "Queuing...",
-    "selected": "Selected:",
-    "cancel": "Cancel"
+    "title": "Choose the source subtitle",
+    "none": "This video has no built-in subtitles.",
+    "forced": "Forced: may only cover foreign dialogue.",
+    "sparse": "Very few lines: may be signs and songs only.",
+    "needsOcr": "Picture-based: needs OCR first.",
+    "lines": "{count} lines",
+    "use": "Translate from this"
   },
   "contextMenu": {
     "translateTo": "Translate to ..."
@@ -1083,5 +1164,85 @@
       "failed": "This file could not be translated."
     },
     "original": "Original"
+  },
+  "libraryCheck": {
+    "title": "Check my library",
+    "description": "Looks at every finished movie and episode for missing or broken translations. It only reads: nothing is changed or queued.",
+    "running": "Checking {processed} of {total}…",
+    "checking": "Checking…",
+    "stopped": "The last check stopped early. See the logs.",
+    "never": "Not checked yet.",
+    "summary": "Last checked {date}. Items: {checked}, problems: {count}.",
+    "notCompared": "{count} could not be compared because no source subtitle was readable.",
+    "unreadable": "{count} could not be read; see the logs.",
+    "noProblems": "No problems found.",
+    "all": "All",
+    "translateAgain": "Translate again",
+    "translateShown": "Translate these again",
+    "queued": "Queued",
+    "chooseSource": "Choose source",
+    "ignore": "Ignore",
+    "confirm": "Queue {count} new translations? This uses your translation provider, which may cost money.",
+    "queuedCount": "Translations queued: {count}.",
+    "nothingQueued": "Nothing was queued. It may already be waiting, or have no source that can be used.",
+    "ignoredCount": "{count} ignored.",
+    "restore": "Show them again",
+    "failed": "That did not work. See the logs.",
+    "group": {
+      "Missing": {
+        "name": "Missing",
+        "hint": "A translation that should be there is not."
+      },
+      "Outdated": {
+        "name": "Outdated",
+        "hint": "The source changed after it was translated."
+      },
+      "Incomplete": {
+        "name": "Incomplete",
+        "hint": "Far fewer lines than the source."
+      },
+      "WrongLanguage": {
+        "name": "Wrong language",
+        "hint": "Not in the target language, or left untranslated."
+      },
+      "Formatting": {
+        "name": "Formatting",
+        "hint": "Damaged styling, drawing residue, extra lines or an unreadable file."
+      },
+      "BadSource": {
+        "name": "Bad source",
+        "hint": "The source itself is too short to be right."
+      }
+    },
+    "problem": {
+      "no_file": "There is no {language} subtitle.",
+      "no_format": "The {language} {format} copy is missing.",
+      "source_changed": "Translated from a subtitle that has since changed.",
+      "too_short": "{target} lines where the source has {source}.",
+      "too_long": "{target} lines where the source has only {source}.",
+      "unchanged_source_text": "Much of the text was left untranslated.",
+      "target_language_mismatch": "It does not look like {language}.",
+      "drawing_artifact": "Contains leftover drawing commands.",
+      "unexpected_ass_tags": "A plain subtitle contains ASS styling codes.",
+      "ass_tag_mismatch": "The styling does not match the source.",
+      "inline_ass_tag_placement": "Styling codes sit in the wrong place.",
+      "validation_error": "The file could not be read.",
+      "sparse_source": "The source has only {source} lines."
+    },
+    "automatic": {
+      "title": "Automatic repair",
+      "label": "Redo broken translations Lingarr comes across",
+      "hint": "When Lingarr works on a video again, for a new language or a changed source, it also redoes broken translations already there. It does not go back over finished videos by itself; use Check my library for that."
+    },
+    "repair": {
+      "title": "Repair files",
+      "label": "Repair damaged ASS subtitles",
+      "hint": "This rewrites subtitle files, using translations Lingarr still has on record. Nothing is sent to your provider.",
+      "start": "Repair files",
+      "confirm": "Rewrite damaged subtitle files? Files Lingarr translated may be replaced.",
+      "running": "Repairing {processed} of {total}…",
+      "done": "Last run: {scanned} files read, {repaired} rewritten, {damaged} still damaged."
+    },
+    "translatedSince": "Translated since. Check again to confirm."
   }
 }
