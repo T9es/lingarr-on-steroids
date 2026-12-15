@@ -841,16 +841,16 @@
     }
   },
   "translationState": {
-    "complete": "Ukończone",
+    "complete": "Przetłumaczone",
     "inProgress": "Tłumaczenie",
-    "pending": "Oczekujące",
+    "pending": "Do przetłumaczenia",
     "paused": "Wstrzymane",
-    "stale": "Przestarzałe",
-    "unknown": "Nieznane",
+    "stale": "Wymaga ponownego sprawdzenia",
+    "unknown": "Jeszcze nie sprawdzono",
     "notApplicable": "Nie dotyczy",
-    "noSuitableSubtitles": "Brak źródła",
+    "noSuitableSubtitles": "Brak użytecznego źródła",
     "failed": "Nieudane",
-    "awaitingSource": "Oczekiwanie na źródło",
+    "awaitingSource": "Czeka na źródło",
     "tooltipComplete": "Wszystkie tłumaczenia ukończone",
     "tooltipInProgress": "Tłumaczenie w toku",
     "tooltipPending": "Oczekiwanie na tłumaczenie",
@@ -861,7 +861,7 @@
     "tooltipNoSuitableSubtitles": "Nie znaleziono odpowiednich ścieżek napisów (wszystkie są wymuszone/znaki i piosenki)",
     "tooltipFailed": "Tłumaczenie nieudane. Wymaga ręcznego ponowienia.",
     "tooltipAwaitingSource": "Oczekiwanie na pojawienie się napisów źródłowych",
-    "ocrPending": "OCR oczekuje",
+    "ocrPending": "Wymaga OCR",
     "ocrBlocked": "OCR zablokowany",
     "tooltipOcrPending": "Przed tlumaczeniem trzeba wykonac OCR bitmapowych napisow.",
     "tooltipOcrBlocked": "Wynik OCR nie przeszedl kontroli jakosci i wymaga recznego sprawdzenia."
@@ -1289,5 +1289,59 @@
     "requestBody": "Wysłane",
     "responseBody": "Otrzymane",
     "history": "Wcześniejsze testy"
+  },
+  "library": {
+    "filter": {
+      "label": "Filtruj według stanu",
+      "all": "Wszystkie",
+      "translated": "Przetłumaczone",
+      "toTranslate": "Do przetłumaczenia",
+      "waitingForSource": "Czeka na źródło",
+      "needsAttention": "Wymaga uwagi",
+      "excluded": "Wykluczone"
+    },
+    "layout": {
+      "label": "Widok",
+      "list": "Lista",
+      "grid": "Plakaty"
+    },
+    "empty": {
+      "noMovies": "Brak filmów. Pojawią się tutaj po synchronizacji z Radarr.",
+      "noMatch": "Brak pasujących filmów.",
+      "clear": "Wyczyść filtry"
+    },
+    "row": {
+      "open": "Otwórz szczegóły: {title}",
+      "noSubtitles": "Brak napisów",
+      "excluded": "Wykluczone z tłumaczenia",
+      "copies": "{count} kopie"
+    },
+    "group": {
+      "allTranslated": "Wszystko przetłumaczone",
+      "failed": "{count} nieudane",
+      "pending": "{count} do przetłumaczenia",
+      "mixed": "Mieszane"
+    },
+    "action": {
+      "retry": "Ponów"
+    },
+    "detail": {
+      "close": "Zamknij",
+      "subtitles": "Napisy",
+      "subtitlesHint": "Wybierz napisy, aby je przetłumaczyć, albo wyodrębnić ścieżkę z pliku wideo.",
+      "noSubtitles": "Nie znaleziono napisów do tego filmu.",
+      "loadingTracks": "Odczytywanie ścieżek w pliku wideo…",
+      "rules": "Reguły dla tego filmu",
+      "excludeHint": "Pomijaj ten film w automatycznym tłumaczeniu.",
+      "priorityHint": "Tłumacz ten film przed pozostałymi w kolejce.",
+      "delayHint": "Odczekaj tyle godzin od pojawienia się pliku, zanim zaczniesz tłumaczyć.",
+      "forced": "Wymuszone",
+      "default": "Domyślna ścieżka"
+    },
+    "result": {
+      "failed": "Nie udało się. Szczegóły są w logach.",
+      "repairsQueued": "{count} tłumaczenie(a) naprawcze w kolejce",
+      "integrityOk": "Sprawdzenie integralności zakończone. Nic do naprawy."
+    }
   }
 }

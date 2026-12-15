@@ -841,16 +841,16 @@
     }
   },
   "translationState": {
-    "complete": "Completado",
+    "complete": "Traducido",
     "inProgress": "Traduciendo",
-    "pending": "Pendiente",
+    "pending": "Por traducir",
     "paused": "Pausado",
-    "stale": "Obsoleto",
-    "unknown": "Desconocido",
+    "stale": "Revisar de nuevo",
+    "unknown": "Aún sin comprobar",
     "notApplicable": "N/A",
-    "noSuitableSubtitles": "Sin fuente",
+    "noSuitableSubtitles": "Sin fuente utilizable",
     "failed": "Fallido",
-    "awaitingSource": "Esperando fuente",
+    "awaitingSource": "Esperando una fuente",
     "tooltipComplete": "Todas las traducciones completadas",
     "tooltipInProgress": "Traducción en progreso",
     "tooltipPending": "Esperando traducción",
@@ -861,7 +861,7 @@
     "tooltipNoSuitableSubtitles": "No se encontraron pistas de subtítulos adecuadas (todas son dispersas/Signs & Songs)",
     "tooltipFailed": "Traducción fallida. Requiere reintento manual.",
     "tooltipAwaitingSource": "Esperando que aparezca el subtítulo fuente",
-    "ocrPending": "OCR pendiente",
+    "ocrPending": "Requiere OCR",
     "ocrBlocked": "OCR bloqueado",
     "tooltipOcrPending": "Se necesita OCR del subtitulo bitmap antes de iniciar la traduccion.",
     "tooltipOcrBlocked": "La salida OCR no supero los controles de calidad y requiere revision manual."
@@ -1289,5 +1289,59 @@
     "requestBody": "Enviado",
     "responseBody": "Recibido",
     "history": "Pruebas anteriores"
+  },
+  "library": {
+    "filter": {
+      "label": "Filtrar por estado",
+      "all": "Todos",
+      "translated": "Traducidos",
+      "toTranslate": "Por traducir",
+      "waitingForSource": "Esperando una fuente",
+      "needsAttention": "Requiere atención",
+      "excluded": "Excluidos"
+    },
+    "layout": {
+      "label": "Vista",
+      "list": "Lista",
+      "grid": "Pósteres"
+    },
+    "empty": {
+      "noMovies": "Aún no hay películas. Aparecerán aquí cuando Radarr se haya sincronizado.",
+      "noMatch": "Ninguna película coincide.",
+      "clear": "Borrar filtros"
+    },
+    "row": {
+      "open": "Abrir detalles de {title}",
+      "noSubtitles": "Sin subtítulos",
+      "excluded": "Excluido de la traducción",
+      "copies": "{count} copias"
+    },
+    "group": {
+      "allTranslated": "Todo traducido",
+      "failed": "{count} fallidos",
+      "pending": "{count} por traducir",
+      "mixed": "Mixto"
+    },
+    "action": {
+      "retry": "Reintentar"
+    },
+    "detail": {
+      "close": "Cerrar",
+      "subtitles": "Subtítulos",
+      "subtitlesHint": "Selecciona un subtítulo para traducirlo o, si es una pista dentro del vídeo, extraerlo.",
+      "noSubtitles": "No se encontraron subtítulos para esta película.",
+      "loadingTracks": "Leyendo las pistas del vídeo…",
+      "rules": "Reglas para esta película",
+      "excludeHint": "Dejar esta película fuera de la traducción automática.",
+      "priorityHint": "Traducir esta película antes que las demás de la cola.",
+      "delayHint": "Esperar estas horas tras la aparición del archivo antes de traducir.",
+      "forced": "Forzado",
+      "default": "Pista predeterminada"
+    },
+    "result": {
+      "failed": "No funcionó. Los detalles están en los registros.",
+      "repairsQueued": "{count} traducción(es) de reparación en cola",
+      "integrityOk": "Verificación de integridad superada. Nada que reparar."
+    }
   }
 }

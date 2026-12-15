@@ -11,6 +11,9 @@ namespace Lingarr.Server.Controllers;
 [Route("api/[controller]")]
 public class MediaController : ControllerBase
 {
+    // A library page never asks for more than a grid of posters; the cap keeps a stray request cheap.
+    private const int MaximumPageSize = 100;
+
     private readonly IMediaService _mediaService;
     private readonly ITranslationRequestService _translationRequestService;
 
@@ -28,6 +31,7 @@ public class MediaController : ControllerBase
     /// <param name="ascending">A boolean indicating whether to sort in ascending order (default is true).</param>
     /// <param name="pageSize">The number of movies to return per page (default is 20).</param>
     /// <param name="pageNumber">The page number to retrieve (default is 1).</param>
+    /// <param name="filter">The group of movies to narrow the list to (default is all of them).</param>
     /// <returns>Returns an HTTP 200 OK response with a paginated list of movies.</returns>
     [HttpGet("movies")]
     public async Task<ActionResult<PagedResult<MovieResponse>>> GetMovies(
@@ -35,16 +39,40 @@ public class MediaController : ControllerBase
         string? orderBy,
         bool ascending = true,
         int pageSize = 20,
-        int pageNumber = 1)
+        int pageNumber = 1,
+        LibraryFilter filter = LibraryFilter.All)
     {
         var value = await _mediaService.GetMovies(
             searchQuery,
             orderBy,
             ascending,
-            pageNumber,
-            pageSize);
+            Math.Max(pageNumber, 1),
+            Math.Clamp(pageSize, 1, MaximumPageSize),
+            filter);
 
         return Ok(value);
+    }
+
+    /// <summary>
+    /// Retrieves one movie, as the list shows it.
+    /// </summary>
+    /// <param name="id">The unique identifier of the movie.</param>
+    /// <returns>Returns an HTTP 200 OK response with the movie if found, or 404 Not Found.</returns>
+    [HttpGet("movies/{id:int}")]
+    public async Task<ActionResult<MovieResponse>> GetMovie(int id)
+    {
+        var value = await _mediaService.GetMovie(id);
+        return value == null ? NotFound() : Ok(value);
+    }
+
+    /// <summary>
+    /// Counts the movies in each library filter group.
+    /// </summary>
+    /// <returns>Returns an HTTP 200 OK response with the size of every group.</returns>
+    [HttpGet("movies/counts")]
+    public async Task<ActionResult<LibraryCounts>> GetMovieCounts()
+    {
+        return Ok(await _mediaService.GetMovieCounts());
     }
     
     /// <summary>

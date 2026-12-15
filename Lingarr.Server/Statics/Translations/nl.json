@@ -841,16 +841,16 @@
     }
   },
   "translationState": {
-    "complete": "Voltooid",
+    "complete": "Vertaald",
     "inProgress": "Bezig met vertalen",
-    "pending": "In afwachting",
+    "pending": "Te vertalen",
     "paused": "Gepauzeerd",
-    "stale": "Verouderd",
-    "unknown": "Onbekend",
+    "stale": "Opnieuw controleren",
+    "unknown": "Nog niet gecontroleerd",
     "notApplicable": "N.v.t.",
-    "noSuitableSubtitles": "Geen bron",
+    "noSuitableSubtitles": "Geen bruikbare bron",
     "failed": "Mislukt",
-    "awaitingSource": "Wachtend op bron",
+    "awaitingSource": "Wachten op een bron",
     "tooltipComplete": "Alle vertalingen voltooid",
     "tooltipInProgress": "Vertaling bezig",
     "tooltipPending": "Wacht op vertaling",
@@ -861,7 +861,7 @@
     "tooltipNoSuitableSubtitles": "Geen geschikte ondertitelsporen gevonden (allemaal dun/Signs & Songs)",
     "tooltipFailed": "Vertaling mislukt. Handmatige herpoging nodig.",
     "tooltipAwaitingSource": "Wacht tot bronondertitel beschikbaar is",
-    "ocrPending": "OCR wacht",
+    "ocrPending": "OCR nodig",
     "ocrBlocked": "OCR geblokkeerd",
     "tooltipOcrPending": "Bitmapondertitel-OCR is nodig voordat vertaling kan starten.",
     "tooltipOcrBlocked": "OCR-uitvoer is niet door de kwaliteitscontrole gekomen en moet handmatig worden bekeken."
@@ -1289,5 +1289,59 @@
     "requestBody": "Verzonden",
     "responseBody": "Ontvangen",
     "history": "Eerdere tests"
+  },
+  "library": {
+    "filter": {
+      "label": "Filter op status",
+      "all": "Alles",
+      "translated": "Vertaald",
+      "toTranslate": "Te vertalen",
+      "waitingForSource": "Wachten op een bron",
+      "needsAttention": "Aandacht nodig",
+      "excluded": "Uitgesloten"
+    },
+    "layout": {
+      "label": "Weergave",
+      "list": "Lijst",
+      "grid": "Posters"
+    },
+    "empty": {
+      "noMovies": "Nog geen films. Ze verschijnen hier nadat Radarr is gesynchroniseerd.",
+      "noMatch": "Geen films gevonden.",
+      "clear": "Filters wissen"
+    },
+    "row": {
+      "open": "Details openen voor {title}",
+      "noSubtitles": "Geen ondertitels",
+      "excluded": "Uitgesloten van vertaling",
+      "copies": "{count} kopieën"
+    },
+    "group": {
+      "allTranslated": "Alles vertaald",
+      "failed": "{count} mislukt",
+      "pending": "{count} te vertalen",
+      "mixed": "Gemengd"
+    },
+    "action": {
+      "retry": "Opnieuw proberen"
+    },
+    "detail": {
+      "close": "Sluiten",
+      "subtitles": "Ondertitels",
+      "subtitlesHint": "Kies een ondertitel om te vertalen of, voor een spoor in de video, om uit te pakken.",
+      "noSubtitles": "Geen ondertitels gevonden voor deze film.",
+      "loadingTracks": "Sporen in de video worden gelezen…",
+      "rules": "Regels voor deze film",
+      "excludeHint": "Deze film overslaan bij automatisch vertalen.",
+      "priorityHint": "Deze film vóór de andere in de wachtrij vertalen.",
+      "delayHint": "Wacht zoveel uur nadat het bestand verschijnt voordat er vertaald wordt.",
+      "forced": "Geforceerd",
+      "default": "Standaardspoor"
+    },
+    "result": {
+      "failed": "Dat is niet gelukt. De logs hebben de details.",
+      "repairsQueued": "{count} herstelvertaling(en) in wachtrij",
+      "integrityOk": "Integriteitscontrole geslaagd. Niets te herstellen."
+    }
   }
 }

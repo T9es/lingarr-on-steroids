@@ -841,16 +841,16 @@
     }
   },
   "translationState": {
-    "complete": "Terminé",
+    "complete": "Traduit",
     "inProgress": "Traduction",
-    "pending": "En attente",
+    "pending": "À traduire",
     "paused": "En pause",
-    "stale": "Obsolète",
-    "unknown": "Inconnu",
+    "stale": "À revérifier",
+    "unknown": "Pas encore vérifié",
     "notApplicable": "N/A",
-    "noSuitableSubtitles": "Pas de source",
+    "noSuitableSubtitles": "Aucune source utilisable",
     "failed": "Échec",
-    "awaitingSource": "En attente de source",
+    "awaitingSource": "En attente d'une source",
     "tooltipComplete": "Toutes les traductions terminées",
     "tooltipInProgress": "Traduction en cours",
     "tooltipPending": "En attente de traduction",
@@ -861,8 +861,8 @@
     "tooltipNoSuitableSubtitles": "Aucune piste de sous-titres appropriée trouvée (toutes sont incomplètes/forcées)",
     "tooltipFailed": "Traduction échouée. Réessai manuel nécessaire.",
     "tooltipAwaitingSource": "En attente de l'apparition du sous-titre source",
-    "ocrPending": "OCR en attente",
-    "ocrBlocked": "OCR bloque",
+    "ocrPending": "OCR requis",
+    "ocrBlocked": "OCR bloqué",
     "tooltipOcrPending": "OCR du sous-titre bitmap est necessaire avant de lancer la traduction.",
     "tooltipOcrBlocked": "La sortie OCR a echoue aux controles qualite et doit etre verifiee manuellement."
   },
@@ -1289,5 +1289,59 @@
     "requestBody": "Envoyé",
     "responseBody": "Reçu",
     "history": "Tests précédents"
+  },
+  "library": {
+    "filter": {
+      "label": "Filtrer par statut",
+      "all": "Tous",
+      "translated": "Traduits",
+      "toTranslate": "À traduire",
+      "waitingForSource": "En attente d'une source",
+      "needsAttention": "À vérifier",
+      "excluded": "Exclus"
+    },
+    "layout": {
+      "label": "Affichage",
+      "list": "Liste",
+      "grid": "Affiches"
+    },
+    "empty": {
+      "noMovies": "Aucun film pour l'instant. Ils apparaissent ici après la synchronisation avec Radarr.",
+      "noMatch": "Aucun film ne correspond.",
+      "clear": "Effacer les filtres"
+    },
+    "row": {
+      "open": "Ouvrir les détails de {title}",
+      "noSubtitles": "Aucun sous-titre",
+      "excluded": "Exclu de la traduction",
+      "copies": "{count} copies"
+    },
+    "group": {
+      "allTranslated": "Tout traduit",
+      "failed": "{count} en échec",
+      "pending": "{count} à traduire",
+      "mixed": "Mixte"
+    },
+    "action": {
+      "retry": "Réessayer"
+    },
+    "detail": {
+      "close": "Fermer",
+      "subtitles": "Sous-titres",
+      "subtitlesHint": "Sélectionnez un sous-titre pour le traduire ou, pour une piste dans la vidéo, l'extraire.",
+      "noSubtitles": "Aucun sous-titre trouvé pour ce film.",
+      "loadingTracks": "Lecture des pistes de la vidéo…",
+      "rules": "Règles pour ce film",
+      "excludeHint": "Ne pas traduire ce film automatiquement.",
+      "priorityHint": "Traduire ce film avant les autres de la file.",
+      "delayHint": "Attendre ce nombre d'heures après l'apparition du fichier avant de traduire.",
+      "forced": "Forcé",
+      "default": "Piste par défaut"
+    },
+    "result": {
+      "failed": "Ça n'a pas fonctionné. Les détails sont dans les journaux.",
+      "repairsQueued": "{count} traduction(s) de réparation en file",
+      "integrityOk": "Vérification d'intégrité réussie. Rien à réparer."
+    }
   }
 }

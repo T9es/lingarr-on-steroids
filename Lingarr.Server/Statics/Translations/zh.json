@@ -841,16 +841,16 @@
     }
   },
   "translationState": {
-    "complete": "已完成",
+    "complete": "已翻译",
     "inProgress": "翻译中",
-    "pending": "待处理",
+    "pending": "待翻译",
     "paused": "已暂停",
-    "stale": "过期",
-    "unknown": "未知",
+    "stale": "需要重新检查",
+    "unknown": "尚未检查",
     "notApplicable": "不适用",
-    "noSuitableSubtitles": "无源",
+    "noSuitableSubtitles": "没有可用源",
     "failed": "失败",
-    "awaitingSource": "等待源",
+    "awaitingSource": "等待源字幕",
     "tooltipComplete": "所有翻译已完成",
     "tooltipInProgress": "翻译进行中",
     "tooltipPending": "等待翻译",
@@ -861,8 +861,8 @@
     "tooltipNoSuitableSubtitles": "未找到合适的字幕轨道（全部为强制/仅外语及歌曲）",
     "tooltipFailed": "翻译失败。需要手动重试。",
     "tooltipAwaitingSource": "等待源字幕出现",
-    "ocrPending": "OCR daichuli",
-    "ocrBlocked": "OCR yi zudang",
+    "ocrPending": "需要 OCR",
+    "ocrBlocked": "OCR 已阻止",
     "tooltipOcrPending": "Kaishi fanyi qian xu yao xian dui bitmap zimu zhixing OCR.",
     "tooltipOcrBlocked": "OCR shuchu wei tongguo zhiliang jiancha, xu yao shoudong shenhe."
   },
@@ -1289,5 +1289,59 @@
     "requestBody": "发送内容",
     "responseBody": "返回内容",
     "history": "以往测试"
+  },
+  "library": {
+    "filter": {
+      "label": "按状态筛选",
+      "all": "全部",
+      "translated": "已翻译",
+      "toTranslate": "待翻译",
+      "waitingForSource": "等待源字幕",
+      "needsAttention": "需要处理",
+      "excluded": "已排除"
+    },
+    "layout": {
+      "label": "布局",
+      "list": "列表",
+      "grid": "海报"
+    },
+    "empty": {
+      "noMovies": "还没有电影。Radarr 同步后会显示在这里。",
+      "noMatch": "没有匹配的电影。",
+      "clear": "清除筛选"
+    },
+    "row": {
+      "open": "打开 {title} 的详情",
+      "noSubtitles": "没有字幕",
+      "excluded": "已排除在翻译之外",
+      "copies": "{count} 个副本"
+    },
+    "group": {
+      "allTranslated": "全部已翻译",
+      "failed": "{count} 个失败",
+      "pending": "{count} 个待翻译",
+      "mixed": "混合"
+    },
+    "action": {
+      "retry": "重试"
+    },
+    "detail": {
+      "close": "关闭",
+      "subtitles": "字幕",
+      "subtitlesHint": "选择字幕即可翻译；视频内嵌的字幕轨道可提取。",
+      "noSubtitles": "未找到这部电影的字幕。",
+      "loadingTracks": "正在读取视频内的字幕轨道…",
+      "rules": "此电影的规则",
+      "excludeHint": "不对这部电影进行自动翻译。",
+      "priorityHint": "在队列中优先翻译这部电影。",
+      "delayHint": "文件出现后等待这么多小时再翻译。",
+      "forced": "强制",
+      "default": "默认轨道"
+    },
+    "result": {
+      "failed": "操作失败，详情见日志。",
+      "repairsQueued": "{count} 个修复翻译已排队",
+      "integrityOk": "完整性检查通过，无需修复。"
+    }
   }
 }

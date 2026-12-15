@@ -27,7 +27,7 @@ import {
     MediaType,
     UploadProgressCallback
 } from '@/ts'
-import { ISubtitleOcrPreview } from '@/ts/media'
+import { ILibraryCounts, ISubtitleOcrPreview, LibraryFilterKey } from '@/ts/media'
 import { IPathMapping } from '@/ts/index'
 
 export interface Services {
@@ -59,8 +59,12 @@ export interface IMediaService {
         pageNumber: number,
         searchQuery: string,
         orderBy: string,
-        ascending: boolean
+        ascending: boolean,
+        group?: LibraryFilterKey,
+        pageSize?: number
     ): Promise<T>
+    movie<T>(id: number): Promise<T>
+    movieCounts(): Promise<ILibraryCounts>
     shows<T>(
         pageNumber: number,
         searchQuery: string,

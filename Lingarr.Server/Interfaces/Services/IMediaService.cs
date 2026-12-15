@@ -19,6 +19,7 @@ public interface IMediaService
     /// <param name="ascending">Specifies whether the sorting should be in ascending order. If false, results are sorted in descending order.</param>
     /// <param name="pageNumber">The number of the page to retrieve. Must be greater than or equal to 1.</param>
     /// <param name="pageSize">The number of items per page. Must be greater than or equal to 1.</param>
+    /// <param name="filter">The group of movies to narrow the list to.</param>
     /// <returns>
     /// A task result containing a <see cref="PagedResult{MovieResponse}"/> a list of movies, 
     /// along with the total count of movies that match the criteria.
@@ -28,7 +29,21 @@ public interface IMediaService
         string? orderBy,
         bool ascending,
         int pageNumber,
-        int pageSize);
+        int pageSize,
+        LibraryFilter filter = LibraryFilter.All);
+
+    /// <summary>
+    /// Retrieves one movie, with the subtitle files found next to it.
+    /// </summary>
+    /// <param name="id">The movie's ID.</param>
+    /// <returns>The movie, or null when there is none with that ID.</returns>
+    Task<MovieResponse?> GetMovie(int id);
+
+    /// <summary>
+    /// Counts the movies in each library filter group.
+    /// </summary>
+    /// <returns>The number of movies in every group, in a single query.</returns>
+    Task<LibraryCounts> GetMovieCounts();
 
     /// <summary>
     /// Retrieves a paginated and optionally filtered and ordered list of shows asynchronously.
