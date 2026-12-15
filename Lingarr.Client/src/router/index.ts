@@ -86,20 +86,13 @@ const routes: RouteRecordRaw[] = [
     {
         path: '/help',
         component: () => import('@/pages/HelpPage.vue'),
-        name: 'help',
-        redirect: { name: 'help-about' },
-        children: [
-            {
-                name: 'help-onboarding',
-                path: 'onboarding',
-                component: () => import('@/pages/help/OnboardingPage.vue')
-            },
-            {
-                name: 'help-about',
-                path: 'about',
-                component: () => import('@/pages/help/AboutPage.vue')
-            }
-        ]
+        name: 'help'
+    },
+    // Help was two tabs; old links still lead there.
+    {
+        path: '/help/:section(onboarding|about)',
+        // A path, so that the section is not passed on to a route that has no such parameter.
+        redirect: '/help'
     }
 ] as RouteRecordRaw[]
 

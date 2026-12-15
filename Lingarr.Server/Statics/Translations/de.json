@@ -14,8 +14,6 @@
     "tasks": "Aufgaben",
     "logs": "Protokolle",
     "help": "Hilfe",
-    "onboarding": "Einrichtungsassistent",
-    "about": "Über Lingarr",
     "upload": "Upload"
   },
   "embedded": {
@@ -1058,23 +1056,48 @@
     }
   },
   "help": {
-    "onboarding": {
-      "title": "Onboarding-Assistent",
-      "description": "Der Onboarding-Assistent hilft Ihnen, Lingarr zum ersten Mal einzurichten. Er führt Sie durch das Verbinden von Radarr/Sonarr, die Auswahl eines Übersetzungsdienstes und die Auswahl Ihrer Sprachen.",
-      "completed": "Onboarding wurde bereits abgeschlossen.",
-      "skipped": "Onboarding wurde zuvor übersprungen.",
-      "startButton": "Onboarding-Assistent starten"
+    "setup": {
+      "label": "Einrichtung",
+      "run": "Einrichtung erneut ausführen",
+      "completed": "Abgeschlossen. Ein erneuter Durchlauf beginnt mit deinen aktuellen Einstellungen.",
+      "skipped": "Übersprungen. Du kannst sie jederzeit ausführen.",
+      "pending": "Noch nicht abgeschlossen."
     },
-    "about": {
-      "title": "Über Lingarr",
-      "description": "Lingarr on Steroids ist ein spezialisierter Fork von Lingarr, der für verbesserte Zuverlässigkeit, Leistung und kosteneffiziente KI-Nutzung bei Untertitelübersetzungs-Workflows neu entwickelt wurde.",
-      "version": "Version:",
-      "viewOnGithub": "Auf GitHub ansehen",
-      "loadingDocs": "Dokumentation laden...",
-      "failedToLoad": "Dokumentation konnte nicht geladen werden: ",
-      "checkUpdates": "Nach Updates suchen",
-      "devBuild": "Entwickler-Build",
-      "updateAvailable": "Update verfügbar"
+    "problems": {
+      "title": "Wenn etwas nicht stimmt",
+      "missing": {
+        "question": "Ein Film oder eine Folge fehlt",
+        "answer": "Prüfe, ob Radarr oder Sonarr verbunden ist und synchronisiert hat. Lingarr zeigt nur Videos mit Datei."
+      },
+      "folders": {
+        "question": "Lingarr kann einen Ordner nicht öffnen oder beschreiben",
+        "answer": "Radarr und Sonarr sehen deine Dateien oft unter einem anderen Pfad als Lingarr. Ordne den einen dem anderen zu. Lässt sich der Ordner öffnen, aber nichts speichern, prüfe die Rechte."
+      },
+      "nothing": {
+        "question": "Es wird nichts übersetzt",
+        "answer": "Schalte die Automatisierung unter Aufgaben ein oder starte die Übersetzung bei einem Film oder einer Folge. Videos, die deine Sprache schon haben, werden übersprungen."
+      },
+      "failing": {
+        "question": "Übersetzungen schlagen fehl",
+        "answer": "Die Protokolle zeigen die Antwort des Übersetzers. Prüfe danach Schlüssel, Adresse und Modell unter Dienste."
+      },
+      "wrong": {
+        "question": "Eine Übersetzung ist falsch oder unvollständig",
+        "answer": "Die Bibliotheksprüfung listet fehlerhafte Übersetzungen auf. Jede lässt sich neu übersetzen, auch aus einer anderen Quelle."
+      }
+    },
+    "install": {
+      "title": "Diese Installation",
+      "version": "Version",
+      "latest": "Neueste Version",
+      "commit": "Commit",
+      "branch": "Branch",
+      "commitsPast": "{count} Commits nach {tag}",
+      "upToDate": "Aktuell.",
+      "ahead": "Neuer als die letzte Version.",
+      "available": "Eine neuere Version ist verfügbar.",
+      "check": "Nach Updates suchen",
+      "documentation": "Dokumentation"
     }
   },
   "services": {

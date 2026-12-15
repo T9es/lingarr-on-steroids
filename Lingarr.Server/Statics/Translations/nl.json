@@ -14,8 +14,6 @@
     "tasks": "Taken",
     "logs": "Logboeken",
     "help": "Hulp",
-    "onboarding": "Installatie-assistent",
-    "about": "Over Lingarr",
     "upload": "Uploaden"
   },
   "embedded": {
@@ -1058,23 +1056,48 @@
     }
   },
   "help": {
-    "onboarding": {
-      "title": "Onboarding Assistent",
-      "description": "De onboarding wizard helpt je Lingarr voor de eerste keer te configureren. Het begeleidt je door het verbinden van Radarr/Sonarr, het selecteren van een vertaalservice en het kiezen van je talen.",
-      "completed": "Onboarding is eerder voltooid.",
-      "skipped": "Onboarding is eerder overgeslagen.",
-      "startButton": "Start onboardingwizard"
+    "setup": {
+      "label": "Installatie",
+      "run": "Installatie opnieuw doorlopen",
+      "completed": "Voltooid. Opnieuw doorlopen begint met je huidige instellingen.",
+      "skipped": "Overgeslagen. Je kunt de installatie altijd nog doorlopen.",
+      "pending": "Nog niet voltooid."
     },
-    "about": {
-      "title": "Over Lingarr",
-      "description": "Lingarr on Steroids is een gespecialiseerde fork van Lingarr opnieuw ontworpen voor verbeterde betrouwbaarheid, prestaties en kosteneffectief AI-gebruik in ondertitelingsworkflows.",
-      "version": "Versie:",
-      "viewOnGithub": "Bekijk op GitHub",
-      "loadingDocs": "Documentatie laden...",
-      "failedToLoad": "Documentatie laden mislukt: ",
-      "checkUpdates": "Controleren op updates",
-      "devBuild": "Dev-versie",
-      "updateAvailable": "Update beschikbaar"
+    "problems": {
+      "title": "Als er iets misgaat",
+      "missing": {
+        "question": "Een film of aflevering ontbreekt",
+        "answer": "Controleer of Radarr of Sonarr verbonden is en gesynchroniseerd heeft. Lingarr toont alleen video’s met een bestand."
+      },
+      "folders": {
+        "question": "Lingarr kan een map niet openen of beschrijven",
+        "answer": "Radarr en Sonarr zien je bestanden vaak onder een ander pad dan Lingarr. Koppel het ene aan het andere. Kan de map wel open maar niets opgeslagen worden, controleer dan de rechten."
+      },
+      "nothing": {
+        "question": "Er wordt niets vertaald",
+        "answer": "Zet automatisering aan onder Taken, of kies vertalen bij een film of aflevering. Een video die je taal al heeft, wordt overgeslagen."
+      },
+      "failing": {
+        "question": "Vertalingen mislukken",
+        "answer": "De logs tonen wat de vertaler antwoordde. Controleer daarna sleutel, adres en model onder Diensten."
+      },
+      "wrong": {
+        "question": "Een vertaling klopt niet of is onvolledig",
+        "answer": "Met Controleer mijn bibliotheek zie je kapotte vertalingen. Elke ervan kan opnieuw vertaald worden, ook uit een andere bron."
+      }
+    },
+    "install": {
+      "title": "Deze installatie",
+      "version": "Versie",
+      "latest": "Nieuwste release",
+      "commit": "Commit",
+      "branch": "Branch",
+      "commitsPast": "{count} commits na {tag}",
+      "upToDate": "Up-to-date.",
+      "ahead": "Loopt voor op de nieuwste release.",
+      "available": "Er is een nieuwere versie.",
+      "check": "Controleren op updates",
+      "documentation": "Documentatie"
     }
   },
   "services": {

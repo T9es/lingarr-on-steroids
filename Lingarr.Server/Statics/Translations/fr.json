@@ -14,8 +14,6 @@
     "tasks": "Tâches",
     "logs": "Journaux",
     "help": "Aide",
-    "onboarding": "Assistant de configuration",
-    "about": "À propos de Lingarr",
     "upload": "Envoi"
   },
   "embedded": {
@@ -1058,23 +1056,48 @@
     }
   },
   "help": {
-    "onboarding": {
-      "title": "Assistant de configuration",
-      "description": "L'assistant d'onboarding vous aide à configurer Lingarr pour la première fois. Il vous guidera à travers la connexion de Radarr/Sonarr, la sélection d'un service de traduction et le choix de vos langues.",
-      "completed": "L'onboarding a été terminé précédemment.",
-      "skipped": "L'assistant de configuration a été ignoré précédemment.",
-      "startButton": "Démarrer l'assistant d'onboarding"
+    "setup": {
+      "label": "Configuration",
+      "run": "Relancer la configuration",
+      "completed": "Terminée. La relancer part de vos réglages actuels.",
+      "skipped": "Ignorée. Vous pouvez la lancer à tout moment.",
+      "pending": "Pas encore terminée."
     },
-    "about": {
-      "title": "À propos de Lingarr",
-      "description": "Lingarr on Steroids est un fork spécialisé de Lingarr repensé pour une fiabilité améliorée, des performances et une utilisation IA rentable dans les workflows de traduction de sous-titres.",
-      "version": "Version :",
-      "viewOnGithub": "Voir sur GitHub",
-      "loadingDocs": "Chargement de la documentation...",
-      "failedToLoad": "Échec du chargement de la documentation : ",
-      "checkUpdates": "Rechercher des mises à jour",
-      "devBuild": "Build Dev",
-      "updateAvailable": "Mise à jour disponible"
+    "problems": {
+      "title": "En cas de problème",
+      "missing": {
+        "question": "Un film ou un épisode manque",
+        "answer": "Vérifiez que Radarr ou Sonarr est connecté et synchronisé. Lingarr n’affiche que les vidéos qui ont un fichier."
+      },
+      "folders": {
+        "question": "Lingarr ne peut pas ouvrir un dossier ou y écrire",
+        "answer": "Radarr et Sonarr voient souvent vos fichiers sous un autre chemin que Lingarr. Faites la correspondance. Si le dossier s’ouvre mais que rien ne s’enregistre, vérifiez ses droits."
+      },
+      "nothing": {
+        "question": "Rien n’est traduit",
+        "answer": "Activez l’automatisation dans Tâches, ou lancez la traduction d’un film ou d’un épisode. Une vidéo qui a déjà votre langue est ignorée."
+      },
+      "failing": {
+        "question": "Les traductions échouent",
+        "answer": "Les journaux indiquent la réponse du traducteur. Vérifiez ensuite la clé, l’adresse et le modèle dans Services."
+      },
+      "wrong": {
+        "question": "Une traduction est fausse ou incomplète",
+        "answer": "La vérification de la bibliothèque liste les traductions défectueuses. Chacune peut être refaite, ou faite depuis une autre source."
+      }
+    },
+    "install": {
+      "title": "Cette installation",
+      "version": "Version",
+      "latest": "Dernière version publiée",
+      "commit": "Commit",
+      "branch": "Branche",
+      "commitsPast": "{count} commits après {tag}",
+      "upToDate": "À jour.",
+      "ahead": "En avance sur la dernière version publiée.",
+      "available": "Une version plus récente est disponible.",
+      "check": "Rechercher des mises à jour",
+      "documentation": "Documentation"
     }
   },
   "services": {
