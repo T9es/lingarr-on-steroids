@@ -4,7 +4,7 @@
         <AsideNavigation />
 
         <div
-            class="flex min-w-0 flex-col drop-shadow-xl transition-all duration-300 ease-in-out"
+            class="flex w-full min-w-0 flex-col drop-shadow-xl transition-all duration-300 ease-in-out"
             :class="
                 isOpen ? 'md:ml-64 md:w-[calc(100%-16rem)]' : 'md:ml-20 md:w-[calc(100%-5rem)]'
             ">

@@ -45,8 +45,8 @@
             <LoaderCircleIcon class="text-accent h-8 w-8 animate-spin" />
         </div>
 
-        <!-- Widget Grid -->
-        <div v-else class="w-full">
+        <!-- Widget Grid. The grid keeps its own 16px margin, so phones drop the page padding. -->
+        <div v-else class="-mx-4 md:mx-0">
             <GridLayout
                 v-model:layout="currentLayout"
                 :col-num="gridCols"
@@ -368,99 +368,106 @@ const ActiveTranslationsContent = defineComponent({
         }>
     },
     setup(props) {
-        return () => [
-            h('div', { class: 'flex items-center gap-2 mb-4' }, [
-                h('span', {
-                    class: [
-                        'h-2 w-2 rounded-full',
-                        props.isConnected ? 'bg-green-500' : 'bg-red-500'
-                    ]
-                }),
-                h(
-                    'span',
-                    { class: 'text-primary-content/60 text-xs' },
-                    props.isConnected
-                        ? translate('statistics.connected')
-                        : translate('statistics.disconnected')
-                )
-            ]),
-            props.translations?.length === 0
-                ? h(
-                      'div',
-                      { class: 'flex h-24 items-center justify-center' },
-                      h(
-                          'p',
-                          { class: 'text-primary-content/60' },
-                          translate('statistics.noActiveTranslations')
+        return () =>
+            h('div', { class: 'flex h-full flex-col' }, [
+                h('div', { class: 'flex shrink-0 items-center gap-2 mb-4' }, [
+                    h('span', {
+                        class: [
+                            'h-2 w-2 rounded-full',
+                            props.isConnected ? 'bg-green-500' : 'bg-red-500'
+                        ]
+                    }),
+                    h(
+                        'span',
+                        { class: 'text-primary-content/60 text-xs' },
+                        props.isConnected
+                            ? translate('statistics.connected')
+                            : translate('statistics.disconnected')
+                    )
+                ]),
+                props.translations?.length === 0
+                    ? h(
+                          'div',
+                          { class: 'flex h-24 items-center justify-center' },
+                          h(
+                              'p',
+                              { class: 'text-primary-content/60' },
+                              translate('statistics.noActiveTranslations')
+                          )
                       )
-                  )
-                : h(
-                      'div',
-                      { class: 'grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3' },
-                      props.translations?.map((t) =>
-                          h('div', { key: t.id, class: 'bg-primary rounded-md p-3' }, [
-                              h('div', { class: 'flex items-start justify-between' }, [
-                                  h('div', { class: 'min-w-0 flex-1' }, [
+                    : h(
+                          'div',
+                          {
+                              class: 'grid min-h-0 flex-1 grid-cols-1 content-start gap-3 overflow-y-auto md:grid-cols-2 lg:grid-cols-3'
+                          },
+                          props.translations?.map((t) =>
+                              h('div', { key: t.id, class: 'bg-primary rounded-md p-3' }, [
+                                  h('div', { class: 'flex items-start justify-between' }, [
+                                      h('div', { class: 'min-w-0 flex-1' }, [
+                                          h(
+                                              'h4',
+                                              {
+                                                  class: 'text-primary-content truncate text-sm font-medium'
+                                              },
+                                              t.title || `Translation #${t.id}`
+                                          ),
+                                          h(
+                                              'p',
+                                              { class: 'text-primary-content/60 text-xs' },
+                                              t.sourceLanguage && t.targetLanguage
+                                                  ? `${t.sourceLanguage} → ${t.targetLanguage}`
+                                                  : t.mediaType || 'Movie'
+                                          )
+                                      ]),
                                       h(
-                                          'h4',
+                                          'span',
                                           {
-                                              class: 'text-primary-content truncate text-sm font-medium'
+                                              class: [
+                                                  'rounded px-2 py-0.5 text-xs font-medium',
+                                                  t.status === 'InProgress'
+                                                      ? 'bg-blue-500/20 text-blue-400'
+                                                      : t.status === 'Pending'
+                                                        ? 'bg-yellow-500/20 text-yellow-400'
+                                                        : t.status === 'Paused'
+                                                          ? 'bg-orange-500/20 text-orange-300'
+                                                          : 'bg-secondary/50 text-primary-content/60'
+                                              ]
                                           },
-                                          t.title || `Translation #${t.id}`
-                                      ),
-                                      h(
-                                          'p',
-                                          { class: 'text-primary-content/60 text-xs' },
-                                          t.sourceLanguage && t.targetLanguage
-                                              ? `${t.sourceLanguage} → ${t.targetLanguage}`
-                                              : t.mediaType || 'Movie'
+                                          t.status
                                       )
                                   ]),
-                                  h(
-                                      'span',
-                                      {
-                                          class: [
-                                              'rounded px-2 py-0.5 text-xs font-medium',
-                                              t.status === 'InProgress'
-                                                  ? 'bg-blue-500/20 text-blue-400'
-                                                  : t.status === 'Pending'
-                                                    ? 'bg-yellow-500/20 text-yellow-400'
-                                                    : t.status === 'Paused'
-                                                      ? 'bg-orange-500/20 text-orange-300'
-                                                      : 'bg-secondary/50 text-primary-content/60'
+                                  h('div', { class: 'mt-2' }, [
+                                      h(
+                                          'div',
+                                          { class: 'flex items-center justify-between text-xs' },
+                                          [
+                                              h(
+                                                  'span',
+                                                  { class: 'text-primary-content/60' },
+                                                  translate('statistics.progress')
+                                              ),
+                                              h(
+                                                  'span',
+                                                  { class: 'text-primary-content font-medium' },
+                                                  `${Math.round(t.progress)}%`
+                                              )
                                           ]
-                                      },
-                                      t.status
-                                  )
-                              ]),
-                              h('div', { class: 'mt-2' }, [
-                                  h('div', { class: 'flex items-center justify-between text-xs' }, [
-                                      h(
-                                          'span',
-                                          { class: 'text-primary-content/60' },
-                                          translate('statistics.progress')
                                       ),
                                       h(
-                                          'span',
-                                          { class: 'text-primary-content font-medium' },
-                                          `${Math.round(t.progress)}%`
+                                          'div',
+                                          {
+                                              class: 'bg-primary-content/10 mt-1 h-1.5 w-full overflow-hidden rounded-full'
+                                          },
+                                          h('div', {
+                                              class: 'h-full rounded-full bg-accent transition-all duration-300',
+                                              style: { width: `${t.progress}%` }
+                                          })
                                       )
-                                  ]),
-                                  h(
-                                      'div',
-                                      {
-                                          class: 'bg-primary-content/10 mt-1 h-1.5 w-full overflow-hidden rounded-full'
-                                      },
-                                      h('div', {
-                                          class: 'h-full rounded-full bg-accent transition-all duration-300',
-                                          style: { width: `${t.progress}%` }
-                                      })
-                                  )
+                                  ])
                               ])
-                          ])
+                          )
                       )
-                  )
-        ]
+            ])
     }
 })
 
@@ -516,12 +523,12 @@ const MediaOverviewContent = defineComponent({
             )
 
             return h('div', { class: 'bg-primary h-full rounded-lg p-4 shadow-sm' }, [
-                h('div', { class: 'grid gap-4 md:grid-cols-2' }, [
+                h('div', { class: 'grid grid-cols-2 gap-4' }, [
                     h('div', { class: 'min-w-0 rounded-md bg-secondary/30 p-3' }, [
                         h('div', { class: 'text-primary-content/60 text-xs font-medium' }, [
                             translate('statistics.movies')
                         ]),
-                        h('div', { class: 'flex items-baseline gap-2 mt-1' }, [
+                        h('div', { class: 'flex flex-wrap items-baseline gap-x-2 mt-1' }, [
                             h(
                                 'span',
                                 { class: 'text-primary-content text-xl font-bold' },
@@ -550,7 +557,7 @@ const MediaOverviewContent = defineComponent({
                         h('div', { class: 'text-primary-content/60 text-xs font-medium' }, [
                             translate('statistics.tvShows')
                         ]),
-                        h('div', { class: 'flex items-baseline gap-2 mt-1' }, [
+                        h('div', { class: 'flex flex-wrap items-baseline gap-x-2 mt-1' }, [
                             h(
                                 'span',
                                 { class: 'text-primary-content text-xl font-bold' },
