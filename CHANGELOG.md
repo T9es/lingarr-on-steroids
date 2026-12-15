@@ -56,6 +56,9 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 ### Fixed
 
 - **LibreTranslate** languages are read from your configured server instead of libretranslate.com.
+- **Search on SQLite installs** works again. Searching Movies or TV Shows, or the title search on the
+  Services page, failed with an error because it used a PostgreSQL-only comparison. Typing `%` or `_`
+  in a search now matches those characters instead of acting as a wildcard.
 - A video without a text subtitle track no longer stops the rest of its upload batch from starting.
 - Renaming an upload batch or changing its language no longer resets per-file choices about adding the
   subtitle into the video.
