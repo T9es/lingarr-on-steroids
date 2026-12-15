@@ -11,6 +11,14 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
 ### Changed
 
+- **API Usage** on the dashboard shows the last seven days as one summary line, a bar per day with
+  failures in red, and a line per provider. It counts today, which the old chart left out, no longer
+  calls a week a month, and shows 0% rather than 100% when nothing succeeded. The response of
+  `/api/dashboard/api-usage` changed to match.
+- A subtitle file with no language in its name is labelled **Unknown** instead of showing an empty
+  pill.
+- Removing your only Radarr or Sonarr server now stays removed on installs that once had the older
+  single-server settings.
 - **Trying the translator** is a panel on Services instead of the Translation Test page. Search your
   library or drop a subtitle file, and read the original beside the translation. The log, the
   requests sent and earlier tests are one click away. Old links still open it.

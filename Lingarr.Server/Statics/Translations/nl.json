@@ -152,15 +152,9 @@
     "showMore": "Meer tonen",
     "loading": "Laden...",
     "apiUsage": "API-gebruik",
-    "callsToday": "aanroepen vandaag",
-    "callsThisWeek": "aanroepen deze week",
     "noApiUsage": "Geen API-aanroepen geregistreerd",
-    "week": "Afgelopen week",
-    "month": "Maand",
-    "avgResponse": "Gem",
-    "calls": "aanroepen",
+    "calls": "Aanroepen",
     "tokens": "Tokenverbruik",
-    "success": "Succes",
     "errors": "fouten",
     "refresh": "Vernieuwen",
     "errorLog": "Foutenlog",
@@ -182,7 +176,17 @@
     "hiddenWidgets": "Verborgen widgets",
     "clickToShow": "Klik om te tonen",
     "recentTranslations": "Recente vertalingen",
-    "noRecentTranslations": "Geen recente vertalingen"
+    "noRecentTranslations": "Geen recente vertalingen",
+    "apiUsageWindow": "laatste 7 dagen",
+    "apiUsageFailed": "API-gebruik kon niet worden geladen",
+    "oneCall": "1 aanroep",
+    "callCount": "{count} aanroepen",
+    "failedCount": "{count} mislukt",
+    "succeededShare": "{percent} geslaagd",
+    "averageDuration": "gemiddeld {duration}",
+    "provider": "Provider",
+    "succeeded": "Geslaagd",
+    "average": "Gemiddeld"
   },
   "movies": {
     "title": "Titel",
@@ -365,7 +369,8 @@
     "parentFolder": "Map omhoog",
     "error": "Er ging iets mis.",
     "next": "Volgende",
-    "previous": "Vorige"
+    "previous": "Vorige",
+    "unknownLanguage": "Onbekend"
   },
   "settings": {
     "integrations": {

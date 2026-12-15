@@ -161,7 +161,6 @@ import { computed, ref, reactive, onMounted, onUnmounted } from 'vue'
 import { useSettingStore } from '@/store/setting'
 import { useOnboardingStore } from '@/store/onboarding'
 import SaveNotification from '@/components/common/SaveNotification.vue'
-import { SETTINGS } from '@/ts'
 import type { IInstance } from '@/ts/setting'
 import type { ArrType, InstanceWrapper } from '@/utils/instanceBrand'
 import {
@@ -359,18 +358,9 @@ const saveChanges = async (): Promise<void> => {
                 .filter((item) => item.type === type && isCompleteInstance(item.instance))
                 .map((item) => ({ ...item.instance }))
 
-        await settingsStore.updateSetting(
-            SETTINGS.RADARR_INSTANCES,
-            instancesOf('radarr'),
-            true,
-            true
-        )
-        await settingsStore.updateSetting(
-            SETTINGS.SONARR_INSTANCES,
-            instancesOf('sonarr'),
-            true,
-            true
-        )
+        for (const type of ARR_TYPES) {
+            await settingsStore.saveInstances(type, instancesOf(type))
+        }
 
         localInstances.value = localInstances.value.filter((item) =>
             isCompleteInstance(item.instance)

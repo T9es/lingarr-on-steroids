@@ -94,8 +94,8 @@
                                         :media="group.movies[0]"
                                         :media-type="MEDIA_TYPE.MOVIE"
                                         @update:toggle="toggleMovie(group.movies[0])">
-                                        <BadgeComponent>
-                                            {{ (item.data as ISubtitle).language.toUpperCase() }}
+                                        <BadgeComponent :title="(item.data as ISubtitle).fileName">
+                                            {{ formatLanguage(item.data as ISubtitle) }}
                                             <span
                                                 v-if="(item.data as ISubtitle).caption"
                                                 class="text-primary-content/50">
@@ -307,12 +307,9 @@
                                             :media="item"
                                             :media-type="MEDIA_TYPE.MOVIE"
                                             @update:toggle="toggleMovie(item)">
-                                            <BadgeComponent>
-                                                {{
-                                                    (
-                                                        itemSub.data as ISubtitle
-                                                    ).language.toUpperCase()
-                                                }}
+                                            <BadgeComponent
+                                                :title="(itemSub.data as ISubtitle).fileName">
+                                                {{ formatLanguage(itemSub.data as ISubtitle) }}
                                                 <span
                                                     v-if="(itemSub.data as ISubtitle).caption"
                                                     class="text-primary-content/50">
@@ -722,6 +719,10 @@ const getEmbeddedSubtitles = (movie: IMovie): IEmbeddedSubtitle[] => {
         return !lang || !externalLanguages.has(lang)
     })
 }
+
+// A file with no language in its name has none to show.
+const formatLanguage = (sub: ISubtitle): string =>
+    sub.language.toUpperCase() || translate('common.unknownLanguage')
 
 const formatEmbeddedLanguage = (sub: IEmbeddedSubtitle): string => {
     if (sub.language) {
