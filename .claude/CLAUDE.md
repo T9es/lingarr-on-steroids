@@ -223,7 +223,7 @@ If output seems stale, regenerate: `npx -y codesight --wiki` from repo root.
 - Constructor injection, `_camelCase` private fields, `private readonly ILogger<T> _logger`
 - All I/O async with `CancellationToken`, never `.Result` or `.Wait()`
 - Nullable reference types enabled, `required` on entity properties
-- `EF.Functions.ILike` for case-insensitive searches, `Include()` + `AsSplitQuery()` for eager loading
+- `ToLower().Contains(...)` for case-insensitive searches (`EF.Functions.ILike` only exists on PostgreSQL and fails on SQLite), `Include()` + `AsSplitQuery()` for eager loading
 - XML docs on public APIs (`<GenerateDocumentationFile>true</GenerateDocumentationFile>`)
 
 ### Testing (xUnit + Moq)
