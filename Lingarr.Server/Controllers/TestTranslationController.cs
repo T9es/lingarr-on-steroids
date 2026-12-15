@@ -639,14 +639,14 @@ public class TestTranslationController : ControllerBase
             .Include(m => m.EmbeddedSubtitles)
             .AsQueryable();
 
-        // Priority: prefix match > substring match > filename match
+        // Titles that start with the query sort first.
+        var term = query.ToLowerInvariant();
         movieQuery = movieQuery.Where(m =>
-            EF.Functions.ILike(m.Title, $"{query}%") ||
-            EF.Functions.ILike(m.Title, $"%{query}%") ||
-            (m.FileName != null && EF.Functions.ILike(m.FileName, $"%{query}%")));
+            m.Title.ToLower().Contains(term) ||
+            (m.FileName != null && m.FileName.ToLower().Contains(term)));
 
         var movies = await movieQuery
-            .OrderByDescending(m => EF.Functions.ILike(m.Title, $"{query}%") ? 1 : 0)
+            .OrderByDescending(m => m.Title.ToLower().StartsWith(term) ? 1 : 0)
             .ThenByDescending(m => m.DateAdded)
             .Take(limit)
             .ToListAsync(cancellationToken);
@@ -730,13 +730,12 @@ public class TestTranslationController : ControllerBase
             .ThenInclude(e => e.EmbeddedSubtitles)
             .AsQueryable();
 
-        // Priority: prefix match > substring match
-        showQuery = showQuery.Where(s => 
-            EF.Functions.ILike(s.Title, $"{showTitle}%") ||
-            EF.Functions.ILike(s.Title, $"%{showTitle}%"));
+        // Titles that start with the query sort first.
+        var term = showTitle.ToLowerInvariant();
+        showQuery = showQuery.Where(s => s.Title.ToLower().Contains(term));
 
         var shows = await showQuery
-            .OrderByDescending(s => EF.Functions.ILike(s.Title, $"{showTitle}%") ? 1 : 0)
+            .OrderByDescending(s => s.Title.ToLower().StartsWith(term) ? 1 : 0)
             .ThenByDescending(s => s.DateAdded)
             .Take(limit)
             .ToListAsync(cancellationToken);

@@ -65,7 +65,8 @@ public class MediaService : IMediaService
 
         if (!string.IsNullOrEmpty(searchQuery))
         {
-            query = query.Where(m => EF.Functions.ILike(m.Title, $"%{searchQuery}%"));
+            var term = searchQuery.ToLowerInvariant();
+            query = query.Where(m => m.Title.ToLower().Contains(term));
         }
 
         query = orderBy switch
@@ -454,7 +455,8 @@ public class MediaService : IMediaService
 
         if (!string.IsNullOrEmpty(searchQuery))
         {
-            query = query.Where(s => EF.Functions.ILike(s.Title, $"%{searchQuery}%"));
+            var term = searchQuery.ToLowerInvariant();
+            query = query.Where(s => s.Title.ToLower().Contains(term));
         }
 
         query = orderBy switch
