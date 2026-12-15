@@ -11,6 +11,11 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
 ### Changed
 
+- **Translations** and **Blocked media** use the same layout as Movies and TV Shows: search, filter
+  chips with counts, tidy rows with status badges, and a side panel for details, failure messages,
+  and translation logs instead of dense tables, clipped scroll boxes, and modals. Search now filters
+  in-progress, failed, queued, and blocked items, and the progress bar and log levels use theme
+  colours instead of gradients and fixed colours.
 - **Movies** show a poster for each title and a status in plain words. Pick **List** or **Posters**,
   search, and narrow the library to what is translated, still to translate, waiting for a source,
   needs attention, or excluded, each with its count. A movie's subtitles, rules (exclude, prioritize,

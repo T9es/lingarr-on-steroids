@@ -25,6 +25,7 @@ public class BlockedMediaController : ControllerBase
     /// <param name="page">One-based page number (default 1).</param>
     /// <param name="pageSize">Items per page (default 50, maximum 500).</param>
     /// <param name="state">Optional state filter; omit for all blocked states.</param>
+    /// <param name="searchQuery">Optional case-insensitive title filter.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>HTTP 200 with the paged blocked media items and per-state counts.</returns>
     [HttpGet]
@@ -32,12 +33,14 @@ public class BlockedMediaController : ControllerBase
         int page = 1,
         int pageSize = 50,
         TranslationState? state = null,
+        string? searchQuery = null,
         CancellationToken cancellationToken = default)
     {
         var items = await _blockedMediaService.GetBlockedMediaAsync(
             page,
             pageSize,
             state,
+            searchQuery,
             cancellationToken);
         return Ok(items);
     }

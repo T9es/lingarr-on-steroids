@@ -26,6 +26,7 @@ public class BlockedMediaControllerTests
                 It.IsAny<int>(),
                 It.IsAny<int>(),
                 It.IsAny<TranslationState?>(),
+                It.IsAny<string?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new BlockedMediaPageResponse
             {
@@ -60,6 +61,7 @@ public class BlockedMediaControllerTests
             page: 2,
             pageSize: 50,
             state: TranslationState.OcrBlocked,
+            searchQuery: "blocked",
             cancellationToken: CancellationToken.None);
 
         // Assert
@@ -80,6 +82,7 @@ public class BlockedMediaControllerTests
                 2,
                 50,
                 TranslationState.OcrBlocked,
+                "blocked",
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -94,6 +97,7 @@ public class BlockedMediaControllerTests
                 It.IsAny<int>(),
                 It.IsAny<int>(),
                 It.IsAny<TranslationState?>(),
+                It.IsAny<string?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new BlockedMediaPageResponse
             {

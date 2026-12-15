@@ -469,6 +469,59 @@ public class BlockedMediaServiceTests
     }
 
     [Fact]
+    public async Task GetBlockedMediaAsync_AppliesCaseInsensitiveSearchQueryAndKeepsFullStateCounts()
+    {
+        await using var context = BuildContext();
+
+        context.Movies.Add(new Movie
+        {
+            RadarrId = 1,
+            Title = "Solaris",
+            FileName = "solaris.mkv",
+            Path = "C:\\media",
+            DateAdded = DateTime.UtcNow,
+            TranslationState = TranslationState.AwaitingSource
+        });
+        context.Movies.Add(new Movie
+        {
+            RadarrId = 2,
+            Title = "Stalker",
+            FileName = "stalker.mkv",
+            Path = "C:\\media",
+            DateAdded = DateTime.UtcNow,
+            TranslationState = TranslationState.Failed
+        });
+        context.Movies.Add(new Movie
+        {
+            RadarrId = 3,
+            Title = "Solar Flare",
+            FileName = "solar-flare.mkv",
+            Path = "C:\\media",
+            DateAdded = DateTime.UtcNow,
+            TranslationState = TranslationState.OcrBlocked
+        });
+        await context.SaveChangesAsync();
+
+        var service = CreateService(context);
+
+        var allSearch = await service.GetBlockedMediaAsync(searchQuery: "  SOLAR  ");
+        var narrowedSearch = await service.GetBlockedMediaAsync(
+            state: TranslationState.AwaitingSource,
+            searchQuery: "solar");
+
+        Assert.Equal(new[] { "Solar Flare", "Solaris" }, allSearch.Items.Select(i => i.Title));
+        Assert.Equal(2, allSearch.TotalCount);
+        Assert.Equal(1, allSearch.CountsByState["AwaitingSource"]);
+        Assert.Equal(1, allSearch.CountsByState["Failed"]);
+        Assert.Equal(1, allSearch.CountsByState["OcrBlocked"]);
+
+        var single = Assert.Single(narrowedSearch.Items);
+        Assert.Equal("Solaris", single.Title);
+        Assert.Equal(1, narrowedSearch.TotalCount);
+        Assert.Equal(1, narrowedSearch.CountsByState["OcrBlocked"]);
+    }
+
+    [Fact]
     public async Task GetBlockedMediaAsync_IncludesFailedItemsWithLatestFailureMessage()
     {
         // Arrange

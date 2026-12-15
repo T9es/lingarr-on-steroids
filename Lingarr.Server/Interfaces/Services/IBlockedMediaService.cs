@@ -12,12 +12,14 @@ public interface IBlockedMediaService
     /// <param name="page">One-based page number.</param>
     /// <param name="pageSize">Number of items per page.</param>
     /// <param name="state">Optional state filter. Null returns all blocked states.</param>
+    /// <param name="searchQuery">Optional case-insensitive title filter.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A paged result with the total count and per-state counts.</returns>
     Task<BlockedMediaPageResponse> GetBlockedMediaAsync(
         int page = 1,
         int pageSize = 50,
         TranslationState? state = null,
+        string? searchQuery = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>

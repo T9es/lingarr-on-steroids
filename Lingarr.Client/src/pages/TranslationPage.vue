@@ -1,53 +1,39 @@
 ﻿<template>
     <PageLayout>
         <div class="w-full">
-            <!-- Tabs -->
-            <div class="bg-tertiary border-secondary flex border-b">
+            <nav
+                class="bg-secondary flex gap-1 px-4 pt-2"
+                :aria-label="translate('translations.tabNavigation')">
                 <button
-                    class="px-6 py-3 font-medium transition-colors"
+                    type="button"
+                    class="cursor-pointer border-b-2 px-4 py-2 text-sm font-medium transition-colors"
                     :class="
                         activeTab === 'list'
-                            ? 'border-accent text-accent border-b-2'
-                            : 'text-secondary-content hover:text-primary-content'
+                            ? 'border-accent text-primary-content'
+                            : 'text-secondary-content/70 hover:text-primary-content border-transparent'
                     "
+                    :aria-pressed="activeTab === 'list'"
                     @click="setActiveTab('list')">
                     {{ translate('translations.tabList') }}
                 </button>
                 <button
-                    class="px-6 py-3 font-medium transition-colors"
+                    type="button"
+                    class="cursor-pointer border-b-2 px-4 py-2 text-sm font-medium transition-colors"
                     :class="
                         activeTab === 'blocked'
-                            ? 'border-accent text-accent border-b-2'
-                            : 'text-secondary-content hover:text-primary-content'
+                            ? 'border-accent text-primary-content'
+                            : 'text-secondary-content/70 hover:text-primary-content border-transparent'
                     "
+                    :aria-pressed="activeTab === 'blocked'"
                     @click="setActiveTab('blocked')">
                     {{ translate('translations.tabBlocked') }}
                 </button>
-            </div>
+            </nav>
 
-            <!-- List Tab Content -->
             <div v-show="activeTab === 'list'">
-                <!-- Search and Filters -->
                 <div class="bg-tertiary flex flex-wrap items-center justify-between gap-2 p-4">
                     <SearchComponent v-model="filter" />
-                    <div
-                        class="flex w-full flex-col gap-2 md:w-fit md:flex-row md:justify-between md:space-x-2">
-                        <button
-                            v-if="isSelectMode"
-                            class="border-field text-primary-content hover:text-primary-content/50 cursor-pointer rounded-md border px-2 py-1 transition-colors"
-                            @click="handleDelete">
-                            {{ translate('translations.delete') }}
-                            ({{ translationRequestStore.selectedRequests.length }})
-                        </button>
-                        <button
-                            class="border-field text-primary-content hover:text-primary-content/50 cursor-pointer rounded-md border px-2 py-1 transition-colors"
-                            @click="toggleSelectMode">
-                            {{
-                                isSelectMode
-                                    ? translate('translations.cancel')
-                                    : translate('translations.select')
-                            }}
-                        </button>
+                    <div class="flex w-full items-center gap-2 md:w-fit md:gap-3">
                         <SortControls
                             v-model="filter"
                             :options="[
@@ -60,561 +46,301 @@
                                     value: 'CreatedAt'
                                 },
                                 {
-                                    label: translate('common.sortByCompleted'),
-                                    value: 'CompletedAt'
-                                },
-                                {
                                     label: translate('common.sortByTitle'),
                                     value: 'Title'
                                 }
                             ]" />
+                        <ReloadComponent
+                            :loading="reloading"
+                            class="ml-auto md:ml-0"
+                            @toggle:update="reloadAll" />
                     </div>
                 </div>
 
-                <div class="w-full space-y-4 px-4 py-4">
-                    <!-- Active translations -->
-                    <div class="border-secondary bg-secondary rounded-md border p-4 shadow-sm">
-                        <div class="mb-3 flex items-center justify-between">
-                            <h2 class="text-sm font-semibold tracking-wide uppercase">
-                                {{ translate('common.statusInProgress') }}
-                            </h2>
-                            <span class="text-secondary-content text-xs">
+                <FilterChipBar
+                    :model-value="statusFilter"
+                    :chips="statusChips"
+                    :label="translate('translations.filterLabel')"
+                    @update:model-value="setStatusFilter" />
+
+                <div
+                    v-if="retryResultBanner"
+                    role="status"
+                    class="border-field bg-secondary text-secondary-content mx-4 mb-2 flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
+                    <span>
+                        {{
+                            translate('translations.retryResultSummary', {
+                                retried: retryResultBanner.retried,
+                                blocked: retryResultBanner.blocked
+                            })
+                        }}
+                    </span>
+                    <button
+                        type="button"
+                        class="cursor-pointer rounded p-0.5 opacity-80 hover:opacity-100"
+                        :aria-label="translate('common.close')"
+                        @click="retryResultBanner = null">
+                        <TimesIcon class="size-4" />
+                    </button>
+                </div>
+
+                <div
+                    v-if="initialLoading && !hasAnyVisibleItems"
+                    class="text-secondary-content flex items-center justify-center gap-2 px-4 py-16 text-center text-sm">
+                    <LoaderCircleIcon class="size-4 animate-spin" />
+                    <span>{{ translate('common.loading') }}</span>
+                </div>
+
+                <div
+                    v-else-if="!hasAnyVisibleItems"
+                    class="text-secondary-content flex flex-col items-center gap-3 px-4 py-16 text-center">
+                    <p v-if="isNarrowed">{{ translate('library.empty.noMatch') }}</p>
+                    <p v-else>{{ translate('translations.emptyAll') }}</p>
+                    <button
+                        v-if="isNarrowed"
+                        type="button"
+                        class="border-field hover:bg-secondary text-primary-content cursor-pointer rounded-md border px-3 py-1.5 text-sm transition-colors"
+                        @click="clearFilters">
+                        {{ translate('library.empty.clear') }}
+                    </button>
+                </div>
+
+                <div v-else class="space-y-4 pb-4">
+                    <section v-if="showInProgressSection">
+                        <div
+                            class="border-field bg-secondary/40 flex flex-wrap items-center justify-between gap-2 border-y px-4 py-2">
+                            <div class="flex items-center gap-2">
+                                <h2
+                                    class="text-secondary-content text-xs font-semibold tracking-wide uppercase">
+                                    {{ translate('common.statusInProgress') }}
+                                </h2>
+                                <span class="text-secondary-content text-xs tabular-nums">
+                                    {{
+                                        inProgressRequests.length !== inProgressTotalCount
+                                            ? `${inProgressRequests.length} / ${inProgressTotalCount}`
+                                            : inProgressRequests.length
+                                    }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <TranslationRequestRow
+                            v-for="item in visibleInProgressRequests"
+                            :key="`active-${item.id}`"
+                            :item="item"
+                            :busy="isRequestBusy(item.id)"
+                            @open="openDetail(item)"
+                            @action="(action) => handleAction(item, action)" />
+
+                        <div
+                            v-if="inProgressTotalCount > visibleInProgressRequests.length"
+                            class="text-secondary-content flex flex-col items-center gap-1.5 py-3 text-center text-xs">
+                            <button
+                                v-if="visibleInProgressRequests.length < inProgressRequests.length"
+                                type="button"
+                                class="text-accent cursor-pointer hover:underline"
+                                @click="showMoreInProgress">
+                                {{ translate('common.showMore') }}
+                            </button>
+                            <span class="tabular-nums">
+                                {{ visibleInProgressRequests.length }} /
                                 {{ inProgressTotalCount }}
                                 {{ translate('common.items') }}
                             </span>
                         </div>
-                        <div v-if="inProgressRequests.length" class="space-y-3">
-                            <div
-                                v-for="item in visibleInProgressRequests"
-                                :key="`active-${item.id}`"
-                                class="border-secondary/40 bg-tertiary flex flex-col gap-2 rounded-md border px-3 py-2 md:flex-row md:items-center md:justify-between">
-                                <div class="min-w-0 space-y-1">
-                                    <div
-                                        class="flex min-w-0 flex-wrap items-center gap-2 md:flex-nowrap">
-                                        <div class="min-w-0 flex-1 overflow-hidden">
-                                            <span
-                                                v-if="item.mediaType === MEDIA_TYPE.EPISODE"
-                                                v-show-title
-                                                class="block min-w-0 flex-1 cursor-help font-semibold"
-                                                :title="item.title">
-                                                {{ item.title }}
-                                            </span>
-                                            <span
-                                                v-else
-                                                class="block min-w-0 truncate font-semibold"
-                                                :title="item.title">
-                                                {{ item.title }}
-                                            </span>
-                                        </div>
-                                        <div class="flex shrink-0 flex-wrap items-center gap-2">
-                                            <BadgeComponent
-                                                v-if="item.isPriority"
-                                                classes="border-accent bg-accent text-xs text-primary-content">
-                                                {{ translate('translations.priority') }}
-                                            </BadgeComponent>
-                                            <BadgeComponent
-                                                classes="border-accent/30 bg-secondary text-xs text-primary-content/80">
-                                                {{ getWorkloadLabel(item.workloadKind) }}
-                                            </BadgeComponent>
-                                            <BadgeComponent
-                                                v-if="getWorkloadSourceLabel(item)"
-                                                classes="border-accent/20 bg-secondary text-xs text-primary-content/70">
-                                                {{ getWorkloadSourceLabel(item) }}
-                                            </BadgeComponent>
-                                            <BadgeComponent
-                                                classes="text-primary-content border-accent bg-secondary text-xs">
-                                                {{ item.sourceLanguage.toUpperCase() }} →
-                                                {{ item.targetLanguage.toUpperCase() }}
-                                            </BadgeComponent>
-                                        </div>
-                                    </div>
-                                    <div class="text-secondary-content text-xs">
-                                        <TranslationStatus :translation-status="item.status" />
-                                        <span v-if="item.status === TRANSLATION_STATUS.PAUSED">
-                                            <template v-if="item.pauseReason">
-                                                - {{ item.pauseReason }}
-                                            </template>
-                                            <template v-if="item.nextRetryAt">
-                                                -
-                                                {{
-                                                    translate('translations.nextRetryAt', {
-                                                        time: new Date(
-                                                            item.nextRetryAt
-                                                        ).toLocaleString()
-                                                    })
-                                                }}
-                                            </template>
-                                        </span>
-                                    </div>
-                                </div>
-                                <div class="flex w-full items-center gap-2 md:w-1/2">
-                                    <TranslationProgress :progress="item.progress ?? 0" />
-                                    <span
-                                        class="text-secondary-content min-w-[3rem] text-right text-xs">
-                                        {{ (item.progress ?? 0).toString() }}%
-                                    </span>
-                                    <TranslationAction
-                                        :status="item.status"
-                                        :on-action="(action) => handleAction(item, action)" />
-                                </div>
-                            </div>
-                            <div
-                                v-if="inProgressTotalCount > visibleInProgressRequests.length"
-                                class="text-secondary-content flex flex-col items-center gap-2 pt-2 text-center text-xs">
-                                <button
-                                    v-if="
-                                        visibleInProgressRequests.length < inProgressRequests.length
-                                    "
-                                    type="button"
-                                    class="text-accent cursor-pointer hover:underline"
-                                    @click="showMoreInProgress">
-                                    {{ translate('common.showMore') }}
-                                </button>
-                                <span>
-                                    {{ visibleInProgressRequests.length }} /
-                                    {{ inProgressTotalCount }}
-                                    {{ translate('common.items') }}
+                    </section>
+
+                    <section v-if="showFailedSection">
+                        <div
+                            class="border-field bg-secondary/40 flex flex-wrap items-center justify-between gap-2 border-y px-4 py-2">
+                            <div class="flex items-center gap-2">
+                                <h2
+                                    class="text-secondary-content text-xs font-semibold tracking-wide uppercase">
+                                    {{ translate('common.statusFailed') }}
+                                </h2>
+                                <span class="text-secondary-content text-xs tabular-nums">
+                                    {{
+                                        failedRequests.length !== failedTotalCount
+                                            ? `${failedRequests.length} / ${failedTotalCount}`
+                                            : failedRequests.length
+                                    }}
                                 </span>
                             </div>
-                        </div>
-                        <div v-else class="text-secondary-content py-4 text-center text-sm">
-                            {{ translate('translations.noActiveTranslations') }}
-                        </div>
-                    </div>
-
-                    <!-- Failed translations -->
-                    <div class="border-secondary bg-secondary rounded-md border p-4 shadow-sm">
-                        <div class="mb-3 flex items-center justify-between">
-                            <h2 class="text-sm font-semibold tracking-wide uppercase">
-                                {{ translate('common.statusFailed') }}
-                            </h2>
-                            <div v-if="failedTotalCount" class="flex gap-2">
+                            <div v-if="failedTotalCount" class="flex flex-wrap items-center gap-2">
                                 <button
-                                    class="cursor-pointer rounded-md border border-red-500/50 px-3 py-1 text-xs text-red-400 transition-colors hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-60"
+                                    type="button"
+                                    class="border-accent bg-accent/20 text-primary-content hover:bg-accent/35 focus-visible:ring-accent cursor-pointer rounded-md border px-2.5 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-60"
+                                    :disabled="retryingFailed || removingFailed"
+                                    @click="retryAllFailed">
+                                    {{ translate('common.retry') }} ({{ failedTotalCount }})
+                                </button>
+                                <button
+                                    type="button"
+                                    class="border-danger/40 text-danger hover:bg-danger-soft focus-visible:ring-accent cursor-pointer rounded-md border px-2.5 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-60"
                                     :disabled="removingFailed || retryingFailed"
                                     @click="showRemoveConfirm = true">
                                     {{ translate('translations.removeAllFailed') }}
                                     ({{ failedTotalCount }})
                                 </button>
-                                <button
-                                    class="border-field text-primary-content hover:bg-accent/20 cursor-pointer rounded-md border px-3 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-                                    :disabled="retryingFailed || removingFailed"
-                                    @click="retryAllFailed">
-                                    {{ translate('common.retry') }}
-                                    ({{ failedTotalCount }})
-                                </button>
                             </div>
-                            <span v-else class="text-secondary-content text-xs">
-                                0 {{ translate('common.items') }}
+                        </div>
+
+                        <TranslationRequestRow
+                            v-for="item in visibleFailedRequests"
+                            :key="`failed-${item.id}`"
+                            :item="item"
+                            :busy="isRequestBusy(item.id)"
+                            @open="openDetail(item)"
+                            @action="(action) => handleAction(item, action)" />
+
+                        <div
+                            v-if="failedTotalCount > visibleFailedRequests.length"
+                            class="text-secondary-content flex flex-col items-center gap-1.5 py-3 text-center text-xs">
+                            <button
+                                v-if="visibleFailedRequests.length < failedRequests.length"
+                                type="button"
+                                class="text-accent cursor-pointer hover:underline"
+                                @click="showMoreFailed">
+                                {{ translate('common.showMore') }}
+                            </button>
+                            <span class="tabular-nums">
+                                {{ visibleFailedRequests.length }} / {{ failedTotalCount }}
+                                {{ translate('common.items') }}
                             </span>
                         </div>
-                        <div
-                            v-if="retryResultBanner"
-                            class="border-secondary bg-tertiary text-secondary-content mb-3 rounded-md border px-3 py-2 text-xs">
-                            {{
-                                translate('translations.retryResultSummary', {
-                                    retried: retryResultBanner.retried,
-                                    blocked: retryResultBanner.blocked
-                                })
-                            }}
-                        </div>
-                        <div
-                            v-if="failedRequests.length"
-                            class="max-h-64 space-y-3 overflow-y-auto pr-1">
-                            <div
-                                v-for="item in visibleFailedRequests"
-                                :key="`failed-${item.id}`"
-                                class="border-secondary/40 bg-tertiary flex flex-col gap-2 rounded-md border px-3 py-2 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-                                <div class="min-w-0">
-                                    <div class="flex min-w-0 flex-wrap items-center gap-2">
-                                        <div class="min-w-0 flex-1 overflow-hidden">
-                                            <span
-                                                v-if="item.mediaType === MEDIA_TYPE.EPISODE"
-                                                v-show-title
-                                                class="block min-w-0 flex-1 cursor-help font-semibold"
-                                                :title="item.title">
-                                                {{ item.title }}
-                                            </span>
-                                            <span
-                                                v-else
-                                                class="block min-w-0 truncate font-semibold"
-                                                :title="item.title">
-                                                {{ item.title }}
-                                            </span>
-                                        </div>
-                                        <div class="flex shrink-0 flex-wrap items-center gap-2">
-                                            <BadgeComponent
-                                                v-if="item.isPriority"
-                                                classes="border-accent bg-accent text-xs text-primary-content">
-                                                {{ translate('translations.priority') }}
-                                            </BadgeComponent>
-                                            <BadgeComponent
-                                                classes="border-accent/30 bg-secondary text-xs text-primary-content/80">
-                                                {{ getWorkloadLabel(item.workloadKind) }}
-                                            </BadgeComponent>
-                                            <BadgeComponent
-                                                v-if="getWorkloadSourceLabel(item)"
-                                                classes="border-accent/20 bg-secondary text-xs text-primary-content/70">
-                                                {{ getWorkloadSourceLabel(item) }}
-                                            </BadgeComponent>
-                                        </div>
-                                    </div>
-                                    <div class="mt-1 flex flex-wrap items-center gap-2 text-xs">
-                                        <BadgeComponent
-                                            classes="text-primary-content border-accent bg-secondary">
-                                            {{ item.sourceLanguage.toUpperCase() }} →
-                                            {{ item.targetLanguage.toUpperCase() }}
-                                        </BadgeComponent>
-                                        <span class="text-secondary-content">
-                                            <TranslationCompletedAt
-                                                v-if="item.completedAt"
-                                                :completed-at="item.completedAt" />
-                                        </span>
-                                    </div>
-                                    <div
-                                        v-if="item.latestFailureMessage"
-                                        class="text-secondary-content mt-1 truncate text-xs"
-                                        :title="item.latestFailureMessage">
-                                        <span class="text-primary-content/70">
-                                            {{ translate('translations.failureReason') }}:
-                                        </span>
-                                        {{ item.latestFailureMessage }}
-                                    </div>
-                                </div>
-                                <div class="flex shrink-0 items-center justify-end gap-2">
-                                    <button
-                                        v-if="item.status === TRANSLATION_STATUS.FAILED"
-                                        class="border-field hover:bg-accent/20 cursor-pointer rounded border px-2 py-1 text-xs transition-colors"
-                                        :title="translate('translations.reviewMissing')"
-                                        @click.stop="openCompareForFailed(item)">
-                                        {{ translate('translations.reviewMissing') }}
-                                    </button>
-                                    <button
-                                        v-if="
-                                            item.status === TRANSLATION_STATUS.FAILED ||
-                                            item.status === TRANSLATION_STATUS.INTERRUPTED
-                                        "
-                                        class="border-field hover:bg-accent/20 cursor-pointer rounded border px-2 py-1 text-xs transition-colors"
-                                        :title="translate('translations.viewLogs')"
-                                        @click.stop="openLogs(item)">
-                                        {{ translate('translations.logs') }}
-                                    </button>
-                                    <TranslationAction
-                                        :status="item.status"
-                                        :on-action="(action) => handleAction(item, action)" />
-                                </div>
-                            </div>
-                            <div
-                                v-if="failedTotalCount > visibleFailedRequests.length"
-                                class="text-secondary-content flex flex-col items-center gap-2 pt-2 text-center text-xs">
-                                <button
-                                    v-if="visibleFailedRequests.length < failedRequests.length"
-                                    type="button"
-                                    class="text-accent cursor-pointer hover:underline"
-                                    @click="showMoreFailed">
-                                    {{ translate('common.showMore') }}
-                                </button>
-                                <span>
-                                    {{ visibleFailedRequests.length }} / {{ failedTotalCount }}
-                                    {{ translate('common.items') }}
-                                </span>
-                            </div>
-                        </div>
-                        <div v-else class="text-secondary-content py-4 text-center text-sm">
-                            {{ translate('translations.noFailedTranslations') }}
-                        </div>
-                    </div>
+                    </section>
 
-                    <!-- Remove All Failed Confirmation Modal -->
-                    <div
-                        v-if="showRemoveConfirm"
-                        class="bg-secondary/80 fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm">
+                    <section v-if="showQueuedSection">
                         <div
-                            class="bg-secondary border-secondary mx-4 max-w-sm rounded-lg border p-6">
-                            <h3 class="text-primary-content mb-2 text-lg font-semibold">
-                                {{ translate('translations.removeAllFailed') }}
-                            </h3>
-                            <p class="text-primary-content/70 mb-4 text-sm">
-                                {{ translate('translations.removeAllFailedConfirm') }}
-                            </p>
-                            <div class="flex justify-end gap-2">
-                                <button
-                                    @click="showRemoveConfirm = false"
-                                    class="text-primary-content/60 hover:text-primary-content rounded-md px-4 py-2 text-sm transition-colors hover:bg-white/5">
-                                    {{ translate('common.cancel') }}
-                                </button>
-                                <button
-                                    @click="removeAllFailed"
-                                    class="text-primary-content rounded-md bg-red-500/80 px-4 py-2 text-sm font-medium transition-colors hover:bg-red-500">
-                                    {{ translate('common.confirm') }}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Queued translations -->
-                    <div class="border-secondary bg-secondary rounded-md border p-4 shadow-sm">
-                        <div class="mb-3 flex items-center justify-between">
-                            <h2 class="text-sm font-semibold tracking-wide uppercase">
-                                {{ translate('common.statusPending') }}
-                            </h2>
+                            class="border-field bg-secondary/40 flex flex-wrap items-center justify-between gap-2 border-y px-4 py-2">
                             <div class="flex items-center gap-2">
-                                <button
-                                    v-if="queuedRequests.length"
-                                    class="border-field text-primary-content hover:bg-accent/20 cursor-pointer rounded-md border px-3 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-                                    :disabled="reenqueuingQueued"
-                                    @click="reenqueueQueued">
-                                    {{ translate('translations.reenqueueQueue') }}
-                                </button>
-                                <button
-                                    v-if="queuedRequests.length"
-                                    class="border-field text-primary-content hover:bg-accent/20 cursor-pointer rounded-md border px-3 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-                                    :disabled="cancellingQueued"
-                                    @click="cancelAllQueued">
-                                    {{ translate('translations.cancelAll') }}
-                                </button>
-                                <span class="text-secondary-content text-xs">
-                                    {{ queuedRequests.length }}
-                                    {{ translate('common.items') }}
+                                <h2
+                                    class="text-secondary-content text-xs font-semibold tracking-wide uppercase">
+                                    {{ translate('common.statusPending') }}
+                                </h2>
+                                <span class="text-secondary-content text-xs tabular-nums">
+                                    {{ translationRequests.totalCount }}
                                 </span>
                             </div>
-                        </div>
 
-                        <template v-if="queuedRequests.length">
-                            <!-- Queue table header -->
-                            <div
-                                class="border-secondary hidden border-b font-bold md:grid md:grid-cols-12">
-                                <div class="col-span-5 px-4 py-2">
-                                    {{ translate('translations.title') }}
-                                </div>
-                                <div class="col-span-1 px-4 py-2">
-                                    {{ translate('translations.source') }}
-                                </div>
-                                <div class="col-span-1 px-4 py-2">
-                                    {{ translate('translations.target') }}
-                                </div>
-                                <div class="col-span-1 px-4 py-2">
-                                    {{ translate('translations.status') }}
-                                </div>
-                                <div class="col-span-2 px-4 py-2">
-                                    {{ translate('translations.completed') }}
-                                </div>
-                                <div class="col-span-1 flex justify-end px-4 py-2">
-                                    <ReloadComponent
-                                        @toggle:update="translationRequestStore.fetch()" />
-                                </div>
-                                <div
-                                    v-if="isSelectMode"
-                                    class="col-span-1 flex items-center justify-center px-4 py-2">
-                                    <CheckboxComponent
-                                        :model-value="translationRequestStore.selectAll"
-                                        @change="translationRequestStore.toggleSelectAll()" />
-                                </div>
-                            </div>
-
-                            <!-- Queue table rows -->
-                            <div
-                                v-for="item in queuedRequests"
-                                :key="item.id"
-                                class="md:border-secondary rounded-lg py-4 shadow-sm md:grid md:grid-cols-12 md:rounded-none md:border-b md:bg-transparent md:p-0 md:shadow-none">
-                                <div class="deletable float-right w-5 md:hidden">
-                                    <TranslationAction
-                                        :status="item.status"
-                                        :on-action="(action) => handleAction(item, action)" />
-                                </div>
-                                <div
-                                    class="mb-2 overflow-hidden md:col-span-5 md:mb-0 md:px-4 md:py-2">
-                                    <span :id="`deletable-${item.id}`" class="font-bold md:hidden">
-                                        {{ translate('translations.title') }}:&nbsp;
-                                    </span>
-                                    <div
-                                        class="flex min-w-0 flex-wrap items-center gap-2 md:flex-nowrap">
-                                        <div class="min-w-0 flex-1 overflow-hidden">
-                                            <span
-                                                v-if="item.mediaType === MEDIA_TYPE.EPISODE"
-                                                v-show-title
-                                                class="block min-w-0 flex-1 cursor-help"
-                                                :title="item.title">
-                                                {{ item.title }}
-                                            </span>
-                                            <span
-                                                v-else
-                                                class="block min-w-0 truncate"
-                                                :title="item.title">
-                                                {{ item.title }}
-                                            </span>
-                                        </div>
-                                        <div class="flex shrink-0 flex-wrap items-center gap-2">
-                                            <BadgeComponent
-                                                v-if="item.isPriority"
-                                                classes="border-accent bg-accent text-xs text-primary-content">
-                                                {{ translate('translations.priority') }}
-                                            </BadgeComponent>
-                                            <BadgeComponent
-                                                classes="border-accent/30 bg-secondary text-xs text-primary-content/80">
-                                                {{ getWorkloadLabel(item.workloadKind) }}
-                                            </BadgeComponent>
-                                            <BadgeComponent
-                                                v-if="getWorkloadSourceLabel(item)"
-                                                classes="border-accent/20 bg-secondary text-xs text-primary-content/70">
-                                                {{ getWorkloadSourceLabel(item) }}
-                                            </BadgeComponent>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="mb-2 md:col-span-1 md:mb-0 md:px-4 md:py-2">
-                                    <span class="font-bold md:hidden">
-                                        {{ translate('translations.source') }}:&nbsp;
-                                    </span>
-                                    <BadgeComponent
-                                        classes="text-primary-content border-accent bg-secondary">
-                                        {{ item.sourceLanguage.toUpperCase() }}
-                                    </BadgeComponent>
-                                </div>
-                                <div class="mb-2 md:col-span-1 md:mb-0 md:px-4 md:py-2">
-                                    <span class="font-bold md:hidden">
-                                        {{ translate('translations.target') }}:&nbsp;
-                                    </span>
-                                    <BadgeComponent
-                                        classes="text-primary-content border-accent bg-secondary">
-                                        {{ item.targetLanguage.toUpperCase() }}
-                                    </BadgeComponent>
-                                </div>
-                                <div class="mb-2 md:col-span-1 md:mb-0 md:px-4 md:py-2">
-                                    <span class="font-bold md:hidden">
-                                        {{ translate('translations.status') }}:&nbsp;
-                                    </span>
-                                    <TranslationStatus :translation-status="item.status" />
-                                </div>
-                                <div class="mb-2 md:col-span-2 md:mb-0 md:px-4 md:py-2">
-                                    <span class="font-bold md:hidden">
-                                        {{ translate('translations.completed') }}:&nbsp;
-                                    </span>
-                                    <TranslationCompletedAt
-                                        v-if="item.completedAt"
-                                        :completed-at="item.completedAt" />
-                                </div>
-                                <div
-                                    class="hidden items-center justify-between md:col-span-1 md:flex md:justify-end md:py-2">
-                                    <div class="flex items-center gap-1">
-                                        <!-- Run Test Button -->
-                                        <button
-                                            v-if="
-                                                item.subtitleToTranslate ||
-                                                (item.mediaId && item.mediaType)
-                                            "
-                                            class="border-field hover:bg-accent/20 cursor-pointer rounded border p-1 transition-colors"
-                                            :title="translate('translations.runTest')"
-                                            @click.stop="runTestForItem(item)">
-                                            <TestIcon class="h-4 w-4" />
-                                        </button>
-                                        <!-- View Logs Button (failed or interrupted translations) -->
-                                        <button
-                                            v-if="
-                                                item.status === TRANSLATION_STATUS.FAILED ||
-                                                item.status === TRANSLATION_STATUS.INTERRUPTED
-                                            "
-                                            class="border-field hover:bg-accent/20 cursor-pointer rounded border px-2 py-1 text-xs transition-colors"
-                                            :title="translate('translations.viewLogs')"
-                                            @click.stop="openLogs(item)">
-                                            {{ translate('translations.logs') }}
-                                        </button>
-                                        <TranslationAction
-                                            :status="item.status"
-                                            :on-action="(action) => handleAction(item, action)" />
-                                    </div>
-                                </div>
-                                <div
-                                    v-if="isSelectMode"
-                                    class="col-span-1 flex items-center justify-end py-2 md:justify-center md:px-4">
-                                    <CheckboxComponent
-                                        :model-value="
-                                            translationRequestStore.selectedRequests.some(
-                                                (request) => request.id === item.id
-                                            )
+                            <div class="flex flex-wrap items-center gap-2">
+                                <template v-if="isSelectMode">
+                                    <label
+                                        class="text-secondary-content flex cursor-pointer items-center gap-1.5 text-xs">
+                                        <CheckboxComponent
+                                            :model-value="translationRequestStore.selectAll"
+                                            @change="translationRequestStore.toggleSelectAll()" />
+                                        <span>{{ translate('translations.selectAll') }}</span>
+                                    </label>
+                                    <button
+                                        type="button"
+                                        class="border-danger/40 text-danger hover:bg-danger-soft focus-visible:ring-accent cursor-pointer rounded-md border px-2.5 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-60"
+                                        :disabled="
+                                            !translationRequestStore.selectedRequests.length ||
+                                            deletingSelected
                                         "
-                                        @change="translationRequestStore.toggleSelect(item)" />
-                                </div>
+                                        @click="handleDeleteSelected">
+                                        {{ translate('translations.delete') }}
+                                        ({{ translationRequestStore.selectedRequests.length }})
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="border-field text-primary-content hover:bg-secondary focus-visible:ring-accent cursor-pointer rounded-md border px-2.5 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
+                                        @click="toggleSelectMode">
+                                        {{ translate('translations.cancel') }}
+                                    </button>
+                                </template>
+                                <template v-else>
+                                    <button
+                                        type="button"
+                                        class="border-field text-primary-content hover:bg-secondary focus-visible:ring-accent cursor-pointer rounded-md border px-2.5 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-60"
+                                        :disabled="reenqueuingQueued"
+                                        @click="reenqueueQueued">
+                                        {{ translate('translations.reenqueueQueue') }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="border-field text-primary-content hover:bg-secondary focus-visible:ring-accent cursor-pointer rounded-md border px-2.5 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-60"
+                                        :disabled="cancellingQueued"
+                                        @click="cancelAllQueued">
+                                        {{ translate('translations.cancelAll') }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="border-field text-primary-content hover:bg-secondary focus-visible:ring-accent cursor-pointer rounded-md border px-2.5 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
+                                        @click="toggleSelectMode">
+                                        {{ translate('translations.select') }}
+                                    </button>
+                                </template>
                             </div>
-                        </template>
-                        <div v-else class="text-secondary-content py-4 text-center text-sm">
-                            {{ translate('translations.noQueuedTranslations') }}
                         </div>
-                    </div>
+
+                        <TranslationRequestRow
+                            v-for="item in queuedRequests"
+                            :key="`queued-${item.id}`"
+                            :item="item"
+                            :selectable="isSelectMode"
+                            :selected="isRequestSelected(item.id)"
+                            :busy="isRequestBusy(item.id)"
+                            @open="openDetail(item)"
+                            @toggle-select="translationRequestStore.toggleSelect(item)"
+                            @action="(action) => handleAction(item, action)" />
+
+                        <PaginationComponent
+                            v-if="translationRequests.totalCount > translationRequests.pageSize"
+                            v-model="filter"
+                            :total-count="translationRequests.totalCount"
+                            :page-size="translationRequests.pageSize" />
+                    </section>
                 </div>
-                <PaginationComponent
-                    v-if="translationRequests.totalCount"
-                    v-model="filter"
-                    :total-count="translationRequests.totalCount"
-                    :page-size="translationRequests.pageSize" />
             </div>
 
             <div v-if="hasOpenedBlockedTab" v-show="activeTab === 'blocked'">
                 <BlockedMediaTab :active="activeTab === 'blocked'" />
             </div>
 
-
-            <!-- Logs Modal -->
-            <div
-                v-if="logsModalOpen"
-                class="fixed inset-0 z-40 flex items-center justify-center bg-black/60">
+            <Teleport to="body">
                 <div
-                    class="bg-tertiary max-h-[80vh] w-full max-w-3xl overflow-hidden rounded-lg shadow-lg">
-                    <div class="border-secondary flex items-center justify-between border-b px-4 py-2">
-                        <div>
-                            <h2 class="text-lg font-semibold">
-                                {{ translate('translations.logs') }}
-                            </h2>
-                            <p v-if="activeLogRequest" class="text-secondary-content text-xs">
-                                {{ activeLogRequest.title }}
-                            </p>
-                        </div>
-                        <button
-                            class="border-field hover:bg-accent/20 cursor-pointer rounded border px-3 py-1 text-xs transition-colors"
-                            @click="closeLogs">
-                            {{ translate('translations.close') }}
-                        </button>
-                    </div>
-                    <div class="bg-secondary h-[60vh] overflow-y-auto p-3 font-mono text-xs">
-                        <div
-                            v-if="logsLoading"
-                            class="text-secondary-content/60 flex h-full items-center justify-center">
-                            {{ translate('translations.waitingForLogs') }}
-                        </div>
-                        <div v-else-if="logsError" class="text-error">
-                            {{ logsError }}
-                        </div>
-                        <div
-                            v-else-if="requestLogs.length === 0"
-                            class="text-secondary-content/60 flex h-full items-center justify-center">
-                            {{ translate('translations.noLogs') }}
-                        </div>
-                        <div v-else class="space-y-1">
-                            <div
-                                v-for="log in requestLogs"
-                                :key="log.id"
-                                class="border-secondary/30 border-b pb-1">
-                                <span class="text-secondary-content/70 mr-2">
-                                    {{ new Date(log.createdAt).toLocaleTimeString() }}
-                                </span>
-                                <span
-                                    class="mr-2 font-semibold"
-                                    :class="getLogLevelClass(log.level)">
-                                    [{{ log.level }}]
-                                </span>
-                                <span>{{ log.message }}</span>
-                                <div
-                                    v-if="log.details"
-                                    class="text-secondary-content/60 ml-4 text-[0.7rem] whitespace-pre-wrap">
-                                    {{ log.details }}
-                                </div>
-                            </div>
+                    v-if="showRemoveConfirm"
+                    class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+                    @click.self="showRemoveConfirm = false">
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        :aria-label="translate('translations.removeAllFailed')"
+                        class="bg-primary border-field text-primary-content w-full max-w-sm rounded-lg border p-6 shadow-2xl">
+                        <h3 class="mb-2 text-base font-semibold">
+                            {{ translate('translations.removeAllFailed') }}
+                        </h3>
+                        <p class="text-secondary-content mb-5 text-sm leading-relaxed">
+                            {{ translate('translations.removeAllFailedConfirm') }}
+                        </p>
+                        <div class="flex justify-end gap-2">
+                            <button
+                                type="button"
+                                class="border-field text-secondary-content hover:bg-secondary hover:text-primary-content focus-visible:ring-accent cursor-pointer rounded-md border px-3 py-1.5 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
+                                @click="showRemoveConfirm = false">
+                                {{ translate('common.cancel') }}
+                            </button>
+                            <button
+                                type="button"
+                                class="border-danger/40 bg-danger-soft text-danger hover:bg-danger/25 focus-visible:ring-accent cursor-pointer rounded-md border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
+                                @click="removeAllFailed">
+                                {{ translate('common.confirm') }}
+                            </button>
                         </div>
                     </div>
                 </div>
-            </div>
+            </Teleport>
 
-            <!-- Failed Translation Compare Modal -->
+            <TranslationRequestDetail
+                :request="selectedRequest"
+                :busy="selectedRequest !== null && isRequestBusy(selectedRequest.id)"
+                @close="selectedRequestId = null"
+                @action="handleAction"
+                @review-missing="openCompareForFailed"
+                @run-test="runTestForItem" />
+
             <CompletedTranslationCompareModal
                 :is-open="failedCompareModalOpen"
                 :translation-request-id="selectedFailedRequestId"
@@ -625,15 +351,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, ComputedRef, computed, watch } from 'vue'
+import { ComputedRef, computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import {
     Hub,
     IFilter,
     IPagedResult,
     IRequestProgress,
     ITranslationRequest,
-    ITranslationRequestLog,
-    MEDIA_TYPE,
     TRANSLATION_ACTIONS,
     TRANSLATION_STATUS
 } from '@/ts'
@@ -641,21 +366,25 @@ import { useTranslationRequestStore } from '@/store/translationRequest'
 import { useSignalR } from '@/composables/useSignalR'
 import useDebounce from '@/composables/useDebounce'
 import { useI18n } from '@/plugins/i18n'
-import PaginationComponent from '@/components/common/PaginationComponent.vue'
-import SortControls from '@/components/common/SortControls.vue'
-import SearchComponent from '@/components/common/SearchComponent.vue'
-import ReloadComponent from '@/components/common/ReloadComponent.vue'
-import TranslationStatus from '@/components/common/TranslationStatus.vue'
-import TranslationProgress from '@/components/common/TranslationProgress.vue'
-import TranslationAction from '@/components/common/TranslationAction.vue'
-import TranslationCompletedAt from '@/components/common/TranslationCompletedAt.vue'
-import BadgeComponent from '@/components/common/BadgeComponent.vue'
-import PageLayout from '@/components/layout/PageLayout.vue'
 import CheckboxComponent from '@/components/common/CheckboxComponent.vue'
-import TestIcon from '@/components/icons/TestIcon.vue'
+import FilterChipBar, { FilterChipOption } from '@/components/common/FilterChipBar.vue'
+import PaginationComponent from '@/components/common/PaginationComponent.vue'
+import ReloadComponent from '@/components/common/ReloadComponent.vue'
+import SearchComponent from '@/components/common/SearchComponent.vue'
+import SortControls from '@/components/common/SortControls.vue'
 import BlockedMediaTab from '@/components/features/blocked-media/BlockedMediaTab.vue'
 import CompletedTranslationCompareModal from '@/components/features/translation-compare/CompletedTranslationCompareModal.vue'
-import { useRouter } from 'vue-router'
+import TranslationRequestDetail from '@/components/features/translations/TranslationRequestDetail.vue'
+import TranslationRequestRow from '@/components/features/translations/TranslationRequestRow.vue'
+import LoaderCircleIcon from '@/components/icons/LoaderCircleIcon.vue'
+import TimesIcon from '@/components/icons/TimesIcon.vue'
+import PageLayout from '@/components/layout/PageLayout.vue'
+
+type TranslationTab = 'list' | 'blocked'
+type StatusFilterKey = 'all' | 'inProgress' | 'failed' | 'queued'
+
+const REQUEST_RENDER_PAGE_SIZE = 50
+const RESUME_SYNC_THROTTLE_MS = 1000
 
 const { translate } = useI18n()
 const router = useRouter()
@@ -663,43 +392,138 @@ const signalR = useSignalR()
 const hubConnection = ref<Hub>()
 const translationRequestStore = useTranslationRequestStore()
 
-const logsModalOpen = ref(false)
-const logsLoading = ref(false)
-const logsError = ref<string | null>(null)
-const activeLogRequest = ref<ITranslationRequest | null>(null)
-const requestLogs = ref<ITranslationRequestLog[]>([])
+const activeTab = ref<TranslationTab>('list')
+const hasOpenedBlockedTab = ref(false)
+const statusFilter = ref<StatusFilterKey>('all')
+const initialLoading = ref(true)
+const reloading = ref(false)
 const retryingFailed = ref(false)
 const removingFailed = ref(false)
 const showRemoveConfirm = ref(false)
 const reenqueuingQueued = ref(false)
 const cancellingQueued = ref(false)
+const deletingSelected = ref(false)
+const isSelectMode = ref(false)
 const retryResultBanner = ref<{ retried: number; blocked: number } | null>(null)
 const failedCompareModalOpen = ref(false)
 const selectedFailedRequestId = ref<number | null>(null)
-const REQUEST_RENDER_PAGE_SIZE = 50
+const selectedRequestId = ref<number | null>(null)
+const busyRequestIds = ref<number[]>([])
 
-type TranslationTab = 'list' | 'blocked'
-
-const activeTab = ref<TranslationTab>('list')
-const hasOpenedBlockedTab = ref(false)
+const visibleInProgressCount = ref(REQUEST_RENDER_PAGE_SIZE)
+const visibleFailedCount = ref(REQUEST_RENDER_PAGE_SIZE)
 
 const translationRequests: ComputedRef<IPagedResult<ITranslationRequest>> = computed(
     () => translationRequestStore.getTranslationRequests
 )
 
-const inProgressRequests = computed(() => translationRequestStore.inProgressRequests)
+const inProgressRequests = computed(() => translationRequestStore.getInProgressRequests)
 const inProgressTotalCount = computed(() => translationRequestStore.inProgressTotalCount)
-const visibleInProgressCount = ref(REQUEST_RENDER_PAGE_SIZE)
 const visibleInProgressRequests = computed(() =>
     inProgressRequests.value.slice(0, visibleInProgressCount.value)
 )
 
-const failedRequests = computed(() => translationRequestStore.failedRequests)
+const failedRequests = computed(() => translationRequestStore.getFailedRequests)
 const failedTotalCount = computed(() => translationRequestStore.failedTotalCount)
-const visibleFailedCount = ref(REQUEST_RENDER_PAGE_SIZE)
 const visibleFailedRequests = computed(() =>
     failedRequests.value.slice(0, visibleFailedCount.value)
 )
+
+const queuedRequests = computed(() =>
+    translationRequests.value.items.filter(
+        (request) => request.status === TRANSLATION_STATUS.PENDING
+    )
+)
+
+const totalRequestCount = computed(
+    () => inProgressTotalCount.value + failedTotalCount.value + translationRequests.value.totalCount
+)
+
+const statusChips = computed<FilterChipOption[]>(() => [
+    {
+        key: 'all',
+        label: translate('translations.allRequests'),
+        count: totalRequestCount.value,
+        alwaysVisible: true
+    },
+    {
+        key: 'inProgress',
+        label: translate('common.statusInProgress'),
+        count: inProgressTotalCount.value
+    },
+    {
+        key: 'failed',
+        label: translate('common.statusFailed'),
+        count: failedTotalCount.value,
+        attention: failedTotalCount.value > 0
+    },
+    {
+        key: 'queued',
+        label: translate('common.statusPending'),
+        count: translationRequests.value.totalCount
+    }
+])
+
+const showInProgressSection = computed(
+    () =>
+        (statusFilter.value === 'all' || statusFilter.value === 'inProgress') &&
+        inProgressRequests.value.length > 0
+)
+
+const showFailedSection = computed(
+    () =>
+        (statusFilter.value === 'all' || statusFilter.value === 'failed') &&
+        failedRequests.value.length > 0
+)
+
+const showQueuedSection = computed(
+    () =>
+        (statusFilter.value === 'all' || statusFilter.value === 'queued') &&
+        queuedRequests.value.length > 0
+)
+
+const hasAnyVisibleItems = computed(
+    () => showInProgressSection.value || showFailedSection.value || showQueuedSection.value
+)
+
+const isNarrowed = computed(
+    () =>
+        statusFilter.value !== 'all' || Boolean(translationRequestStore.filter.searchQuery?.trim())
+)
+
+const selectedRequest = computed<ITranslationRequest | null>(() => {
+    if (selectedRequestId.value === null) {
+        return null
+    }
+    const id = selectedRequestId.value
+    return (
+        translationRequestStore.inProgressRequests.find((item) => item.id === id) ??
+        translationRequestStore.failedRequests.find((item) => item.id === id) ??
+        translationRequestStore.translationRequests.items.find((item) => item.id === id) ??
+        null
+    )
+})
+
+const searchInput = ref(translationRequestStore.filter.searchQuery ?? '')
+let filterGeneration = 0
+
+const applyFilter = useDebounce((value: IFilter, generation: number) => {
+    if (generation !== filterGeneration) {
+        return
+    }
+    void translationRequestStore.setFilter(value)
+}, 300)
+
+const filter: ComputedRef<IFilter> = computed({
+    get: () => ({
+        ...translationRequestStore.filter,
+        searchQuery: searchInput.value
+    }),
+    set: (value: IFilter) => {
+        searchInput.value = value.searchQuery ?? ''
+        applyFilter(value, ++filterGeneration)
+    }
+})
 
 watch(inProgressTotalCount, () => {
     visibleInProgressCount.value = REQUEST_RENDER_PAGE_SIZE
@@ -709,25 +533,67 @@ watch(failedTotalCount, () => {
     visibleFailedCount.value = REQUEST_RENDER_PAGE_SIZE
 })
 
-const queuedRequests = computed(() =>
-    translationRequests.value.items.filter(
-        (request) => request.status === TRANSLATION_STATUS.PENDING
-    )
-)
-
-const filter: ComputedRef<IFilter> = computed({
-    get: () => translationRequestStore.filter,
-    set: useDebounce((value: IFilter) => {
-        translationRequestStore.setFilter(value)
-    }, 300)
+watch(selectedRequest, (request) => {
+    if (selectedRequestId.value !== null && !request) {
+        selectedRequestId.value = null
+    }
 })
 
-const handleRequestProgress = (requestProgress: IRequestProgress) => {
-    translationRequestStore.queueProgressUpdate(requestProgress)
+watch(queuedRequests, (items) => {
+    if (items.length === 0 && isSelectMode.value) {
+        isSelectMode.value = false
+        translationRequestStore.clearSelection()
+    }
+})
+
+const isRequestBusy = (id: number): boolean => busyRequestIds.value.includes(id)
+
+const isRequestSelected = (id: number): boolean =>
+    translationRequestStore.selectedRequests.some((request) => request.id === id)
+
+const setBusy = (id: number, busy: boolean) => {
+    if (busy) {
+        if (!busyRequestIds.value.includes(id)) {
+            busyRequestIds.value = [...busyRequestIds.value, id]
+        }
+        return
+    }
+    busyRequestIds.value = busyRequestIds.value.filter((entry) => entry !== id)
 }
 
-const handleRequestActive = ({ count }: { count: number }) => {
-    translationRequestStore.handleRequestActive({ count })
+const openDetail = (item: ITranslationRequest) => {
+    selectedRequestId.value = item.id
+}
+
+const setActiveTab = (tab: TranslationTab) => {
+    activeTab.value = tab
+    if (tab === 'blocked') {
+        hasOpenedBlockedTab.value = true
+    }
+}
+
+const setStatusFilter = (value: string) => {
+    statusFilter.value = value as StatusFilterKey
+}
+
+const clearFilters = () => {
+    ++filterGeneration
+    statusFilter.value = 'all'
+    searchInput.value = ''
+    void translationRequestStore.setFilter({
+        ...translationRequestStore.filter,
+        searchQuery: '',
+        pageNumber: 1
+    })
+}
+
+const reloadAll = async () => {
+    reloading.value = true
+    try {
+        await translationRequestStore.forceRefreshSections()
+    } finally {
+        reloading.value = false
+    }
 }
 
 const showMoreInProgress = () => {
@@ -739,71 +605,40 @@ const showMoreFailed = () => {
 }
 
 const setRetryResultBanner = (retried: number, blocked: number) => {
-    retryResultBanner.value = {
-        retried,
-        blocked
-    }
+    retryResultBanner.value = { retried, blocked }
 }
 
-function setActiveTab(tab: TranslationTab) {
-    activeTab.value = tab
-    if (tab === 'blocked') {
-        hasOpenedBlockedTab.value = true
-    }
-}
-
-async function handleAction(translationRequest: ITranslationRequest, action: TRANSLATION_ACTIONS) {
-    switch (action) {
-        case TRANSLATION_ACTIONS.CANCEL:
-            await translationRequestStore.cancel(translationRequest)
-            await translationRequestStore.forceRefreshSections()
-            return
-        case TRANSLATION_ACTIONS.REMOVE:
-            await translationRequestStore.remove(translationRequest)
-            await translationRequestStore.forceRefreshSections()
-            return
-        case TRANSLATION_ACTIONS.RETRY: {
-            const result = await translationRequestStore.retry(translationRequest)
-            setRetryResultBanner(result.retried ? 1 : 0, result.blockedByActiveRequest ? 1 : 0)
-            await translationRequestStore.forceRefreshSections()
-            return
-        }
-        default:
-            console.error('unknown translation request action: ' + action)
-    }
-}
-
-async function openLogs(item: ITranslationRequest) {
-    if (
-        item.status !== TRANSLATION_STATUS.FAILED &&
-        item.status !== TRANSLATION_STATUS.INTERRUPTED
-    ) {
+const handleAction = async (
+    translationRequest: ITranslationRequest,
+    action: TRANSLATION_ACTIONS
+) => {
+    if (isRequestBusy(translationRequest.id)) {
         return
     }
 
-    logsModalOpen.value = true
-    logsLoading.value = true
-    logsError.value = null
-    activeLogRequest.value = item
-    requestLogs.value = []
-
+    setBusy(translationRequest.id, true)
     try {
-        requestLogs.value = await translationRequestStore.getLogs(item.id)
-    } catch (error) {
-        // eslint-disable-next-line no-console
-        console.error('Failed to load translation request logs', error)
-        logsError.value = translate('translations.loadLogsError')
+        switch (action) {
+            case TRANSLATION_ACTIONS.CANCEL:
+                await translationRequestStore.cancel(translationRequest)
+                await translationRequestStore.forceRefreshSections()
+                return
+            case TRANSLATION_ACTIONS.REMOVE:
+                await translationRequestStore.remove(translationRequest)
+                await translationRequestStore.forceRefreshSections()
+                return
+            case TRANSLATION_ACTIONS.RETRY: {
+                const result = await translationRequestStore.retry(translationRequest)
+                setRetryResultBanner(result.retried ? 1 : 0, result.blockedByActiveRequest ? 1 : 0)
+                await translationRequestStore.forceRefreshSections()
+                return
+            }
+            default:
+                console.error('unknown translation request action: ' + action)
+        }
     } finally {
-        logsLoading.value = false
+        setBusy(translationRequest.id, false)
     }
-}
-
-function closeLogs() {
-    logsModalOpen.value = false
-    logsLoading.value = false
-    logsError.value = null
-    activeLogRequest.value = null
-    requestLogs.value = []
 }
 
 const openCompareForFailed = (item: ITranslationRequest) => {
@@ -854,7 +689,6 @@ const reenqueueQueued = async () => {
     try {
         await translationRequestStore.reenqueueQueued(false)
     } catch (error) {
-        // eslint-disable-next-line no-console
         console.error('Failed to re-enqueue queued translation requests', error)
     } finally {
         reenqueuingQueued.value = false
@@ -868,16 +702,39 @@ const cancelAllQueued = async () => {
     try {
         await translationRequestStore.cancelAllQueued(true)
     } catch (error) {
-        // eslint-disable-next-line no-console
         console.error('Failed to cancel queued translation requests', error)
     } finally {
         cancellingQueued.value = false
     }
 }
 
-function runTestForItem(item: ITranslationRequest) {
+const toggleSelectMode = () => {
+    isSelectMode.value = !isSelectMode.value
+    if (!isSelectMode.value) {
+        translationRequestStore.clearSelection()
+    }
+}
+
+const handleDeleteSelected = async () => {
+    if (!translationRequestStore.getSelectedRequests.length || deletingSelected.value) {
+        return
+    }
+    deletingSelected.value = true
+    try {
+        for (const request of translationRequestStore.getSelectedRequests) {
+            await translationRequestStore.remove(request)
+        }
+        translationRequestStore.clearSelection()
+        await translationRequestStore.forceRefreshSections()
+    } finally {
+        deletingSelected.value = false
+    }
+}
+
+const runTestForItem = (item: ITranslationRequest) => {
     if (!item.subtitleToTranslate && !(item.mediaId && item.mediaType)) return
 
+    selectedRequestId.value = null
     router.push({
         name: 'services-settings',
         query: {
@@ -892,8 +749,15 @@ function runTestForItem(item: ITranslationRequest) {
     })
 }
 
+const handleRequestProgress = (requestProgress: IRequestProgress) => {
+    translationRequestStore.queueProgressUpdate(requestProgress)
+}
+
+const handleRequestActive = ({ count }: { count: number }) => {
+    translationRequestStore.handleRequestActive({ count })
+}
+
 let lastResumeSyncAt = 0
-const RESUME_SYNC_THROTTLE_MS = 1000
 
 const syncTranslationPageState = () => {
     const now = Date.now()
@@ -918,8 +782,19 @@ const handleSignalRReconnected = () => {
     void translationRequestStore.forceRefreshSections()
 }
 
+const handleConfirmEscape = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && showRemoveConfirm.value) {
+        showRemoveConfirm.value = false
+    }
+}
+
 onMounted(async () => {
-    await translationRequestStore.fetchAllSections()
+    try {
+        await translationRequestStore.fetchAllSections()
+    } finally {
+        initialLoading.value = false
+    }
+
     hubConnection.value = await signalR.connect(
         'TranslationRequests',
         '/signalr/TranslationRequests'
@@ -931,6 +806,7 @@ onMounted(async () => {
     hubConnection.value.onReconnected?.(handleSignalRReconnected)
 
     document.addEventListener('visibilitychange', handlePageVisibilityOrOnline)
+    document.addEventListener('keydown', handleConfirmEscape)
     window.addEventListener('focus', handlePageVisibilityOrOnline)
     window.addEventListener('online', handlePageVisibilityOrOnline)
 })
@@ -940,92 +816,8 @@ onUnmounted(async () => {
     hubConnection.value?.off('RequestActive', handleRequestActive)
     hubConnection.value?.offReconnected?.(handleSignalRReconnected)
     document.removeEventListener('visibilitychange', handlePageVisibilityOrOnline)
+    document.removeEventListener('keydown', handleConfirmEscape)
     window.removeEventListener('focus', handlePageVisibilityOrOnline)
     window.removeEventListener('online', handlePageVisibilityOrOnline)
 })
-
-const isSelectMode = ref(false)
-
-const toggleSelectMode = () => {
-    isSelectMode.value = !isSelectMode.value
-    if (!isSelectMode.value) {
-        translationRequestStore.clearSelection()
-    }
-}
-
-const handleDelete = async () => {
-    for (const request of translationRequestStore.getSelectedRequests) {
-        await translationRequestStore.remove(request)
-    }
-    translationRequestStore.clearSelection()
-    await translationRequestStore.forceRefreshSections()
-}
-
-function getLogLevelClass(level: string): string {
-    switch (level.toUpperCase()) {
-        case 'ERROR':
-            return 'text-red-500'
-        case 'WARNING':
-            return 'text-orange-500'
-        case 'INFORMATION':
-            return 'text-green-500'
-        default:
-            return 'text-blue-500'
-    }
-}
-
-function getWorkloadLabel(workloadKind?: string): string {
-    switch (workloadKind) {
-        case 'CustomSource':
-            return 'Custom Source'
-        case 'Upload':
-            return 'Upload'
-        default:
-            return 'Library'
-    }
-}
-
-function normalizeWorkloadSourceValue(value?: string): string | null {
-    if (!value) {
-        return null
-    }
-
-    const trimmed = value.trim()
-    if (!trimmed) {
-        return null
-    }
-
-    const prefixedValue = /^(upload|custom):(.+)$/i.exec(trimmed)
-    if (!prefixedValue) {
-        return trimmed
-    }
-
-    const strippedValue = prefixedValue[2]?.trim()
-    return strippedValue || null
-}
-
-function getWorkloadSourceLabel(item: ITranslationRequest): string | null {
-    const sourceValue =
-        normalizeWorkloadSourceValue(item.workloadSourceLabel) ||
-        normalizeWorkloadSourceValue(item.workloadItemKey)
-
-    if (!sourceValue) {
-        return null
-    }
-
-    const isUploadSource =
-        item.workloadKind === 'Upload' || /^upload:/i.test(item.workloadItemKey || '')
-    const isCustomSource =
-        item.workloadKind === 'CustomSource' || /^custom:/i.test(item.workloadItemKey || '')
-
-    if (isUploadSource) {
-        return `Batch ${sourceValue}`
-    }
-
-    if (isCustomSource) {
-        return `Source ${sourceValue}`
-    }
-
-    return null
-}
 </script>

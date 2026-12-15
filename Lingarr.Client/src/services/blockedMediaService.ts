@@ -1,14 +1,11 @@
 import { AxiosError, AxiosResponse, AxiosStatic } from 'axios'
-import {
-    IBlockedMediaPage,
-    IBlockedMediaRecheckResult,
-    IBlockedMediaService
-} from '@/ts'
+import { IBlockedMediaPage, IBlockedMediaRecheckResult, IBlockedMediaService } from '@/ts'
 
 export interface BlockedMediaQuery {
     page?: number
     pageSize?: number
     state?: string
+    searchQuery?: string
 }
 
 const noCacheHeaders = {
@@ -21,14 +18,23 @@ const service = (http: AxiosStatic, resource = '/api/blocked-media'): IBlockedMe
     getBlockedMedia({
         page = 1,
         pageSize = 50,
-        state
+        state,
+        searchQuery
     }: BlockedMediaQuery = {}): Promise<IBlockedMediaPage> {
+        const params: Record<string, string | number> = { page, pageSize }
+        if (state) {
+            params.state = state
+        }
+        const trimmedSearch = searchQuery?.trim()
+        if (trimmedSearch) {
+            params.searchQuery = trimmedSearch
+        }
+
         return new Promise((resolve, reject) => {
-            http
-                .get(resource, {
-                    params: state ? { page, pageSize, state } : { page, pageSize },
-                    headers: noCacheHeaders
-                })
+            http.get(resource, {
+                params,
+                headers: noCacheHeaders
+            })
                 .then((response: AxiosResponse<IBlockedMediaPage>) => {
                     resolve(response.data)
                 })
@@ -37,13 +43,9 @@ const service = (http: AxiosStatic, resource = '/api/blocked-media'): IBlockedMe
                 })
         })
     },
-    recheck(
-        mediaType: 'movie' | 'episode',
-        mediaId: number
-    ): Promise<IBlockedMediaRecheckResult> {
+    recheck(mediaType: 'movie' | 'episode', mediaId: number): Promise<IBlockedMediaRecheckResult> {
         return new Promise((resolve, reject) => {
-            http
-                .post(`${resource}/${mediaType}/${mediaId}/recheck`)
+            http.post(`${resource}/${mediaType}/${mediaId}/recheck`)
                 .then((response: AxiosResponse<IBlockedMediaRecheckResult>) => {
                     resolve(response.data)
                 })
