@@ -11,6 +11,9 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
 ### Changed
 
+- **Trying the translator** is a panel on Services instead of the Translation Test page. Search your
+  library or drop a subtitle file, and read the original beside the translation. The log, the
+  requests sent and earlier tests are one click away. Old links still open it.
 - **Help** is one page: answers to the common problems with a link to the right setting, a button to
   run setup again, and the version details. It is translated into all seven languages. The full
   documentation now opens on GitHub instead of being copied into the app.

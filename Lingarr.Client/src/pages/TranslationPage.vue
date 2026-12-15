@@ -879,8 +879,9 @@ function runTestForItem(item: ITranslationRequest) {
     if (!item.subtitleToTranslate && !(item.mediaId && item.mediaType)) return
 
     router.push({
-        path: '/translation-test',
+        name: 'services-settings',
         query: {
+            try: '1',
             subtitlePath: item.subtitleToTranslate,
             mediaId: item.mediaId?.toString(),
             mediaType: item.mediaType,

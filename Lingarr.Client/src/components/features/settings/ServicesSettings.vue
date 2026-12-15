@@ -23,12 +23,20 @@
             </div>
 
             <SourceAndTarget @save="saveNotification?.show()" />
+
+            <button
+                type="button"
+                class="border-field text-primary-content hover:bg-accent/20 mt-4 cursor-pointer rounded-md border px-3 py-1.5 text-sm"
+                @click="router.push({ query: { try: '1' } })">
+                {{ translate('tryIt.open') }}
+            </button>
         </template>
     </CardComponent>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useSettingStore } from '@/store/setting'
 import { SETTINGS, SERVICE_TYPE } from '@/ts'
 import CardComponent from '@/components/common/CardComponent.vue'
@@ -53,6 +61,7 @@ import TokenUsageCard from '@/components/features/settings/TokenUsageCard.vue'
 
 const saveNotification = ref<InstanceType<typeof SaveNotification> | null>(null)
 const settingsStore = useSettingStore()
+const router = useRouter()
 
 const serviceType = computed({
     get: () => settingsStore.getSetting(SETTINGS.SERVICE_TYPE) as string,

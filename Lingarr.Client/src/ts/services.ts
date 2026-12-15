@@ -1,5 +1,6 @@
 import type { IMediaAccess } from './onboarding'
 import type { ILibraryCheckService } from './libraryCheck'
+import type { ITestTranslationService } from './testTranslation'
 import {
     DirectoryItem,
     IBlockedMediaPage,
@@ -50,6 +51,7 @@ export interface Services {
     logs: ILogsService
     dashboard: IDashboardService
     libraryCheck: ILibraryCheckService
+    testTranslation: ITestTranslationService
 }
 
 export interface IMediaService {

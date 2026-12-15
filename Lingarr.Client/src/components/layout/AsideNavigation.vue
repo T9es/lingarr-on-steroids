@@ -132,7 +132,6 @@ import SettingIcon from '@/components/icons/SettingIcon.vue'
 import TimesIcon from '@/components/icons/TimesIcon.vue'
 import BadgeComponent from '@/components/common/BadgeComponent.vue'
 import LanguageIcon from '@/components/icons/LanguageIcon.vue'
-import TestIcon from '@/components/icons/TestIcon.vue'
 import UploadIcon from '@/components/icons/UploadIcon.vue'
 import GithubIcon from '@/components/icons/GithubIcon.vue'
 import QuestionMarkCircleIcon from '@/components/icons/QuestionMarkCircleIcon.vue'
@@ -180,12 +179,6 @@ const menuItems = computed<MenuItem[]>(() => [
         label: translate('navigation.upload'),
         icon: UploadIcon,
         route: 'upload',
-        children: []
-    },
-    {
-        label: translate('navigation.translationTest'),
-        icon: TestIcon,
-        route: 'translation-test',
         children: []
     },
     {
