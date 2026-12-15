@@ -70,6 +70,11 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 - **Scheduled jobs are set up on first start.** Library sync, cleanup, statistics, retry and the
   other default jobs were never enabled. Jobs you switched off stay off; jobs that were never
   switched on or off are enabled on the next start.
+- **The dashboard fills the screen on phones.** Its panels were about half as wide as the screen. The
+  Media Overview panel no longer cuts off its second card, and running translations scroll inside
+  their panel instead of being cut off.
+- **Configure on the dashboard is only offered where panels sit side by side.** On a phone or a
+  narrow window, dragging a panel saved a one-column layout over the one every screen shares.
 - **The Movies and TV Shows pages unlock when you add a Radarr or Sonarr instance** in Settings,
   and posters load for instances configured that way.
 
