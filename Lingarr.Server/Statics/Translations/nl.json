@@ -369,7 +369,8 @@
     "parentFolder": "Map omhoog",
     "error": "Er ging iets mis.",
     "next": "Volgende",
-    "previous": "Vorige"
+    "previous": "Vorige",
+    "unknownLanguage": "Onbekend"
   },
   "settings": {
     "integrations": {

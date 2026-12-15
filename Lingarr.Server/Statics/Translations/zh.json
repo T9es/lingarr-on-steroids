@@ -369,7 +369,8 @@
     "parentFolder": "返回上级文件夹",
     "error": "出错了。",
     "next": "下一页",
-    "previous": "上一页"
+    "previous": "上一页",
+    "unknownLanguage": "未知"
   },
   "settings": {
     "integrations": {

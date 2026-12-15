@@ -369,7 +369,8 @@
     "parentFolder": "Dossier parent",
     "error": "Une erreur est survenue.",
     "next": "Suivant",
-    "previous": "Précédent"
+    "previous": "Précédent",
+    "unknownLanguage": "Inconnu"
   },
   "settings": {
     "integrations": {

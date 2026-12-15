@@ -369,7 +369,8 @@
     "parentFolder": "Eine Ebene höher",
     "error": "Etwas ist schiefgelaufen.",
     "next": "Weiter",
-    "previous": "Zurück"
+    "previous": "Zurück",
+    "unknownLanguage": "Unbekannt"
   },
   "settings": {
     "integrations": {

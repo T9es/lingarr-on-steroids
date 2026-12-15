@@ -369,7 +369,8 @@
     "parentFolder": "Up one folder",
     "error": "Something went wrong.",
     "next": "Next",
-    "previous": "Previous"
+    "previous": "Previous",
+    "unknownLanguage": "Unknown"
   },
   "settings": {
     "integrations": {

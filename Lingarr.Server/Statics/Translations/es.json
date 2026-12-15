@@ -369,7 +369,8 @@
     "parentFolder": "Subir una carpeta",
     "error": "Algo ha salido mal.",
     "next": "Siguiente",
-    "previous": "Anterior"
+    "previous": "Anterior",
+    "unknownLanguage": "Desconocido"
   },
   "settings": {
     "integrations": {

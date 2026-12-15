@@ -369,7 +369,8 @@
     "parentFolder": "Folder wyżej",
     "error": "Coś poszło nie tak.",
     "next": "Dalej",
-    "previous": "Wstecz"
+    "previous": "Wstecz",
+    "unknownLanguage": "Nieznany"
   },
   "settings": {
     "integrations": {
