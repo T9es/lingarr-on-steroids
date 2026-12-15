@@ -152,15 +152,9 @@
     "showMore": "Afficher plus",
     "loading": "Chargement...",
     "apiUsage": "Utilisation API",
-    "callsToday": "appels aujourd'hui",
-    "callsThisWeek": "appels cette semaine",
     "noApiUsage": "Aucun appel API enregistré",
-    "week": "Semaine",
-    "month": "Mois",
-    "avgResponse": "Moy.",
-    "calls": "appels",
+    "calls": "Appels",
     "tokens": "Jetons",
-    "success": "Succès",
     "errors": "erreurs",
     "refresh": "Actualiser",
     "errorLog": "Journal des erreurs",
@@ -182,7 +176,17 @@
     "hiddenWidgets": "Widgets masqués",
     "clickToShow": "Cliquez pour afficher",
     "recentTranslations": "Traductions récentes",
-    "noRecentTranslations": "Aucune traduction récente"
+    "noRecentTranslations": "Aucune traduction récente",
+    "apiUsageWindow": "7 derniers jours",
+    "apiUsageFailed": "Impossible de charger l'utilisation de l'API",
+    "oneCall": "1 appel",
+    "callCount": "{count} appels",
+    "failedCount": "échecs : {count}",
+    "succeededShare": "{percent} réussis",
+    "averageDuration": "{duration} en moyenne",
+    "provider": "Fournisseur",
+    "succeeded": "Réussis",
+    "average": "Moyenne"
   },
   "movies": {
     "title": "Titre",
@@ -365,7 +369,8 @@
     "parentFolder": "Dossier parent",
     "error": "Une erreur est survenue.",
     "next": "Suivant",
-    "previous": "Précédent"
+    "previous": "Précédent",
+    "unknownLanguage": "Inconnu"
   },
   "settings": {
     "integrations": {

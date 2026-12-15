@@ -152,15 +152,9 @@
     "showMore": "显示更多",
     "loading": "加载中...",
     "apiUsage": "API使用",
-    "callsToday": "今日调用",
-    "callsThisWeek": "本周调用",
     "noApiUsage": "无API调用记录",
-    "week": "周",
-    "month": "月",
-    "avgResponse": "平均",
     "calls": "调用",
     "tokens": "令牌",
-    "success": "成功",
     "errors": "错误",
     "refresh": "刷新",
     "errorLog": "错误日志",
@@ -182,7 +176,17 @@
     "hiddenWidgets": "隐藏的小部件",
     "clickToShow": "点击显示",
     "recentTranslations": "最近翻译",
-    "noRecentTranslations": "无最近翻译"
+    "noRecentTranslations": "无最近翻译",
+    "apiUsageWindow": "最近 7 天",
+    "apiUsageFailed": "无法加载 API 使用情况",
+    "oneCall": "1 次调用",
+    "callCount": "{count} 次调用",
+    "failedCount": "{count} 次失败",
+    "succeededShare": "成功率 {percent}",
+    "averageDuration": "平均 {duration}",
+    "provider": "服务商",
+    "succeeded": "成功率",
+    "average": "平均"
   },
   "movies": {
     "title": "标题",
@@ -365,7 +369,8 @@
     "parentFolder": "返回上级文件夹",
     "error": "出错了。",
     "next": "下一页",
-    "previous": "上一页"
+    "previous": "上一页",
+    "unknownLanguage": "未知"
   },
   "settings": {
     "integrations": {
