@@ -80,7 +80,9 @@
                     </div>
                 </div>
 
-                <span class="text-primary-content text-xs" role="menuitem">Translate to ...</span>
+                <span class="text-primary-content text-xs" role="menuitem">
+                    {{ translate('contextMenu.translateTo') }}
+                </span>
                 <div
                     v-for="language in languages"
                     :key="language.code"
@@ -98,7 +100,7 @@
 
 <script setup lang="ts">
 import { ref, Ref, computed, ComputedRef } from 'vue'
-import { IEpisode, ILanguage, IMovie, ISubtitle, MediaType, IEmbeddedSubtitle } from '@/ts'
+import { ILanguage, ISubtitle, MediaType, IEmbeddedSubtitle } from '@/ts'
 import { useSettingStore } from '@/store/setting'
 import { useTranslateStore } from '@/store/translate'
 import { useI18n } from '@/plugins/i18n'
@@ -109,7 +111,7 @@ import LoaderCircleIcon from '@/components/icons/LoaderCircleIcon.vue'
 
 const emit = defineEmits(['update:toggle'])
 const props = defineProps<{
-    media: IMovie | IEpisode
+    media: { id: number }
     subtitle?: ISubtitle
     embeddedSubtitle?: IEmbeddedSubtitle
     mediaType: MediaType

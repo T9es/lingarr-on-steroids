@@ -1308,7 +1308,8 @@
     "empty": {
       "noMovies": "Nog geen films. Ze verschijnen hier nadat Radarr is gesynchroniseerd.",
       "noMatch": "Geen films gevonden.",
-      "clear": "Filters wissen"
+      "clear": "Filters wissen",
+      "noShows": "Nog geen series. Ze verschijnen hier nadat Sonarr is gesynchroniseerd."
     },
     "row": {
       "open": "Details openen voor {title}",
@@ -1323,7 +1324,8 @@
       "mixed": "Gemengd"
     },
     "action": {
-      "retry": "Opnieuw proberen"
+      "retry": "Opnieuw proberen",
+      "translate": "Vertalen"
     },
     "detail": {
       "close": "Sluiten",
@@ -1336,12 +1338,26 @@
       "priorityHint": "Deze film vóór de andere in de wachtrij vertalen.",
       "delayHint": "Wacht zoveel uur nadat het bestand verschijnt voordat er vertaald wordt.",
       "forced": "Geforceerd",
-      "default": "Standaardspoor"
+      "default": "Standaardspoor",
+      "showMore": "+{count} meer",
+      "showFewer": "Minder tonen"
     },
     "result": {
       "failed": "Dat is niet gelukt. De logs hebben de details.",
       "repairsQueued": "{count} herstelvertaling(en) in wachtrij",
       "integrityOk": "Integriteitscontrole geslaagd. Niets te herstellen."
+    },
+    "show": {
+      "noEpisodes": "Nog geen afleveringen",
+      "allTranslated": "Alle {count} afleveringen vertaald",
+      "progress": "{translated} van {total} afleveringen vertaald",
+      "episodes": "{count} afleveringen",
+      "seasons": "Seizoenen",
+      "loadingSeasons": "Seizoenen worden gelezen…",
+      "rules": "Regels voor deze serie",
+      "excludeHint": "Deze serie overslaan bij automatisch vertalen.",
+      "priorityHint": "Deze serie vóór de andere in de wachtrij vertalen.",
+      "delayHint": "Wacht zoveel uur nadat een aflevering verschijnt voordat er vertaald wordt."
     }
   }
 }

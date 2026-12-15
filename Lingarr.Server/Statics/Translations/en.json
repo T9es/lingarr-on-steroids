@@ -1310,7 +1310,8 @@
     "empty": {
       "noMovies": "No movies yet. They appear here after Radarr has synced.",
       "noMatch": "No movies match.",
-      "clear": "Clear filters"
+      "clear": "Clear filters",
+      "noShows": "No shows yet. They appear here after Sonarr has synced."
     },
     "row": {
       "open": "Open details for {title}",
@@ -1325,7 +1326,8 @@
       "mixed": "Mixed"
     },
     "action": {
-      "retry": "Retry"
+      "retry": "Retry",
+      "translate": "Translate"
     },
     "detail": {
       "close": "Close",
@@ -1338,12 +1340,26 @@
       "priorityHint": "Translate this movie before the others in the queue.",
       "delayHint": "Wait this many hours after the file appears before translating.",
       "forced": "Forced",
-      "default": "Default track"
+      "default": "Default track",
+      "showMore": "+{count} more",
+      "showFewer": "Show fewer"
     },
     "result": {
       "failed": "That did not work. The logs have the details.",
       "repairsQueued": "{count} repair translation(s) queued",
       "integrityOk": "Integrity check passed. Nothing to repair."
+    },
+    "show": {
+      "noEpisodes": "No episodes yet",
+      "allTranslated": "All {count} episodes translated",
+      "progress": "{translated} of {total} episodes translated",
+      "episodes": "{count} episodes",
+      "seasons": "Seasons",
+      "loadingSeasons": "Reading the seasons…",
+      "rules": "Rules for this show",
+      "excludeHint": "Leave this show out of automatic translation.",
+      "priorityHint": "Translate this show before the others in the queue.",
+      "delayHint": "Wait this many hours after an episode appears before translating it."
     }
   }
 }

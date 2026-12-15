@@ -1308,7 +1308,8 @@
     "empty": {
       "noMovies": "Brak filmów. Pojawią się tutaj po synchronizacji z Radarr.",
       "noMatch": "Brak pasujących filmów.",
-      "clear": "Wyczyść filtry"
+      "clear": "Wyczyść filtry",
+      "noShows": "Brak seriali. Pojawią się tutaj po synchronizacji z Sonarr."
     },
     "row": {
       "open": "Otwórz szczegóły: {title}",
@@ -1323,7 +1324,8 @@
       "mixed": "Mieszane"
     },
     "action": {
-      "retry": "Ponów"
+      "retry": "Ponów",
+      "translate": "Przetłumacz"
     },
     "detail": {
       "close": "Zamknij",
@@ -1336,12 +1338,26 @@
       "priorityHint": "Tłumacz ten film przed pozostałymi w kolejce.",
       "delayHint": "Odczekaj tyle godzin od pojawienia się pliku, zanim zaczniesz tłumaczyć.",
       "forced": "Wymuszone",
-      "default": "Domyślna ścieżka"
+      "default": "Domyślna ścieżka",
+      "showMore": "jeszcze {count}",
+      "showFewer": "Pokaż mniej"
     },
     "result": {
       "failed": "Nie udało się. Szczegóły są w logach.",
       "repairsQueued": "{count} tłumaczenie(a) naprawcze w kolejce",
       "integrityOk": "Sprawdzenie integralności zakończone. Nic do naprawy."
+    },
+    "show": {
+      "noEpisodes": "Brak odcinków",
+      "allTranslated": "Przetłumaczono wszystkie odcinki ({count})",
+      "progress": "Przetłumaczono {translated} z {total} odcinków",
+      "episodes": "Odcinki: {count}",
+      "seasons": "Sezony",
+      "loadingSeasons": "Odczytywanie sezonów…",
+      "rules": "Reguły dla tego serialu",
+      "excludeHint": "Pomijaj ten serial w automatycznym tłumaczeniu.",
+      "priorityHint": "Tłumacz ten serial przed pozostałymi w kolejce.",
+      "delayHint": "Odczekaj tyle godzin od pojawienia się odcinka, zanim zaczniesz go tłumaczyć."
     }
   }
 }

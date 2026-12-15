@@ -60,12 +60,12 @@ public class LibraryFilterTests
     [Fact]
     public async Task GetMovies_ForAGroup_ListsOnlyMoviesInThatGroup()
     {
-        await using var context = BuildContext();
+        await using var context = LibraryTestSetup.BuildContext();
         AddMovies(context, TranslationState.Complete, TranslationState.Complete, TranslationState.Failed,
             TranslationState.OcrBlocked, TranslationState.AwaitingSource, TranslationState.Pending);
         await context.SaveChangesAsync();
 
-        var page = await BuildService(context).GetMovies(null, "Title", true, 1, 50, LibraryFilter.NeedsAttention);
+        var page = await LibraryTestSetup.BuildService(context).GetMovies(null, "Title", true, 1, 50, LibraryFilter.NeedsAttention);
 
         Assert.Equal(2, page.TotalCount);
         Assert.All(page.Items, movie => Assert.Contains(
@@ -76,14 +76,14 @@ public class LibraryFilterTests
     [Fact]
     public async Task GetMovies_ForExcluded_ListsExcludedMoviesWhateverTheirState()
     {
-        await using var context = BuildContext();
+        await using var context = LibraryTestSetup.BuildContext();
         AddMovies(context, TranslationState.Complete, TranslationState.Pending);
         await context.SaveChangesAsync();
         context.Movies.First(movie => movie.TranslationState == TranslationState.Complete)
             .ExcludeFromTranslation = true;
         await context.SaveChangesAsync();
 
-        var page = await BuildService(context).GetMovies(null, "Title", true, 1, 50, LibraryFilter.Excluded);
+        var page = await LibraryTestSetup.BuildService(context).GetMovies(null, "Title", true, 1, 50, LibraryFilter.Excluded);
 
         var movie = Assert.Single(page.Items);
         Assert.True(movie.ExcludeFromTranslation);
@@ -92,7 +92,7 @@ public class LibraryFilterTests
     [Fact]
     public async Task GetMovieCounts_CountsEveryGroupFromTheSameRows()
     {
-        await using var context = BuildContext();
+        await using var context = LibraryTestSetup.BuildContext();
         AddMovies(context,
             TranslationState.Complete, TranslationState.Complete, TranslationState.Complete,
             TranslationState.Pending, TranslationState.InProgress,
@@ -104,7 +104,7 @@ public class LibraryFilterTests
             .ExcludeFromTranslation = true;
         await context.SaveChangesAsync();
 
-        var counts = await BuildService(context).GetMovieCounts();
+        var counts = await LibraryTestSetup.BuildService(context).GetMovieCounts();
 
         Assert.Equal(10, counts.All);
         Assert.Equal(3, counts.Translated);
@@ -117,10 +117,10 @@ public class LibraryFilterTests
     [Fact]
     public async Task GetMovieCounts_AgreesWithTheListOfEachGroup()
     {
-        await using var context = BuildContext();
+        await using var context = LibraryTestSetup.BuildContext();
         AddMovies(context, AllStates.Concat(AllStates).ToArray());
         await context.SaveChangesAsync();
-        var service = BuildService(context);
+        var service = LibraryTestSetup.BuildService(context);
 
         var counts = await service.GetMovieCounts();
 
@@ -134,13 +134,13 @@ public class LibraryFilterTests
     [Fact]
     public async Task StateGroups_LeaveOutMissingMovies_ButAllKeepsThem()
     {
-        await using var context = BuildContext();
+        await using var context = LibraryTestSetup.BuildContext();
         AddMovies(context, TranslationState.Failed, TranslationState.Failed, TranslationState.Complete);
         await context.SaveChangesAsync();
         context.Movies.First(movie => movie.TranslationState == TranslationState.Failed).MissingSince =
             DateTime.UtcNow;
         await context.SaveChangesAsync();
-        var service = BuildService(context);
+        var service = LibraryTestSetup.BuildService(context);
 
         var counts = await service.GetMovieCounts();
         var failed = await service.GetMovies(null, null, true, 1, 50, LibraryFilter.NeedsAttention);
@@ -154,7 +154,7 @@ public class LibraryFilterTests
     [Fact]
     public async Task GetMovieCounts_AgreeWithBlockedMedia()
     {
-        await using var context = BuildContext();
+        await using var context = LibraryTestSetup.BuildContext();
         AddMovies(context,
             TranslationState.Failed, TranslationState.Failed, TranslationState.OcrBlocked,
             TranslationState.Stale, TranslationState.AwaitingSource, TranslationState.AwaitingSource,
@@ -167,8 +167,8 @@ public class LibraryFilterTests
         }
         await context.SaveChangesAsync();
 
-        var counts = await BuildService(context).GetMovieCounts();
-        var blocked = await BuildBlockedMediaService(context).GetBlockedMediaAsync();
+        var counts = await LibraryTestSetup.BuildService(context).GetMovieCounts();
+        var blocked = await LibraryTestSetup.BuildBlockedMediaService(context).GetBlockedMediaAsync();
 
         var blockedCount = (TranslationState state) => blocked.CountsByState.GetValueOrDefault(state.ToString());
         Assert.Equal(
@@ -192,41 +192,5 @@ public class LibraryFilterTests
                 TranslationState = states[index]
             });
         }
-    }
-
-    private static LingarrDbContext BuildContext()
-    {
-        var options = new DbContextOptionsBuilder<LingarrDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .Options;
-        return new LingarrDbContext(options);
-    }
-
-    private static BlockedMediaService BuildBlockedMediaService(LingarrDbContext context)
-    {
-        var settings = new Mock<ISettingService>();
-        settings
-            .Setup(service => service.GetSetting(SettingKeys.SubtitleExtraction.OcrMinQualityScore))
-            .ReturnsAsync("80");
-        return new BlockedMediaService(context, settings.Object, Mock.Of<IMediaStateService>());
-    }
-
-    private static MediaService BuildService(LingarrDbContext context)
-    {
-        var subtitles = new Mock<ISubtitleService>();
-        subtitles
-            .Setup(service => service.GetAllSubtitles(It.IsAny<string>()))
-            .ReturnsAsync(new List<Lingarr.Server.Models.FileSystem.Subtitles>());
-
-        return new MediaService(
-            context,
-            subtitles.Object,
-            Mock.Of<ISonarrService>(),
-            Mock.Of<IShowSyncService>(),
-            Mock.Of<IRadarrService>(),
-            Mock.Of<IMovieSyncService>(),
-            Mock.Of<IMediaSubtitleProcessor>(),
-            Mock.Of<IInstanceConfigService>(),
-            NullLogger<MediaService>.Instance);
     }
 }

@@ -69,9 +69,12 @@ export interface IMediaService {
         pageNumber: number,
         searchQuery: string,
         orderBy: string,
-        ascending: boolean
+        ascending: boolean,
+        group?: LibraryFilterKey,
+        pageSize?: number
     ): Promise<T>
     show<T>(id: number): Promise<T>
+    showCounts(): Promise<ILibraryCounts>
     exclude<T>(mediaType: MediaType, id: number): Promise<T>
     threshold<T>(mediaType: MediaType, id: number, hours: string): Promise<T>
     priority<T>(mediaType: MediaType, id: number): Promise<T>

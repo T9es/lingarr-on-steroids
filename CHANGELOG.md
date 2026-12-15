@@ -22,6 +22,14 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
   makes a healthy library look broken. The status badge and subtitle pills use them everywhere.
 - Posters come from the Radarr or Sonarr a title was synced from, in a small size, and are cached by
   the browser for a day. The picture proxy only serves files under `MediaCover`.
+- **TV Shows** get the same page: posters, filter chips with counts, and a side panel with the
+  seasons and episodes instead of nested tables. A show has no state of its own, so it takes the
+  state of its most urgent episode (failed, OCR blocked, needs re-check, translating, to translate,
+  waiting for a source, translated), and every show is under exactly one chip. Each row says how
+  many episodes are translated. The show list no longer sends every picture's show again: a page of
+  24 shows is 13 KB instead of 350 KB.
+- The page counter reads "page 1 of 3 · 52 items", and the sort button and the subtitle menu use
+  translated text instead of English.
 - **API Usage** on the dashboard shows the last seven days as one summary line, a bar per day with
   failures in red, and a line per provider. It counts today, which the old chart left out, no longer
   calls a week a month, and shows 0% rather than 100% when nothing succeeded. The response of

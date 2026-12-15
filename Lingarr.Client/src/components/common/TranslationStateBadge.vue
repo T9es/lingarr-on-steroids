@@ -2,6 +2,8 @@
     <span
         :class="TONE_CLASSES[presentation.tone]"
         :title="tooltip"
+        :role="showLabel ? undefined : 'img'"
+        :aria-label="showLabel ? undefined : label"
         class="inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium whitespace-nowrap">
         <component
             :is="presentation.icon"

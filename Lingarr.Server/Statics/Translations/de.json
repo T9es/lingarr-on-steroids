@@ -1308,7 +1308,8 @@
     "empty": {
       "noMovies": "Noch keine Filme. Sie erscheinen hier, sobald Radarr synchronisiert wurde.",
       "noMatch": "Keine passenden Filme.",
-      "clear": "Filter zurücksetzen"
+      "clear": "Filter zurücksetzen",
+      "noShows": "Noch keine Serien. Sie erscheinen hier, sobald Sonarr synchronisiert wurde."
     },
     "row": {
       "open": "Details zu {title} öffnen",
@@ -1323,7 +1324,8 @@
       "mixed": "Gemischt"
     },
     "action": {
-      "retry": "Erneut versuchen"
+      "retry": "Erneut versuchen",
+      "translate": "Übersetzen"
     },
     "detail": {
       "close": "Schließen",
@@ -1336,12 +1338,26 @@
       "priorityHint": "Diesen Film vor den anderen in der Warteschlange übersetzen.",
       "delayHint": "So viele Stunden nach dem Auftauchen der Datei warten, bevor übersetzt wird.",
       "forced": "Erzwungen",
-      "default": "Standardspur"
+      "default": "Standardspur",
+      "showMore": "+{count} weitere",
+      "showFewer": "Weniger zeigen"
     },
     "result": {
       "failed": "Das hat nicht funktioniert. Die Details stehen in den Logs.",
       "repairsQueued": "{count} Reparatur-Übersetzung(en) in Warteschlange",
       "integrityOk": "Integritätsprüfung bestanden. Nichts zu reparieren."
+    },
+    "show": {
+      "noEpisodes": "Noch keine Episoden",
+      "allTranslated": "Alle {count} Episoden übersetzt",
+      "progress": "{translated} von {total} Episoden übersetzt",
+      "episodes": "{count} Episoden",
+      "seasons": "Staffeln",
+      "loadingSeasons": "Staffeln werden gelesen …",
+      "rules": "Regeln für diese Serie",
+      "excludeHint": "Diese Serie von der automatischen Übersetzung ausnehmen.",
+      "priorityHint": "Diese Serie vor den anderen in der Warteschlange übersetzen.",
+      "delayHint": "So viele Stunden nach dem Auftauchen einer Episode warten, bevor übersetzt wird."
     }
   }
 }

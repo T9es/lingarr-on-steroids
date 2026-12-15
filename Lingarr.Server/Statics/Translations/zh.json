@@ -1308,7 +1308,8 @@
     "empty": {
       "noMovies": "还没有电影。Radarr 同步后会显示在这里。",
       "noMatch": "没有匹配的电影。",
-      "clear": "清除筛选"
+      "clear": "清除筛选",
+      "noShows": "还没有剧集。Sonarr 同步后会显示在这里。"
     },
     "row": {
       "open": "打开 {title} 的详情",
@@ -1323,7 +1324,8 @@
       "mixed": "混合"
     },
     "action": {
-      "retry": "重试"
+      "retry": "重试",
+      "translate": "翻译"
     },
     "detail": {
       "close": "关闭",
@@ -1336,12 +1338,26 @@
       "priorityHint": "在队列中优先翻译这部电影。",
       "delayHint": "文件出现后等待这么多小时再翻译。",
       "forced": "强制",
-      "default": "默认轨道"
+      "default": "默认轨道",
+      "showMore": "另外 {count} 个",
+      "showFewer": "收起"
     },
     "result": {
       "failed": "操作失败，详情见日志。",
       "repairsQueued": "{count} 个修复翻译已排队",
       "integrityOk": "完整性检查通过，无需修复。"
+    },
+    "show": {
+      "noEpisodes": "还没有剧集",
+      "allTranslated": "全部 {count} 集已翻译",
+      "progress": "已翻译 {translated} / {total} 集",
+      "episodes": "{count} 集",
+      "seasons": "季",
+      "loadingSeasons": "正在读取各季…",
+      "rules": "此剧集的规则",
+      "excludeHint": "不对这部剧集进行自动翻译。",
+      "priorityHint": "在队列中优先翻译这部剧集。",
+      "delayHint": "剧集出现后等待这么多小时再翻译。"
     }
   }
 }

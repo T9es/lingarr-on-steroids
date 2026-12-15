@@ -81,24 +81,37 @@ public class MediaController : ControllerBase
     /// <param name="searchQuery">An optional search query to filter shows by title or other attributes.</param>
     /// <param name="orderBy">An optional parameter specifying the field to sort by (e.g., "Title", "DateAdded").</param>
     /// <param name="ascending">A boolean indicating whether to sort in ascending order (default is true).</param>
-    /// <param name="pageSize">The number of shows to return per page (default is 20).</param>
+    /// <param name="pageSize">The number of shows to return per page (default is 20, at most 100).</param>
     /// <param name="pageNumber">The page number to retrieve (default is 1).</param>
+    /// <param name="filter">The group of shows to narrow the list to (default is all of them).</param>
     /// <returns>Returns an HTTP 200 OK response with a paginated list of shows.</returns>
     [HttpGet("shows")]
-    public async Task<ActionResult<PagedResult<Show>>> GetShows(
+    public async Task<ActionResult<PagedResult<ShowResponse>>> GetShows(
         string? searchQuery,
         string? orderBy,
         bool ascending = true,
         int pageSize = 20,
-        int pageNumber = 1)
+        int pageNumber = 1,
+        LibraryFilter filter = LibraryFilter.All)
     {
         var value = await _mediaService.GetShows(
             searchQuery,
             orderBy,
             ascending,
-            pageNumber,
-            pageSize);
+            Math.Max(pageNumber, 1),
+            Math.Clamp(pageSize, 1, MaximumPageSize),
+            filter);
         return Ok(value);
+    }
+
+    /// <summary>
+    /// Counts the shows in each library filter group.
+    /// </summary>
+    /// <returns>Returns an HTTP 200 OK response with the size of every group.</returns>
+    [HttpGet("shows/counts")]
+    public async Task<ActionResult<LibraryCounts>> GetShowCounts()
+    {
+        return Ok(await _mediaService.GetShowCounts());
     }
 
     /// <summary>
@@ -106,8 +119,8 @@ public class MediaController : ControllerBase
     /// </summary>
     /// <param name="id">The unique identifier of the show.</param>
     /// <returns>Returns an HTTP 200 OK response with the show if found, or 404 Not Found.</returns>
-    [HttpGet("shows/{id}")]
-    public async Task<ActionResult<Show>> GetShow(int id)
+    [HttpGet("shows/{id:int}")]
+    public async Task<ActionResult<ShowDetailResponse>> GetShow(int id)
     {
         var value = await _mediaService.GetShow(id);
         if (value == null)

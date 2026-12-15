@@ -6,18 +6,39 @@ interface IBaseEntity {
     updatedAt: Date
 }
 
-export interface IShow extends IBaseEntity {
+/** What a library row, card and group need from a movie or a show. */
+export interface ILibraryItem {
+    id: number
+    title: string
+    path: string
+    images: IImage[]
+    sourceInstanceId?: string | null
+    translationState?: TranslationStateValue
+}
+
+/** A show as the library list shows it. Its state is rolled up from its episodes. */
+export interface IShow {
+    id: number
     sonarrId: number
     title: string
     path: string
     dateAdded?: Date | null
     images: IImage[]
-    seasons: ISeason[]
     excludeFromTranslation: string
     translationAgeThreshold: string
     isPriority: boolean
     priorityDate?: Date | null
     sourceInstanceId?: string | null
+    /** The state of the show's most urgent episode. */
+    translationState: TranslationStateType
+    /** Episodes that can be translated, which leaves out excluded ones. */
+    episodeCount: number
+    translatedCount: number
+}
+
+/** One show with its seasons and episodes, for the panel that opens from the list. */
+export interface IShowDetail extends IShow {
+    seasons: ISeason[]
 }
 
 export interface IEmbeddedSubtitle {
@@ -174,26 +195,26 @@ export interface IImage {
     movie?: IMovie | null
 }
 
-export interface ISeason extends IBaseEntity {
+export interface ISeason {
+    id: number
     seasonNumber: number
-    path: string
-    episodes: IEpisode[]
-    showId: number
-    show: IShow
+    path?: string | null
     excludeFromTranslation: string
+    translationState: TranslationStateType
+    episodeCount: number
+    translatedCount: number
+    episodes: IEpisode[]
 }
 
-export interface IEpisode extends IBaseEntity {
-    sonarrId: number
+export interface IEpisode {
+    id: number
     episodeNumber: number
     title: string
     fileName?: string | null
     path?: string | null
-    seasonId: number
-    season: ISeason
     excludeFromTranslation: string
+    translationState: TranslationStateType
     embeddedSubtitles?: IEmbeddedSubtitle[]
-    translationState?: TranslationStateType
 }
 
 export interface IPagedResult<T> {

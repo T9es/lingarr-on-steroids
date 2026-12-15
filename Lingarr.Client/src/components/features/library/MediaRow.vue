@@ -8,15 +8,15 @@
             :aria-label="translate('library.row.open').format({ title: fullTitle })"
             @click="$emit('open')">
             <MediaPoster
-                kind="movie"
-                :images="movie.images"
-                :title="movie.title"
-                :instance-id="movie.sourceInstanceId"
+                :kind="kind"
+                :images="item.images"
+                :title="item.title"
+                :instance-id="item.sourceInstanceId"
                 sizes="40px"
                 class="h-[3.75rem] w-10 shrink-0 rounded" />
             <div class="min-w-0 flex-1 md:flex md:items-center md:gap-4">
                 <div class="flex min-w-0 items-baseline gap-2 md:flex-1">
-                    <span class="truncate font-medium">{{ movie.title }}</span>
+                    <span class="truncate font-medium">{{ item.title }}</span>
                     <span v-if="year" class="text-secondary-content shrink-0 text-sm">
                         {{ year }}
                     </span>
@@ -26,9 +26,10 @@
                         {{ instanceLabel }}
                     </span>
                 </div>
-                <div class="mt-1 flex min-w-0 items-center gap-2 md:mt-0 md:w-80 md:shrink-0">
+                <div
+                    class="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 md:mt-0 md:w-80 md:shrink-0 md:flex-nowrap">
                     <TranslationStateBadge :state="state" show-label class="shrink-0" />
-                    <span class="text-secondary-content truncate text-sm">{{ summary }}</span>
+                    <span class="text-secondary-content text-sm md:truncate">{{ summary }}</span>
                 </div>
             </div>
         </button>
@@ -38,7 +39,7 @@
                 v-if="canTranslate"
                 type="button"
                 :disabled="busy"
-                :aria-label="`${actionLabel}: ${movie.title}`"
+                :aria-label="`${actionLabel}: ${item.title}`"
                 :title="actionLabel"
                 class="border-accent bg-accent/20 text-primary-content hover:bg-accent/35 focus-visible:ring-accent inline-flex shrink-0 cursor-pointer items-center rounded-md border px-2 py-1 text-sm focus-visible:ring-2 focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-60 sm:px-3"
                 @click="$emit('translate')">
@@ -54,9 +55,9 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { IMovie, normalizeTranslationState, TRANSLATION_STATE } from '@/ts'
+import { ILibraryItem, normalizeTranslationState, TRANSLATION_STATE } from '@/ts'
 import { useI18n } from '@/plugins/i18n'
-import { titleWithYear, yearFromPath } from '@/utils/library'
+import { PosterKind, titleWithYear, yearFromPath } from '@/utils/library'
 import TranslationStateBadge from '@/components/common/TranslationStateBadge.vue'
 import LanguageIcon from '@/components/icons/LanguageIcon.vue'
 import LoaderCircleIcon from '@/components/icons/LoaderCircleIcon.vue'
@@ -65,8 +66,11 @@ import CaretRightIcon from '@/components/icons/CaretRightIcon.vue'
 import MediaPoster from '@/components/features/library/MediaPoster.vue'
 
 const props = defineProps<{
-    movie: IMovie
-    /** Names the Radarr instance when more than one is set up. */
+    kind: PosterKind
+    item: ILibraryItem
+    /** What is known besides its state, such as its languages or how far it has got. */
+    summary: string
+    /** Names the Radarr or Sonarr instance when more than one is set up. */
     instanceLabel?: string
     nested?: boolean
     busy?: boolean
@@ -75,9 +79,9 @@ defineEmits<{ (e: 'open'): void; (e: 'translate'): void }>()
 
 const { translate } = useI18n()
 
-const state = computed(() => normalizeTranslationState(props.movie.translationState))
-const year = computed(() => yearFromPath(props.movie.path))
-const fullTitle = computed(() => titleWithYear(props.movie.title, props.movie.path))
+const state = computed(() => normalizeTranslationState(props.item.translationState))
+const year = computed(() => yearFromPath(props.item.path))
+const fullTitle = computed(() => titleWithYear(props.item.title, props.item.path))
 
 // Only where a translation can start: nothing to do when done, and no source to translate from
 // while waiting for one.
@@ -91,20 +95,6 @@ const canTranslate = computed(() => TRANSLATABLE_STATES.includes(state.value))
 const actionLabel = computed(() =>
     state.value === TRANSLATION_STATE.FAILED
         ? translate('library.action.retry')
-        : translate('movies.translateNow')
+        : translate('library.action.translate')
 )
-
-const summary = computed(() => {
-    if (String(props.movie.excludeFromTranslation) === 'true') {
-        return translate('library.row.excluded')
-    }
-    const languages = [
-        ...new Set(
-            (props.movie.subtitles ?? []).map(
-                (subtitle) => subtitle.language.toUpperCase() || translate('common.unknownLanguage')
-            )
-        )
-    ]
-    return languages.length > 0 ? languages.join(' · ') : translate('library.row.noSubtitles')
-})
 </script>

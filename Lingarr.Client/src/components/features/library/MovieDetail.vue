@@ -80,7 +80,11 @@
                 <p v-if="!hasSubtitles && !loadingEmbedded" class="text-secondary-content text-sm">
                     {{ translate('library.detail.noSubtitles') }}
                 </p>
-                <MovieSubtitleBadges :movie="movie" :embedded="embedded" />
+                <SubtitleBadges
+                    :media="movie"
+                    :media-type="MEDIA_TYPE.MOVIE"
+                    :subtitles="movie.subtitles ?? []"
+                    :embedded="embedded" />
                 <p v-if="loadingEmbedded" class="text-secondary-content mt-2 text-xs">
                     {{ translate('library.detail.loadingTracks') }}
                 </p>
@@ -124,14 +128,14 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { IEmbeddedSubtitle, IMovie } from '@/ts'
+import { IEmbeddedSubtitle, IMovie, MEDIA_TYPE } from '@/ts'
 import { useI18n } from '@/plugins/i18n'
 import { useMovieStore } from '@/store/movie'
 import { useInstanceStore } from '@/store/instance'
 import services from '@/services'
 import { yearFromPath } from '@/utils/library'
 import { stateHintKey } from '@/utils/translationState'
-import type useMovieActions from '@/composables/useMovieActions'
+import type { MediaActions } from '@/composables/useMediaActions'
 import InputComponent from '@/components/common/InputComponent.vue'
 import SettingRow from '@/components/common/SettingRow.vue'
 import ToggleButton from '@/components/common/ToggleButton.vue'
@@ -142,13 +146,13 @@ import LoaderCircleIcon from '@/components/icons/LoaderCircleIcon.vue'
 import ReloadIcon from '@/components/icons/ReloadIcon.vue'
 import LibraryDrawer from '@/components/features/library/LibraryDrawer.vue'
 import MediaPoster from '@/components/features/library/MediaPoster.vue'
-import MovieSubtitleBadges from '@/components/features/library/MovieSubtitleBadges.vue'
+import SubtitleBadges from '@/components/features/library/SubtitleBadges.vue'
 
 const props = defineProps<{
     movie: IMovie | null
     /** Names the Radarr instance when more than one is set up. */
     instanceName?: string
-    actions: ReturnType<typeof useMovieActions>
+    actions: MediaActions
 }>()
 defineEmits<{ (e: 'close'): void }>()
 
@@ -171,7 +175,7 @@ const stateExplanation = computed(() =>
 
 const outcome = computed(() => {
     const result = props.actions.result.value
-    return result && result.movieId === props.movie?.id ? result : null
+    return result && result.mediaId === props.movie?.id ? result : null
 })
 
 // The embedded tracks are read from the video file, so they are fetched when a movie is opened

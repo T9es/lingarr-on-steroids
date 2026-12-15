@@ -5,7 +5,7 @@
             <span class="font-bold">{{ modelValue.pageNumber }}</span>
             {{ translate('common.of') }}
             <span class="font-bold">{{ numberOfPages }}</span>
-            {{ translate('common.of') }}
+            <span aria-hidden="true">·</span>
             <span class="font-bold">{{ totalCount }}</span>
             {{ translate('common.items') }}
         </div>

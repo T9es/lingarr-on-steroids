@@ -12,7 +12,8 @@
                     aria-modal="true"
                     :aria-label="label"
                     tabindex="-1"
-                    class="drawer-panel bg-primary text-primary-content border-field relative flex h-full w-full max-w-lg flex-col overflow-hidden border-l shadow-2xl outline-hidden">
+                    :class="wide ? 'max-w-2xl' : 'max-w-lg'"
+                    class="drawer-panel bg-primary text-primary-content border-field relative flex h-full w-full flex-col overflow-hidden border-l shadow-2xl outline-hidden">
                     <header
                         class="border-field flex items-center justify-between border-b px-4 py-3">
                         <h2 class="min-w-0 truncate text-base font-semibold">
@@ -40,7 +41,7 @@ import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from '@/plugins/i18n'
 import TimesIcon from '@/components/icons/TimesIcon.vue'
 
-const props = defineProps<{ isOpen: boolean; label: string }>()
+const props = defineProps<{ isOpen: boolean; label: string; wide?: boolean }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
 
 const { translate } = useI18n()

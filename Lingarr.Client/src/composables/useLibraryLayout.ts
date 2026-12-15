@@ -3,6 +3,9 @@ import { useLocalStorage } from '@/composables/useLocalStorage'
 
 export type LibraryLayout = 'list' | 'grid'
 
+/** A poster grid fits more on a page than rows do. */
+export const LIBRARY_PAGE_SIZE: Record<LibraryLayout, number> = { list: 24, grid: 36 }
+
 /** Whether a library page shows rows or a grid of posters. The choice is kept per kind of media. */
 export default function useLibraryLayout(kind: 'Movie' | 'Show') {
     const storage = useLocalStorage()
