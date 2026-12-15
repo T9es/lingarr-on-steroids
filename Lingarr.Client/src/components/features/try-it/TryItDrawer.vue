@@ -1,9 +1,8 @@
 <template>
     <Teleport to="body">
-        <!-- A stray click beside the panel must not end a run. -->
         <div
             class="fixed inset-0 z-40 flex justify-end bg-black/50"
-            @click.self="running || emit('close')">
+            @click.self="closeUnlessRunning">
             <aside
                 ref="panel"
                 role="dialog"
@@ -11,7 +10,7 @@
                 aria-labelledby="try-it-title"
                 tabindex="-1"
                 class="bg-primary border-secondary flex h-full w-full max-w-3xl flex-col border-l outline-hidden"
-                @keydown.esc="emit('close')">
+                @keydown.esc="closeUnlessRunning">
                 <header
                     class="border-secondary flex items-start justify-between gap-4 border-b p-4">
                     <div>
@@ -213,6 +212,11 @@ watch(choice, (picked) => {
         sourceLanguage.value = code
     }
 })
+
+/** A stray click or key press must not end a run. The Close button still does. */
+const closeUnlessRunning = () => {
+    if (!running.value) emit('close')
+}
 
 const choosePositions = (selected: number[]) => {
     positions.value = selected

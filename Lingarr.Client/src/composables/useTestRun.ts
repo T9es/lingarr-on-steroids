@@ -62,6 +62,7 @@ export const useTestRun = (onFinished: () => void) => {
         logs.value = []
         result.value = null
         error.value = null
+        let answered = false
         try {
             const response = await fetch('/api/test-translation/start', {
                 method: 'POST',
@@ -91,9 +92,12 @@ export const useTestRun = (onFinished: () => void) => {
                         // One unreadable log line must not end the run.
                         continue
                     }
+                    answered ||= data.type === 'result'
                     await handle(data)
                 }
             }
+            // The stream can close without saying how the run went.
+            if (!answered) error.value = ''
         } catch (failure) {
             error.value = failure instanceof Error ? failure.message : ''
         } finally {
