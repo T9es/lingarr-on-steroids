@@ -14,8 +14,6 @@
     "tasks": "Zadania",
     "logs": "Dzienniki",
     "help": "Pomoc",
-    "onboarding": "Asystent konfiguracji",
-    "about": "O Lingarr",
     "upload": "Przesyłanie"
   },
   "embedded": {
@@ -1058,23 +1056,48 @@
     }
   },
   "help": {
-    "onboarding": {
-      "title": "Asystent wdrożenia",
-      "description": "Kreator wdrożenia pomaga skonfigurować Lingarr po raz pierwszy. Poprowadzi Cię przez połączenie Radarr/Sonarr, wybór usługi tłumaczenia i wybór języków.",
-      "completed": "Wdrożenie zostało wcześniej ukończone.",
-      "skipped": "Wdrożenie zostało wcześniej pominięte.",
-      "startButton": "Uruchom kreatora wdrożenia"
+    "setup": {
+      "label": "Konfiguracja",
+      "run": "Uruchom konfigurację ponownie",
+      "completed": "Ukończona. Ponowne uruchomienie zaczyna od obecnych ustawień.",
+      "skipped": "Pominięta. Możesz uruchomić ją w dowolnej chwili.",
+      "pending": "Jeszcze nieukończona."
     },
-    "about": {
-      "title": "O Lingarr",
-      "description": "Lingarr on Steroids to wyspecjalizowany fork Lingarr przebudowany pod kątem zwiększonej niezawodności, wydajności i opłacalnego wykorzystania AI w procesach tłumaczenia napisów.",
-      "version": "Wersja:",
-      "viewOnGithub": "Zobacz na GitHub",
-      "loadingDocs": "Ładowanie dokumentacji...",
-      "failedToLoad": "Nie udało się załadować dokumentacji: ",
-      "checkUpdates": "Sprawdź aktualizacje",
-      "devBuild": "Build Dev",
-      "updateAvailable": "Dostępna aktualizacja"
+    "problems": {
+      "title": "Gdy coś nie działa",
+      "missing": {
+        "question": "Brakuje filmu lub odcinka",
+        "answer": "Sprawdź, czy Radarr lub Sonarr jest połączony i zsynchronizowany. Lingarr pokazuje tylko filmy, które mają plik."
+      },
+      "folders": {
+        "question": "Lingarr nie może otworzyć folderu lub w nim zapisać",
+        "answer": "Radarr i Sonarr często widzą pliki pod inną ścieżką niż Lingarr. Zmapuj jedną na drugą. Jeśli folder się otwiera, ale nic nie można zapisać, sprawdź uprawnienia."
+      },
+      "nothing": {
+        "question": "Nic się nie tłumaczy",
+        "answer": "Włącz automatyzację w Zadaniach albo wybierz tłumaczenie przy filmie lub odcinku. Filmy, które już mają twój język, są pomijane."
+      },
+      "failing": {
+        "question": "Tłumaczenia się nie udają",
+        "answer": "Logi pokazują, co odpowiedział tłumacz. Potem sprawdź klucz, adres i model w Usługach."
+      },
+      "wrong": {
+        "question": "Tłumaczenie jest błędne lub niepełne",
+        "answer": "Sprawdzenie biblioteki pokazuje wadliwe tłumaczenia. Każde można przetłumaczyć ponownie, także z innego źródła."
+      }
+    },
+    "install": {
+      "title": "Ta instalacja",
+      "version": "Wersja",
+      "latest": "Najnowsze wydanie",
+      "commit": "Commit",
+      "branch": "Gałąź",
+      "commitsPast": "commity po {tag}: {count}",
+      "upToDate": "Aktualna.",
+      "ahead": "Nowsza niż najnowsze wydanie.",
+      "available": "Dostępna jest nowsza wersja.",
+      "check": "Sprawdź aktualizacje",
+      "documentation": "Dokumentacja"
     }
   },
   "services": {

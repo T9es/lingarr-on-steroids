@@ -14,8 +14,6 @@
     "tasks": "Tasks",
     "logs": "Logs",
     "help": "Help",
-    "onboarding": "Onboarding Assistant",
-    "about": "About Lingarr",
     "upload": "Upload"
   },
   "embedded": {
@@ -1060,23 +1058,48 @@
     }
   },
   "help": {
-    "onboarding": {
-      "title": "Onboarding Assistant",
-      "description": "The onboarding wizard helps you configure Lingarr for the first time. It will guide you through connecting Radarr/Sonarr, selecting a translation service, and choosing your languages.",
-      "completed": "Onboarding was completed previously.",
-      "skipped": "Onboarding was skipped previously.",
-      "startButton": "Start Onboarding Wizard"
+    "setup": {
+      "label": "Setup",
+      "run": "Run setup again",
+      "completed": "Completed. Running it again starts from your current settings.",
+      "skipped": "Skipped. You can run it at any time.",
+      "pending": "Not finished yet."
     },
-    "about": {
-      "title": "About Lingarr",
-      "description": "Lingarr on Steroids is a specialized fork of Lingarr re-engineered for enhanced reliability, performance, and cost-effective AI usage in subtitle translation workflows.",
-      "version": "Version:",
-      "viewOnGithub": "View on GitHub",
-      "loadingDocs": "Loading documentation...",
-      "failedToLoad": "Failed to load documentation: ",
-      "checkUpdates": "Check for Updates",
-      "devBuild": "Dev Build",
-      "updateAvailable": "Update Available"
+    "problems": {
+      "title": "When something is wrong",
+      "missing": {
+        "question": "A movie or episode is missing",
+        "answer": "Check that Radarr or Sonarr is connected and has synced. Lingarr only lists videos that have a file."
+      },
+      "folders": {
+        "question": "Lingarr cannot open or write a folder",
+        "answer": "Radarr and Sonarr often see your files under a different path than Lingarr does. Map one to the other. If the folder opens but nothing can be saved, check its permissions."
+      },
+      "nothing": {
+        "question": "Nothing gets translated",
+        "answer": "Turn on automation under Tasks, or press translate on a movie or episode. A video that already has your language is skipped."
+      },
+      "failing": {
+        "question": "Translations fail",
+        "answer": "The logs say what the translator answered. Then check the key, address and model under Services."
+      },
+      "wrong": {
+        "question": "A translation is wrong or incomplete",
+        "answer": "Check my library lists broken translations. Each one can be translated again, or from another source."
+      }
+    },
+    "install": {
+      "title": "This installation",
+      "version": "Version",
+      "latest": "Latest release",
+      "commit": "Commit",
+      "branch": "Branch",
+      "commitsPast": "{count} commits past {tag}",
+      "upToDate": "Up to date.",
+      "ahead": "Ahead of the latest release.",
+      "available": "A newer version is available.",
+      "check": "Check for updates",
+      "documentation": "Documentation"
     }
   },
   "services": {

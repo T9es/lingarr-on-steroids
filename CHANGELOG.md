@@ -11,6 +11,9 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
 ### Changed
 
+- **Help** is one page: answers to the common problems with a link to the right setting, a button to
+  run setup again, and the version details. It is translated into all seven languages. The full
+  documentation now opens on GitHub instead of being copied into the app.
 - **Setup** is eight steps that check as they go: connections are tested without saving, a new
   **Check your files** step finds folders Lingarr cannot open or write and maps the path for you, the
   translator gets a test line, and the last step summarises what still needs attention. It also covers

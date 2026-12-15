@@ -14,8 +14,6 @@
     "tasks": "Tareas",
     "logs": "Registros",
     "help": "Ayuda",
-    "onboarding": "Asistente de configuración",
-    "about": "Acerca de Lingarr",
     "upload": "Subir"
   },
   "embedded": {
@@ -1058,23 +1056,48 @@
     }
   },
   "help": {
-    "onboarding": {
-      "title": "Asistente de incorporación",
-      "description": "El asistente de incorporación te ayuda a configurar Lingarr por primera vez. Te guiará a través de conectar Radarr/Sonarr, seleccionar un servicio de traducción y elegir tus idiomas.",
-      "completed": "La incorporación se completó anteriormente.",
-      "skipped": "La incorporación se saltó anteriormente.",
-      "startButton": "Iniciar asistente de incorporación"
+    "setup": {
+      "label": "Configuración inicial",
+      "run": "Repetir la configuración",
+      "completed": "Completada. Al repetirla se parte de tus ajustes actuales.",
+      "skipped": "Omitida. Puedes ejecutarla en cualquier momento.",
+      "pending": "Aún sin terminar."
     },
-    "about": {
-      "title": "Acerca de Lingarr",
-      "description": "Lingarr on Steroids es un fork especializado de Lingarr rediseñado para mayor confiabilidad, rendimiento y uso de IA rentable en flujos de trabajo de traducción de subtítulos.",
-      "version": "Versión:",
-      "viewOnGithub": "Ver en GitHub",
-      "loadingDocs": "Cargando documentación...",
-      "failedToLoad": "Error al cargar la documentación: ",
-      "checkUpdates": "Buscar actualizaciones",
-      "devBuild": "Versión de desarrollo",
-      "updateAvailable": "Actualización disponible"
+    "problems": {
+      "title": "Cuando algo falla",
+      "missing": {
+        "question": "Falta una película o un episodio",
+        "answer": "Comprueba que Radarr o Sonarr esté conectado y sincronizado. Lingarr solo muestra vídeos con archivo."
+      },
+      "folders": {
+        "question": "Lingarr no puede abrir o escribir en una carpeta",
+        "answer": "Radarr y Sonarr suelen ver tus archivos con una ruta distinta a la de Lingarr. Asigna una a la otra. Si la carpeta se abre pero no se puede guardar, revisa sus permisos."
+      },
+      "nothing": {
+        "question": "No se traduce nada",
+        "answer": "Activa la automatización en Tareas o pulsa traducir en una película o episodio. Se omiten los vídeos que ya tienen tu idioma."
+      },
+      "failing": {
+        "question": "Las traducciones fallan",
+        "answer": "Los registros dicen qué respondió el traductor. Después revisa la clave, la dirección y el modelo en Servicios."
+      },
+      "wrong": {
+        "question": "Una traducción está mal o incompleta",
+        "answer": "La revisión de la biblioteca muestra las traducciones rotas. Cada una se puede repetir o hacer desde otra fuente."
+      }
+    },
+    "install": {
+      "title": "Esta instalación",
+      "version": "Versión",
+      "latest": "Última publicación",
+      "commit": "Commit",
+      "branch": "Rama",
+      "commitsPast": "{count} commits posteriores a {tag}",
+      "upToDate": "Al día.",
+      "ahead": "Por delante de la última publicación.",
+      "available": "Hay una versión más reciente.",
+      "check": "Buscar actualizaciones",
+      "documentation": "Documentación"
     }
   },
   "services": {

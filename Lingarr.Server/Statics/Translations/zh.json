@@ -14,8 +14,6 @@
     "tasks": "任务",
     "logs": "日志",
     "help": "帮助",
-    "onboarding": "设置向导",
-    "about": "关于 Lingarr",
     "upload": "上传"
   },
   "embedded": {
@@ -1058,23 +1056,48 @@
     }
   },
   "help": {
-    "onboarding": {
-      "title": "入门助手",
-      "description": "入门向导帮助您首次配置 Lingarr。它将指导您连接 Radarr/Sonarr、选择翻译服务以及选择您的语言。",
-      "completed": "之前已完成入门。",
-      "skipped": "之前已跳过入门。",
-      "startButton": "启动入门向导"
+    "setup": {
+      "label": "初始设置",
+      "run": "重新运行设置",
+      "completed": "已完成。重新运行时会从当前设置开始。",
+      "skipped": "已跳过。可随时运行。",
+      "pending": "尚未完成。"
     },
-    "about": {
-      "title": "关于 Lingarr",
-      "description": "Lingarr on Steroids 是 Lingarr 的专业分支，经过重新设计，提高了可靠性、性能和字幕翻译工作流程中的成本效益 AI 使用。",
-      "version": "版本：",
-      "viewOnGithub": "在 GitHub 上查看",
-      "loadingDocs": "正在加载文档...",
-      "failedToLoad": "加载文档失败：",
-      "checkUpdates": "检查更新",
-      "devBuild": "开发版",
-      "updateAvailable": "有可用更新"
+    "problems": {
+      "title": "遇到问题时",
+      "missing": {
+        "question": "缺少某部电影或某一集",
+        "answer": "请确认 Radarr 或 Sonarr 已连接并完成同步。Lingarr 只列出有文件的视频。"
+      },
+      "folders": {
+        "question": "Lingarr 无法打开或写入某个文件夹",
+        "answer": "Radarr 和 Sonarr 看到的文件路径常与 Lingarr 不同，请建立两者的映射。如果文件夹能打开但无法保存，请检查权限。"
+      },
+      "nothing": {
+        "question": "没有任何内容被翻译",
+        "answer": "请在“任务”中开启自动化，或在电影或剧集上点击翻译。已有目标语言的视频会被跳过。"
+      },
+      "failing": {
+        "question": "翻译失败",
+        "answer": "日志会显示翻译服务的回复。然后在“服务”中检查密钥、地址和模型。"
+      },
+      "wrong": {
+        "question": "某个译文错误或不完整",
+        "answer": "“检查我的媒体库”会列出有问题的译文。每一条都可以重新翻译，或换一个来源。"
+      }
+    },
+    "install": {
+      "title": "当前安装",
+      "version": "版本",
+      "latest": "最新发行版",
+      "commit": "提交",
+      "branch": "分支",
+      "commitsPast": "比 {tag} 多 {count} 次提交",
+      "upToDate": "已是最新。",
+      "ahead": "版本领先于最新发行版。",
+      "available": "有新版本可用。",
+      "check": "检查更新",
+      "documentation": "文档"
     }
   },
   "services": {
