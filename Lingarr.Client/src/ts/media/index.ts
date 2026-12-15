@@ -300,6 +300,30 @@ export enum TRANSLATION_ACTIONS {
     RETRY
 }
 
+/**
+ * The groups a library list can be narrowed to. The server decides which translation states
+ * each one stands for, so the library and the Translations page count the same items.
+ */
+export const LIBRARY_FILTER = {
+    ALL: 'All',
+    TRANSLATED: 'Translated',
+    TO_TRANSLATE: 'ToTranslate',
+    WAITING_FOR_SOURCE: 'WaitingForSource',
+    NEEDS_ATTENTION: 'NeedsAttention',
+    EXCLUDED: 'Excluded'
+} as const
+
+export type LibraryFilterKey = (typeof LIBRARY_FILTER)[keyof typeof LIBRARY_FILTER]
+
+export interface ILibraryCounts {
+    all: number
+    translated: number
+    toTranslate: number
+    waitingForSource: number
+    needsAttention: number
+    excluded: number
+}
+
 export const TRANSLATION_STATE = {
     UNKNOWN: 0,
     NOT_APPLICABLE: 1,
@@ -341,9 +365,7 @@ const TRANSLATION_STATE_BY_NAME: Record<string, TranslationStateType> = {
  * Normalizes a translation state that may be a numeric enum value or the enum
  * name string emitted by the backend's JsonStringEnumConverter.
  */
-export const normalizeTranslationState = (
-    value: TranslationStateValue
-): TranslationStateType => {
+export const normalizeTranslationState = (value: TranslationStateValue): TranslationStateType => {
     if (typeof value === 'number' && Number.isFinite(value)) {
         return value as TranslationStateType
     }
@@ -360,9 +382,4 @@ export const normalizeTranslationState = (
     return TRANSLATION_STATE.UNKNOWN
 }
 
-export type BlockedMediaStateFilter =
-    | 'all'
-    | 'OcrBlocked'
-    | 'Failed'
-    | 'Stale'
-    | 'AwaitingSource'
+export type BlockedMediaStateFilter = 'all' | 'OcrBlocked' | 'Failed' | 'Stale' | 'AwaitingSource'

@@ -13,6 +13,13 @@
         --tertiary-content: #c0c8d2;
         --accent: #466e8c;
         --accent-content: #c0c8d2;
+
+        /* What a state means, whatever the theme: done, working, needs a look, failed. The accent
+           chooses and confirms, so a theme with a red accent never reads as an error. */
+        --success: #86efac;
+        --warning: #fcd34d;
+        --danger: #fca5a5;
+        --info: #93c5fd;
     }
 }
 
@@ -25,6 +32,11 @@
     --tertiary-content: #586e75;
     --accent: #268bd2;
     --accent-content: #f5efdc;
+
+    --success: #166534;
+    --warning: #92400e;
+    --danger: #b91c1c;
+    --info: #1d4ed8;
 }
 
 .solarized-dark {

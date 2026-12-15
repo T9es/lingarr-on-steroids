@@ -18,12 +18,11 @@ namespace Lingarr.Server.Services;
 /// </summary>
 public class BlockedMediaService : IBlockedMediaService
 {
+    // The same sets the library filters use, so both pages count the same items.
     private static readonly TranslationState[] BlockedStates =
     [
-        TranslationState.OcrBlocked,
-        TranslationState.Failed,
-        TranslationState.Stale,
-        TranslationState.AwaitingSource
+        ..LibraryFilters.StatesOf(LibraryFilter.NeedsAttention),
+        ..LibraryFilters.StatesOf(LibraryFilter.WaitingForSource)
     ];
 
     private const int DefaultPageSize = 50;

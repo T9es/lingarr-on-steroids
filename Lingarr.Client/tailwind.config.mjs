@@ -15,7 +15,17 @@ export default {
                 'accent-content': 'var(--accent-content)',
                 // Resting border of inputs, selects and toggles. The accent marks focus and
                 // "on", so that themes with a red accent do not make every field look invalid.
-                field: 'color-mix(in oklab, var(--secondary-content) 28%, transparent)'
+                field: 'color-mix(in oklab, var(--secondary-content) 28%, transparent)',
+                // Status colours (see style.css). The "-soft" tints are opaque on purpose: a chip
+                // keeps the same contrast whichever surface it sits on.
+                success: 'var(--success)',
+                'success-soft': 'color-mix(in srgb, var(--success) 16%, var(--primary))',
+                warning: 'var(--warning)',
+                'warning-soft': 'color-mix(in srgb, var(--warning) 16%, var(--primary))',
+                danger: 'var(--danger)',
+                'danger-soft': 'color-mix(in srgb, var(--danger) 16%, var(--primary))',
+                info: 'var(--info)',
+                'info-soft': 'color-mix(in srgb, var(--info) 16%, var(--primary))'
             },
             keyframes: {
                 loading: {

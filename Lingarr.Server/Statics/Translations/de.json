@@ -841,16 +841,16 @@
     }
   },
   "translationState": {
-    "complete": "Abgeschlossen",
+    "complete": "Übersetzt",
     "inProgress": "Übersetze",
-    "pending": "Ausstehend",
+    "pending": "Zu übersetzen",
     "paused": "Pausiert",
-    "stale": "Veraltet",
-    "unknown": "Unbekannt",
+    "stale": "Neu prüfen",
+    "unknown": "Noch nicht geprüft",
     "notApplicable": "N/A",
-    "noSuitableSubtitles": "Keine Quelle",
+    "noSuitableSubtitles": "Keine brauchbare Quelle",
     "failed": "Fehlgeschlagen",
-    "awaitingSource": "Warte auf Quelle",
+    "awaitingSource": "Warten auf eine Quelle",
     "tooltipComplete": "Alle Übersetzungen abgeschlossen",
     "tooltipInProgress": "Übersetzung läuft",
     "tooltipPending": "Warte auf Übersetzung",
@@ -861,7 +861,7 @@
     "tooltipNoSuitableSubtitles": "Keine geeigneten Untertitelspuren gefunden (alle sind unvollständig/erzwungen)",
     "tooltipFailed": "Übersetzung fehlgeschlagen. Manuelle Wiederholung erforderlich.",
     "tooltipAwaitingSource": "Warte auf Erscheinen des Quell-Untertitels",
-    "ocrPending": "OCR ausstehend",
+    "ocrPending": "OCR nötig",
     "ocrBlocked": "OCR blockiert",
     "tooltipOcrPending": "Bitmap-Untertitel benoetigen OCR, bevor die Uebersetzung starten kann.",
     "tooltipOcrBlocked": "Die OCR-Ausgabe hat die Qualitaetspruefung nicht bestanden und benoetigt manuelle Pruefung."
@@ -1289,5 +1289,59 @@
     "requestBody": "Gesendet",
     "responseBody": "Empfangen",
     "history": "Frühere Tests"
+  },
+  "library": {
+    "filter": {
+      "label": "Nach Status filtern",
+      "all": "Alle",
+      "translated": "Übersetzt",
+      "toTranslate": "Zu übersetzen",
+      "waitingForSource": "Warten auf eine Quelle",
+      "needsAttention": "Braucht Aufmerksamkeit",
+      "excluded": "Ausgeschlossen"
+    },
+    "layout": {
+      "label": "Ansicht",
+      "list": "Liste",
+      "grid": "Poster"
+    },
+    "empty": {
+      "noMovies": "Noch keine Filme. Sie erscheinen hier, sobald Radarr synchronisiert wurde.",
+      "noMatch": "Keine passenden Filme.",
+      "clear": "Filter zurücksetzen"
+    },
+    "row": {
+      "open": "Details zu {title} öffnen",
+      "noSubtitles": "Keine Untertitel",
+      "excluded": "Von der Übersetzung ausgeschlossen",
+      "copies": "{count} Kopien"
+    },
+    "group": {
+      "allTranslated": "Alle übersetzt",
+      "failed": "{count} fehlgeschlagen",
+      "pending": "{count} zu übersetzen",
+      "mixed": "Gemischt"
+    },
+    "action": {
+      "retry": "Erneut versuchen"
+    },
+    "detail": {
+      "close": "Schließen",
+      "subtitles": "Untertitel",
+      "subtitlesHint": "Wähle einen Untertitel, um ihn zu übersetzen oder, bei einer Spur im Video, zu extrahieren.",
+      "noSubtitles": "Keine Untertitel für diesen Film gefunden.",
+      "loadingTracks": "Spuren im Video werden gelesen …",
+      "rules": "Regeln für diesen Film",
+      "excludeHint": "Diesen Film von der automatischen Übersetzung ausnehmen.",
+      "priorityHint": "Diesen Film vor den anderen in der Warteschlange übersetzen.",
+      "delayHint": "So viele Stunden nach dem Auftauchen der Datei warten, bevor übersetzt wird.",
+      "forced": "Erzwungen",
+      "default": "Standardspur"
+    },
+    "result": {
+      "failed": "Das hat nicht funktioniert. Die Details stehen in den Logs.",
+      "repairsQueued": "{count} Reparatur-Übersetzung(en) in Warteschlange",
+      "integrityOk": "Integritätsprüfung bestanden. Nichts zu reparieren."
+    }
   }
 }

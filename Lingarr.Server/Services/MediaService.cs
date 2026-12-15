@@ -11,6 +11,7 @@ using Lingarr.Server.Interfaces.Services.Integration;
 using Lingarr.Server.Interfaces.Services.Subtitle;
 using Lingarr.Core.Interfaces;
 using Lingarr.Server.Models.Sync;
+using Lingarr.Server.Services.Media;
 
 namespace Lingarr.Server.Services;
 
@@ -53,12 +54,14 @@ public class MediaService : IMediaService
         string? orderBy,
         bool ascending,
         int pageNumber,
-        int pageSize)
+        int pageSize,
+        LibraryFilter filter = LibraryFilter.All)
     {
         var query = _dbContext.Movies
             .Include(m => m.Images)
             .AsSplitQuery()
-            .AsQueryable();
+            .AsQueryable()
+            .WhereMatches(filter);
 
         if (!string.IsNullOrEmpty(searchQuery))
         {
@@ -116,6 +119,20 @@ public class MediaService : IMediaService
             PageNumber = pageNumber,
             PageSize = pageSize
         };
+    }
+
+    /// <inheritdoc />
+    public async Task<LibraryCounts> GetMovieCounts()
+    {
+        var movies = _dbContext.Movies.AsNoTracking();
+
+        var countByState = await movies
+            .GroupBy(movie => movie.TranslationState)
+            .Select(group => new { State = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.State, group => group.Count);
+        var excluded = await movies.CountAsync(movie => movie.ExcludeFromTranslation);
+
+        return LibraryFilters.CountsFrom(countByState, excluded);
     }
 
     /// <inheritdoc />

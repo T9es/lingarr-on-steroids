@@ -11,6 +11,17 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
 ### Changed
 
+- **Movies** show a poster for each title and a status in plain words. Pick **List** or **Posters**,
+  search, and narrow the library to what is translated, still to translate, waiting for a source,
+  needs attention, or excluded, each with its count. A movie's subtitles, rules (exclude, prioritize,
+  delay) and actions (translate, recreate, integrity check) are in a side panel instead of eight
+  columns, so the page also works on a phone. Copies of the same movie in more than one Radarr are
+  still one line. The groups use the same states as **Blocked media**, so both pages agree.
+- Status colours (translated, working, needs a look, failed) no longer depend on the theme, so they
+  are readable in every theme including Solarized Light, and a theme with a red accent no longer
+  makes a healthy library look broken. The status badge and subtitle pills use them everywhere.
+- Posters come from the Radarr or Sonarr a title was synced from, in a small size, and are cached by
+  the browser for a day. The picture proxy only serves files under `MediaCover`.
 - **API Usage** on the dashboard shows the last seven days as one summary line, a bar per day with
   failures in red, and a line per provider. It counts today, which the old chart left out, no longer
   calls a week a month, and shows 0% rather than 100% when nothing succeeded. The response of

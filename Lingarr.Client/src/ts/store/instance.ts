@@ -1,4 +1,5 @@
 import { IVersion } from '@/ts/version'
+import type { LibraryFilterKey } from '@/ts/media'
 
 export interface IUseInstanceStore {
     version: IVersion
@@ -45,6 +46,10 @@ export type IFilter = {
     searchQuery: string
     sortBy: string
     isAscending: boolean
+}
+/** A list filter that can also be narrowed to a library group, such as "needs attention". */
+export type ILibraryFilter = IFilter & {
+    group: LibraryFilterKey
 }
 export type IOptions = {
     label: string

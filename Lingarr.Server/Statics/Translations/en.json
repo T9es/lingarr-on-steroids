@@ -843,16 +843,16 @@
     }
   },
   "translationState": {
-    "complete": "Complete",
+    "complete": "Translated",
     "inProgress": "Translating",
-    "pending": "Pending",
+    "pending": "To translate",
     "paused": "Paused",
-    "stale": "Stale",
-    "unknown": "Unknown",
+    "stale": "Needs re-check",
+    "unknown": "Not checked yet",
     "notApplicable": "N/A",
-    "noSuitableSubtitles": "No Source",
+    "noSuitableSubtitles": "No usable source",
     "failed": "Failed",
-    "awaitingSource": "Awaiting Source",
+    "awaitingSource": "Waiting for a source",
     "tooltipComplete": "All translations complete",
     "tooltipInProgress": "Translation in progress",
     "tooltipPending": "Awaiting translation",
@@ -863,8 +863,8 @@
     "tooltipNoSuitableSubtitles": "No suitable subtitle tracks found (all are sparse/Signs & Songs)",
     "tooltipFailed": "Translation failed. Needs manual retry.",
     "tooltipAwaitingSource": "Waiting for source subtitle to appear",
-    "ocrPending": "OCR Pending",
-    "ocrBlocked": "OCR Blocked",
+    "ocrPending": "Needs OCR",
+    "ocrBlocked": "OCR blocked",
     "tooltipOcrPending": "Bitmap subtitle OCR is needed before translation can start.",
     "tooltipOcrBlocked": "OCR output failed quality checks and needs manual review."
   },
@@ -1291,5 +1291,59 @@
     "requestBody": "Sent",
     "responseBody": "Received",
     "history": "Earlier tests"
+  },
+  "library": {
+    "filter": {
+      "label": "Filter by status",
+      "all": "All",
+      "translated": "Translated",
+      "toTranslate": "To translate",
+      "waitingForSource": "Waiting for a source",
+      "needsAttention": "Needs attention",
+      "excluded": "Excluded"
+    },
+    "layout": {
+      "label": "Layout",
+      "list": "List",
+      "grid": "Posters"
+    },
+    "empty": {
+      "noMovies": "No movies yet. They appear here after Radarr has synced.",
+      "noMatch": "No movies match.",
+      "clear": "Clear filters"
+    },
+    "row": {
+      "open": "Open details for {title}",
+      "noSubtitles": "No subtitles",
+      "excluded": "Excluded from translation",
+      "copies": "{count} copies"
+    },
+    "group": {
+      "allTranslated": "All translated",
+      "failed": "{count} failed",
+      "pending": "{count} to translate",
+      "mixed": "Mixed"
+    },
+    "action": {
+      "retry": "Retry"
+    },
+    "detail": {
+      "close": "Close",
+      "subtitles": "Subtitles",
+      "subtitlesHint": "Select a subtitle to translate it or, for a track inside the video, to extract it.",
+      "noSubtitles": "No subtitles found for this movie.",
+      "loadingTracks": "Reading the tracks inside the video…",
+      "rules": "Rules for this movie",
+      "excludeHint": "Leave this movie out of automatic translation.",
+      "priorityHint": "Translate this movie before the others in the queue.",
+      "delayHint": "Wait this many hours after the file appears before translating.",
+      "forced": "Forced",
+      "default": "Default track"
+    },
+    "result": {
+      "failed": "That did not work. The logs have the details.",
+      "repairsQueued": "{count} repair translation(s) queued",
+      "integrityOk": "Integrity check passed. Nothing to repair."
+    }
   }
 }
