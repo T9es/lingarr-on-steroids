@@ -32,8 +32,7 @@ interface Presentation {
     spins?: boolean
 }
 
-// Colour says what the state means, never the theme: green is done, blue is on its way,
-// amber needs a look, red failed, grey is nothing to act on.
+// Green is done, blue is on its way, amber needs a look, red failed, grey needs nothing.
 const TONE_CLASSES: Record<Tone, string> = {
     success: 'bg-success-soft text-success border-success/40',
     info: 'bg-info-soft text-info border-info/40',

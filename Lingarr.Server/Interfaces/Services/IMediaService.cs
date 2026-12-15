@@ -33,6 +33,13 @@ public interface IMediaService
         LibraryFilter filter = LibraryFilter.All);
 
     /// <summary>
+    /// Retrieves one movie, with the subtitle files found next to it.
+    /// </summary>
+    /// <param name="id">The movie's ID.</param>
+    /// <returns>The movie, or null when there is none with that ID.</returns>
+    Task<MovieResponse?> GetMovie(int id);
+
+    /// <summary>
     /// Counts the movies in each library filter group.
     /// </summary>
     /// <returns>The number of movies in every group, in a single query.</returns>

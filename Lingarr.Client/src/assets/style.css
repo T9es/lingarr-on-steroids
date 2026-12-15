@@ -14,8 +14,8 @@
         --accent: #466e8c;
         --accent-content: #c0c8d2;
 
-        /* What a state means, whatever the theme: done, working, needs a look, failed. The accent
-           chooses and confirms, so a theme with a red accent never reads as an error. */
+        /* Status colours keep their meaning in every theme. The accent is for selection and
+           actions, so a red accent no longer reads as an error. */
         --success: #86efac;
         --warning: #fcd34d;
         --danger: #fca5a5;

@@ -29,6 +29,9 @@ const service = (http: AxiosStatic, resource = '/api/media'): IMediaService => (
                 })
         })
     },
+    async movie<T>(id: number): Promise<T> {
+        return (await http.get(`${resource}/movies/${id}`)).data
+    },
     async movieCounts(): Promise<ILibraryCounts> {
         return (await http.get(`${resource}/movies/counts`)).data
     },

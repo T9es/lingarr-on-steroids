@@ -1328,7 +1328,7 @@
     "detail": {
       "close": "Zamknij",
       "subtitles": "Napisy",
-      "subtitlesHint": "Wybierz napisy, aby je przetłumaczyć, a w przypadku ścieżki w wideo — wyodrębnić.",
+      "subtitlesHint": "Wybierz napisy, aby je przetłumaczyć, albo wyodrębnić ścieżkę z pliku wideo.",
       "noSubtitles": "Nie znaleziono napisów do tego filmu.",
       "loadingTracks": "Odczytywanie ścieżek w pliku wideo…",
       "rules": "Reguły dla tego filmu",

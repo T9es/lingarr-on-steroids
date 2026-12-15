@@ -42,17 +42,20 @@ public static class LibraryFilters
     };
 
     /// <summary>
-    /// Totals each filter from the number of items in every translation state.
+    /// Totals each filter. The state groups count the items Radarr and Sonarr still have, as the
+    /// Blocked media page does, so <paramref name="countByState"/> holds those only. Everything
+    /// the list shows, missing or not, is in <paramref name="all"/>.
     /// </summary>
     public static LibraryCounts CountsFrom(
         IReadOnlyDictionary<TranslationState, int> countByState,
+        int all,
         int excluded)
     {
         int Total(LibraryFilter filter) => StatesOf(filter).Sum(state => countByState.GetValueOrDefault(state));
 
         return new LibraryCounts
         {
-            All = countByState.Values.Sum(),
+            All = all,
             Translated = Total(LibraryFilter.Translated),
             ToTranslate = Total(LibraryFilter.ToTranslate),
             WaitingForSource = Total(LibraryFilter.WaitingForSource),
@@ -65,7 +68,8 @@ public static class LibraryFilters
 public static class LibraryFilterQueryExtensions
 {
     /// <summary>
-    /// Narrows movies to the group a library filter stands for.
+    /// Narrows movies to the group a library filter stands for. The state groups leave out
+    /// movies that Radarr reported missing, which Blocked media does not list either.
     /// </summary>
     public static IQueryable<Movie> WhereMatches(this IQueryable<Movie> query, LibraryFilter filter)
     {
@@ -77,7 +81,7 @@ public static class LibraryFilterQueryExtensions
                 return query.Where(movie => movie.ExcludeFromTranslation);
             default:
                 var states = LibraryFilters.StatesOf(filter).ToArray();
-                return query.Where(movie => states.Contains(movie.TranslationState));
+                return query.WhereNotMissing().Where(movie => states.Contains(movie.TranslationState));
         }
     }
 }

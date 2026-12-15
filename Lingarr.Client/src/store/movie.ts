@@ -6,9 +6,15 @@ import {
     IPagedResult,
     IUseMovieStore,
     LIBRARY_FILTER,
-    MediaType
+    MEDIA_TYPE
 } from '@/ts'
 import services from '@/services'
+
+// Sorted here, once, rather than in a getter, which would hand every reader a fresh copy of the movie.
+const withSortedSubtitles = (movie: IMovie): IMovie => ({
+    ...movie,
+    subtitles: movie.subtitles?.slice().sort((a, b) => a.language.localeCompare(b.language))
+})
 
 export const useMovieStore = defineStore('movie', {
     state: (): IUseMovieStore => ({
@@ -19,6 +25,7 @@ export const useMovieStore = defineStore('movie', {
             items: []
         },
         counts: null,
+        selected: null,
         filter: {
             searchQuery: '',
             sortBy: 'Title',
@@ -31,7 +38,8 @@ export const useMovieStore = defineStore('movie', {
     getters: {
         getFilter: (state: IUseMovieStore): ILibraryFilter => state.filter,
         get: (state: IUseMovieStore): IPagedResult<IMovie> => state.movies,
-        getCounts: (state: IUseMovieStore): ILibraryCounts | null => state.counts
+        getCounts: (state: IUseMovieStore): ILibraryCounts | null => state.counts,
+        getSelected: (state: IUseMovieStore): IMovie | null => state.selected
     },
     actions: {
         async setFilter(filterVal: ILibraryFilter) {
@@ -57,29 +65,59 @@ export const useMovieStore = defineStore('movie', {
                 this.filter.group,
                 this.pageSize
             )
-            // Sort the subtitles once here. Doing it in a getter would hand every reader a fresh
-            // copy of every movie, losing what the page has loaded onto them.
-            movies.items = movies.items.map((movie) => ({
-                ...movie,
-                subtitles: movie.subtitles
-                    ?.slice()
-                    .sort((a, b) => a.language.localeCompare(b.language))
-            }))
+            movies.items = movies.items.map(withSortedSubtitles)
             this.movies = movies
         },
         async fetchCounts() {
             this.counts = await services.media.movieCounts()
         },
-        async exclude(type: MediaType, id: number) {
-            await services.media.exclude(type, id)
+        select(movie: IMovie | null) {
+            this.selected = movie
+        },
+        /** Reads the open movie again, as it may no longer be in the list after an action. */
+        async refreshSelected() {
+            const id = this.selected?.id
+            if (id === undefined) return
+
+            try {
+                const movie = withSortedSubtitles(await services.media.movie<IMovie>(id))
+                if (this.selected?.id === id) this.selected = movie
+            } catch {
+                // The movie is gone, such as after a sync that removed it.
+                if (this.selected?.id === id) this.selected = null
+            }
+        },
+        async setExcluded(id: number, value: string) {
+            await this.change(id, { excludeFromTranslation: value }, () =>
+                services.media.exclude(MEDIA_TYPE.MOVIE, id)
+            )
             // Excluding moves a movie between groups, so the chips' numbers must follow.
             await this.fetchCounts()
         },
-        async updateThreshold(type: MediaType, id: number, hours: string) {
-            await services.media.threshold(type, id, hours)
+        async setPriority(id: number, value: boolean) {
+            await this.change(id, { isPriority: value }, () =>
+                services.media.priority(MEDIA_TYPE.MOVIE, id)
+            )
         },
-        async priority(type: MediaType, id: number) {
-            await services.media.priority(type, id)
+        async setThreshold(id: number, hours: string) {
+            await this.change(id, { translationAgeThreshold: hours }, () =>
+                services.media.threshold(MEDIA_TYPE.MOVIE, id, hours)
+            )
+        },
+        /** Shows a change at once, and takes it back if the server refuses it. */
+        async change(id: number, changes: Partial<IMovie>, request: () => Promise<unknown>) {
+            const targets = [...this.movies.items, this.selected].filter(
+                (movie): movie is IMovie => movie?.id === id
+            )
+            const before = targets.map((movie) => ({ ...movie }))
+            targets.forEach((movie) => Object.assign(movie, changes))
+
+            try {
+                await request()
+            } catch (error) {
+                targets.forEach((movie, index) => Object.assign(movie, before[index]))
+                throw error
+            }
         }
     }
 })

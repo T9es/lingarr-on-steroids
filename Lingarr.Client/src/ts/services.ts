@@ -63,6 +63,7 @@ export interface IMediaService {
         group?: LibraryFilterKey,
         pageSize?: number
     ): Promise<T>
+    movie<T>(id: number): Promise<T>
     movieCounts(): Promise<ILibraryCounts>
     shows<T>(
         pageNumber: number,

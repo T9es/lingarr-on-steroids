@@ -59,7 +59,7 @@ const countOf = (key: LibraryFilterKey): number | null => {
     }
 }
 
-// A group nothing is in is noise, unless it is the one being looked at.
+// Hide groups with no items, except the selected one.
 const visibleChips = computed(() => {
     const chips = [
         { key: LIBRARY_FILTER.ALL, label: translate('library.filter.all') },

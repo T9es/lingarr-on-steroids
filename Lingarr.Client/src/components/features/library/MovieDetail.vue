@@ -2,7 +2,6 @@
     <LibraryDrawer :is-open="!!movie" :label="movie?.title ?? ''" @close="$emit('close')">
         <template #title>{{ movie?.title }}</template>
         <div v-if="movie" class="flex flex-col gap-6">
-            <!-- Who it is, and where it stands -->
             <div class="flex gap-4">
                 <MediaPoster
                     kind="movie"
@@ -28,7 +27,6 @@
                 </div>
             </div>
 
-            <!-- What to do about it -->
             <section class="flex flex-col gap-2">
                 <div class="flex flex-wrap gap-2">
                     <button
@@ -74,7 +72,6 @@
                 </p>
             </section>
 
-            <!-- Subtitles -->
             <section>
                 <h3 class="text-sm font-semibold">{{ translate('library.detail.subtitles') }}</h3>
                 <p class="text-secondary-content mt-0.5 mb-3 text-xs leading-snug">
@@ -89,24 +86,23 @@
                 </p>
             </section>
 
-            <!-- Rules for this movie -->
             <section>
                 <h3 class="text-sm font-semibold">{{ translate('library.detail.rules') }}</h3>
                 <SettingRow
                     :label="translate('movies.exclude')"
                     :hint="translate('library.detail.excludeHint')">
                     <ToggleButton
-                        v-model="movie.excludeFromTranslation"
+                        :model-value="movie.excludeFromTranslation"
                         :aria-label="translate('movies.exclude')"
-                        @toggle:update="movieStore.exclude(MEDIA_TYPE.MOVIE, movie.id)" />
+                        @update:model-value="saveExcluded" />
                 </SettingRow>
                 <SettingRow
                     :label="translate('movies.priority')"
                     :hint="translate('library.detail.priorityHint')">
                     <ToggleButton
-                        v-model="movie.isPriority"
+                        :model-value="movie.isPriority"
                         :aria-label="translate('movies.priority')"
-                        @toggle:update="movieStore.priority(MEDIA_TYPE.MOVIE, movie.id)" />
+                        @update:model-value="savePriority" />
                 </SettingRow>
                 <SettingRow
                     :label="translate('movies.ageThreshold')"
@@ -119,7 +115,7 @@
                         size="sm"
                         type="number"
                         validation-type="number"
-                        @update:value="updateThreshold" />
+                        @update:value="saveThreshold" />
                 </SettingRow>
             </section>
         </div>
@@ -128,7 +124,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { IEmbeddedSubtitle, IMovie, MEDIA_TYPE } from '@/ts'
+import { IEmbeddedSubtitle, IMovie } from '@/ts'
 import { useI18n } from '@/plugins/i18n'
 import { useMovieStore } from '@/store/movie'
 import { useInstanceStore } from '@/store/instance'
@@ -211,9 +207,15 @@ const hasSubtitles = computed(
     () => (props.movie?.subtitles?.length ?? 0) > 0 || embedded.value.length > 0
 )
 
-const updateThreshold = (value: string) => {
-    if (!props.movie) return
-    props.movie.translationAgeThreshold = value
-    movieStore.updateThreshold(MEDIA_TYPE.MOVIE, props.movie.id, value)
+const reportFailure = (error: unknown) => console.error('Could not save the change:', error)
+
+const saveExcluded = (value: string) => {
+    if (props.movie) movieStore.setExcluded(props.movie.id, value).catch(reportFailure)
+}
+const savePriority = (value: string) => {
+    if (props.movie) movieStore.setPriority(props.movie.id, value === 'true').catch(reportFailure)
+}
+const saveThreshold = (hours: string) => {
+    if (props.movie) movieStore.setThreshold(props.movie.id, hours).catch(reportFailure)
 }
 </script>

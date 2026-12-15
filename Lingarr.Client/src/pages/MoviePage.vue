@@ -42,7 +42,6 @@
                 </button>
             </div>
 
-            <!-- Rows -->
             <div v-else-if="layout === 'list'">
                 <template v-for="group in groupedMovies" :key="group.key">
                     <MovieRow
@@ -50,10 +49,10 @@
                         :movie="group.movies[0]"
                         :instance-label="duplicateLabel(group.movies[0])"
                         :busy="actions.isRunning('translate', group.movies[0])"
-                        @open="selectedId = group.movies[0].id"
+                        @open="movieStore.select(group.movies[0])"
                         @translate="actions.translate(group.movies[0])" />
 
-                    <!-- The same movie from more than one Radarr: one line, opened on request -->
+                    <!-- The same movie in more than one Radarr: one line, opened on request -->
                     <template v-else>
                         <button
                             type="button"
@@ -90,14 +89,13 @@
                                 :instance-label="duplicateLabel(movie)"
                                 :busy="actions.isRunning('translate', movie)"
                                 nested
-                                @open="selectedId = movie.id"
+                                @open="movieStore.select(movie)"
                                 @translate="actions.translate(movie)" />
                         </template>
                     </template>
                 </template>
             </div>
 
-            <!-- Posters -->
             <div
                 v-else
                 class="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-4 gap-y-6 p-4">
@@ -106,7 +104,7 @@
                     :key="movie.id"
                     :movie="movie"
                     :instance-label="duplicateLabel(movie)"
-                    @open="selectedId = movie.id" />
+                    @open="movieStore.select(movie)" />
             </div>
 
             <PaginationComponent
@@ -121,7 +119,7 @@
             :movie="selected"
             :instance-name="selected ? instanceLabel(selected) : undefined"
             :actions="actions"
-            @close="selectedId = null" />
+            @close="movieStore.select(null)" />
     </PageLayout>
 </template>
 
@@ -199,17 +197,12 @@ const clearFilters = () =>
     movieStore.setFilter({ ...movieStore.getFilter, searchQuery: '', group: LIBRARY_FILTER.ALL })
 
 const reload = async () => {
-    await Promise.all([movieStore.fetch(), movieStore.fetchCounts()])
+    await Promise.all([movieStore.fetch(), movieStore.fetchCounts(), movieStore.refreshSelected()])
 }
 
 const actions = useMovieActions(reload)
 
-// The movie shown in the side panel. Found again by id after each reload, which replaces the
-// list's movies.
-const selectedId = ref<number | null>(null)
-const selected = computed(
-    () => movies.value.items.find((movie) => movie.id === selectedId.value) ?? null
-)
+const selected = computed(() => movieStore.getSelected)
 
 // Names the Radarr a movie came from, but only when there is more than one to tell apart.
 const radarrInstances = computed(() => savedInstances(settingStore.getSetting, 'radarr'))

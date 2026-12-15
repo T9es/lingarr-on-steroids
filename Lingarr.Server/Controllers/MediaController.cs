@@ -54,6 +54,18 @@ public class MediaController : ControllerBase
     }
 
     /// <summary>
+    /// Retrieves one movie, as the list shows it.
+    /// </summary>
+    /// <param name="id">The unique identifier of the movie.</param>
+    /// <returns>Returns an HTTP 200 OK response with the movie if found, or 404 Not Found.</returns>
+    [HttpGet("movies/{id:int}")]
+    public async Task<ActionResult<MovieResponse>> GetMovie(int id)
+    {
+        var value = await _mediaService.GetMovie(id);
+        return value == null ? NotFound() : Ok(value);
+    }
+
+    /// <summary>
     /// Counts the movies in each library filter group.
     /// </summary>
     /// <returns>Returns an HTTP 200 OK response with the size of every group.</returns>

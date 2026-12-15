@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Lingarr.Core.Configuration;
 using Lingarr.Core.Data;
 using Lingarr.Core.Entities;
 using Lingarr.Core.Enum;
@@ -130,6 +131,53 @@ public class LibraryFilterTests
         Assert.Equal(counts.All, (await service.GetMovies(null, null, true, 1, 100)).TotalCount);
     }
 
+    [Fact]
+    public async Task StateGroups_LeaveOutMissingMovies_ButAllKeepsThem()
+    {
+        await using var context = BuildContext();
+        AddMovies(context, TranslationState.Failed, TranslationState.Failed, TranslationState.Complete);
+        await context.SaveChangesAsync();
+        context.Movies.First(movie => movie.TranslationState == TranslationState.Failed).MissingSince =
+            DateTime.UtcNow;
+        await context.SaveChangesAsync();
+        var service = BuildService(context);
+
+        var counts = await service.GetMovieCounts();
+        var failed = await service.GetMovies(null, null, true, 1, 50, LibraryFilter.NeedsAttention);
+
+        Assert.Equal(3, counts.All);
+        Assert.Equal(1, counts.NeedsAttention);
+        Assert.Equal(1, failed.TotalCount);
+        Assert.Equal(3, (await service.GetMovies(null, null, true, 1, 50)).TotalCount);
+    }
+
+    [Fact]
+    public async Task GetMovieCounts_AgreeWithBlockedMedia()
+    {
+        await using var context = BuildContext();
+        AddMovies(context,
+            TranslationState.Failed, TranslationState.Failed, TranslationState.OcrBlocked,
+            TranslationState.Stale, TranslationState.AwaitingSource, TranslationState.AwaitingSource,
+            TranslationState.AwaitingSource, TranslationState.Complete);
+        await context.SaveChangesAsync();
+        // One of each kind is gone from Radarr: neither page may count it.
+        foreach (var state in new[] { TranslationState.Failed, TranslationState.AwaitingSource })
+        {
+            context.Movies.First(movie => movie.TranslationState == state).MissingSince = DateTime.UtcNow;
+        }
+        await context.SaveChangesAsync();
+
+        var counts = await BuildService(context).GetMovieCounts();
+        var blocked = await BuildBlockedMediaService(context).GetBlockedMediaAsync();
+
+        var blockedCount = (TranslationState state) => blocked.CountsByState.GetValueOrDefault(state.ToString());
+        Assert.Equal(
+            blockedCount(TranslationState.Failed) + blockedCount(TranslationState.OcrBlocked) +
+            blockedCount(TranslationState.Stale),
+            counts.NeedsAttention);
+        Assert.Equal(blockedCount(TranslationState.AwaitingSource), counts.WaitingForSource);
+    }
+
     private static void AddMovies(LingarrDbContext context, params TranslationState[] states)
     {
         for (var index = 0; index < states.Length; index++)
@@ -152,6 +200,15 @@ public class LibraryFilterTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
         return new LingarrDbContext(options);
+    }
+
+    private static BlockedMediaService BuildBlockedMediaService(LingarrDbContext context)
+    {
+        var settings = new Mock<ISettingService>();
+        settings
+            .Setup(service => service.GetSetting(SettingKeys.SubtitleExtraction.OcrMinQualityScore))
+            .ReturnsAsync("80");
+        return new BlockedMediaService(context, settings.Object, Mock.Of<IMediaStateService>());
     }
 
     private static MediaService BuildService(LingarrDbContext context)

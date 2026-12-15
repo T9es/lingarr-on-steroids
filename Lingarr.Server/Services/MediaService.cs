@@ -82,34 +82,7 @@ public class MediaService : IMediaService
             .Take(pageSize)
             .ToListAsync();
 
-        var tasks = movies.Select(async movie =>
-        {
-            if (movie.Path == null)
-            {
-                return null;
-            }
-
-            var subtitles = await _subtitleService.GetAllSubtitles(movie.Path);
-            return new MovieResponse
-            {
-                Id = movie.Id,
-                RadarrId = movie.RadarrId,
-                SourceInstanceId = movie.SourceInstanceId,
-                Title = movie.Title,
-                FileName = movie.FileName ?? string.Empty,
-                Path = movie.Path,
-                DateAdded = movie.DateAdded,
-                Images = movie.Images,
-                Subtitles = subtitles,
-                ExcludeFromTranslation = movie.ExcludeFromTranslation,
-                TranslationAgeThreshold = movie.TranslationAgeThreshold,
-                IsPriority = movie.IsPriority,
-                PriorityDate = movie.PriorityDate,
-                TranslationState = (int)movie.TranslationState
-            };
-        });
-
-        var results = await Task.WhenAll(tasks);
+        var results = await Task.WhenAll(movies.Select(ToResponse));
         var enrichedMovies = results.Where(m => m != null).Cast<MovieResponse>().ToList();
 
         return new PagedResult<MovieResponse>
@@ -122,17 +95,60 @@ public class MediaService : IMediaService
     }
 
     /// <inheritdoc />
+    public async Task<MovieResponse?> GetMovie(int id)
+    {
+        var movie = await _dbContext.Movies
+            .AsNoTracking()
+            .Include(m => m.Images)
+            .FirstOrDefaultAsync(m => m.Id == id);
+
+        return movie == null ? null : await ToResponse(movie);
+    }
+
+    /// <summary>
+    /// Describes a movie together with the subtitle files found next to it. A movie without a
+    /// folder cannot be shown, so it has no response.
+    /// </summary>
+    private async Task<MovieResponse?> ToResponse(Movie movie)
+    {
+        if (movie.Path == null)
+        {
+            return null;
+        }
+
+        return new MovieResponse
+        {
+            Id = movie.Id,
+            RadarrId = movie.RadarrId,
+            SourceInstanceId = movie.SourceInstanceId,
+            Title = movie.Title,
+            FileName = movie.FileName ?? string.Empty,
+            Path = movie.Path,
+            DateAdded = movie.DateAdded,
+            Images = movie.Images,
+            Subtitles = await _subtitleService.GetAllSubtitles(movie.Path),
+            ExcludeFromTranslation = movie.ExcludeFromTranslation,
+            TranslationAgeThreshold = movie.TranslationAgeThreshold,
+            IsPriority = movie.IsPriority,
+            PriorityDate = movie.PriorityDate,
+            TranslationState = (int)movie.TranslationState
+        };
+    }
+
+    /// <inheritdoc />
     public async Task<LibraryCounts> GetMovieCounts()
     {
         var movies = _dbContext.Movies.AsNoTracking();
 
+        var all = await movies.CountAsync();
+        var excluded = await movies.CountAsync(movie => movie.ExcludeFromTranslation);
         var countByState = await movies
+            .WhereNotMissing()
             .GroupBy(movie => movie.TranslationState)
             .Select(group => new { State = group.Key, Count = group.Count() })
             .ToDictionaryAsync(group => group.State, group => group.Count);
-        var excluded = await movies.CountAsync(movie => movie.ExcludeFromTranslation);
 
-        return LibraryFilters.CountsFrom(countByState, excluded);
+        return LibraryFilters.CountsFrom(countByState, all, excluded);
     }
 
     /// <inheritdoc />
