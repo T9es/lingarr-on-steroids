@@ -7,12 +7,12 @@
             </h1>
             <div class="flex items-center gap-2">
                 <button
-                    v-if="!isConfigMode"
+                    v-if="!isConfigMode && isFullGrid"
                     @click="toggleConfigMode"
                     class="text-primary-content/60 hover:text-primary-content rounded-md px-3 py-1.5 text-sm transition-colors hover:bg-white/5">
                     {{ translate('statistics.configure') }}
                 </button>
-                <template v-else>
+                <template v-else-if="isConfigMode">
                     <button
                         @click="showResetConfirmation = true"
                         class="text-primary-content/60 hover:text-primary-content rounded-md px-3 py-1.5 text-sm transition-colors hover:bg-white/5">
@@ -59,7 +59,8 @@
                 :responsive="true"
                 :breakpoints="{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }"
                 :cols="{ lg: 12, md: 12, sm: 4, xs: 2, xxs: 1 }"
-                class="min-h-[200px]">
+                class="min-h-[200px]"
+                @breakpoint-changed="onBreakpointChange">
                 <GridItem
                     v-for="item in renderLayout"
                     :key="item.i"
@@ -206,6 +207,7 @@ const {
     isWidgetVisible,
     toggleWidgetVisibility,
     showWidget,
+    exitConfigMode,
     resetLayout,
     updateLayout,
     gridCols,
@@ -214,6 +216,16 @@ const {
 } = useDashboardLayout()
 
 const showResetConfirmation = ref(false)
+
+// Below the md breakpoint the grid collapses to fewer columns. Rearranging there would save that
+// squeezed arrangement over the layout every screen shares, so it is only offered on the full grid.
+const FULL_GRID_BREAKPOINTS = ['lg', 'md']
+const isFullGrid = ref(false)
+
+const onBreakpointChange = (breakpoint: string) => {
+    isFullGrid.value = FULL_GRID_BREAKPOINTS.includes(breakpoint)
+    if (!isFullGrid.value) exitConfigMode()
+}
 
 const confirmReset = async () => {
     showResetConfirmation.value = false
