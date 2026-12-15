@@ -1,64 +1,52 @@
 ﻿<template>
     <div
         v-if="translateStore.hasLanguagesError"
-        class="border-field bg-primary mb-4 rounded-md border p-4">
-        <div class="flex items-start">
-            <svg
-                xmlns="http://www.w3.org/2000/svg"
-                class="text-accent mt-1 mr-2 h-5 w-5"
-                viewBox="0 0 20 20"
-                fill="currentColor">
-                <path
-                    fill-rule="evenodd"
-                    d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
-                    clip-rule="evenodd" />
-            </svg>
-            <div>
-                <p class="text-secondary-content font-medium">
+        class="border-danger/40 bg-danger-soft text-danger flex flex-wrap items-start justify-between gap-3 rounded-md border p-4 text-sm">
+        <div class="flex min-w-0 items-start gap-2.5">
+            <ExclamationIcon class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <div class="min-w-0">
+                <p class="font-medium">
                     {{ translate('settings.translate.languageLoadErrorTitle') }}
                 </p>
-                <p class="text-secondary-content mt-1 text-sm">
+                <p class="mt-1 text-xs opacity-90">
                     {{ translate('settings.translate.languageLoadErrorDescription') }}
                 </p>
-                <button
-                    class="border-field hover:bg-accent hover:text-primary-content mt-3 cursor-pointer justify-end rounded border px-3 py-2 transition-colors"
-                    :disabled="translateStore.isLanguagesLoading"
-                    @click="retryLoadLanguages">
-                    <span v-if="translateStore.isLanguagesLoading">
-                        {{ translate('common.loading') }}
-                    </span>
-                    <span v-else>{{ translate('common.retry') }}</span>
-                </button>
             </div>
         </div>
+        <button
+            type="button"
+            class="border-danger/40 hover:bg-danger/15 shrink-0 cursor-pointer rounded-md border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-60"
+            :disabled="translateStore.isLanguagesLoading"
+            @click="retryLoadLanguages">
+            {{
+                translateStore.isLanguagesLoading
+                    ? translate('common.loading')
+                    : translate('common.retry')
+            }}
+        </button>
     </div>
 
-    <template v-if="!translateStore.hasLanguagesError">
-        <div class="flex flex-col space-x-2">
-            <span class="font-semibold">
+    <div v-else class="space-y-4">
+        <div>
+            <h3 class="text-primary-content text-sm font-semibold">
                 {{ translate('settings.translate.sourceAndTargetTitle') }}
-            </span>
-            {{ translate('settings.translate.sourceAndTargetDescription') }}
+            </h3>
+            <p class="text-secondary-content mt-0.5 text-xs">
+                {{ translate('settings.translate.sourceAndTargetDescription') }}
+            </p>
         </div>
 
-        <div v-if="translateStore.isLanguagesLoading" class="py-4">
-            <div class="flex items-center space-x-2">
-                <LoaderCircleIcon class="h-5 w-5" />
-                <span>{{ translate('common.loading') }}</span>
-            </div>
+        <div
+            v-if="translateStore.isLanguagesLoading"
+            class="text-secondary-content flex items-center gap-2 py-4 text-sm">
+            <LoaderCircleIcon class="size-4 animate-spin" />
+            <span>{{ translate('common.loading') }}</span>
         </div>
 
         <template v-else>
-            <!-- Source Language Mode Toggle -->
-            <div class="border-field bg-secondary mt-4 rounded-md border p-4">
-                <div class="mb-3 flex flex-col space-x-2">
-                    <span class="font-semibold">
-                        {{ translate('settings.translate.sourceLanguageModeTitle') }}
-                    </span>
-                    <span class="text-secondary-content text-sm">
-                        {{ translate('settings.translate.sourceLanguageModeAutoDescription') }}
-                    </span>
-                </div>
+            <SettingRow
+                :label="translate('settings.translate.sourceLanguageModeTitle')"
+                :hint="translate('settings.translate.sourceLanguageModeAutoDescription')">
                 <ToggleButton v-model="autoModeEnabled">
                     <span class="text-primary-content text-sm font-medium">
                         {{
@@ -68,47 +56,63 @@
                         }}
                     </span>
                 </ToggleButton>
-                <div
-                    v-if="isAutoMode"
-                    class="bg-accent/10 text-accent mt-3 inline-flex items-center rounded-md px-3 py-1 text-xs font-medium">
-                    {{ translate('settings.translate.sourceLanguageModeAutoBadge') }}
-                </div>
-            </div>
+            </SettingRow>
 
-            <div class="mt-4">
-                <span>{{ translate('settings.translate.selectSourceDescription') }}</span>
-                <LanguageSelect
-                    v-model:selected="sourceLanguages"
-                    class="w-full"
-                    :options="languages"
-                    :disabled="isAutoMode" />
-                <div
-                    v-if="isAutoMode"
-                    class="text-secondary-content mt-1 text-xs">
-                    {{ translate('settings.translate.selectSourceDescription') }}
-                    {{ translate('settings.translate.sourceLanguageModeAutoDescription') }}
+            <p
+                v-if="isAutoMode"
+                class="border-info/40 bg-info-soft text-info inline-flex rounded border px-2.5 py-1 text-xs font-medium">
+                {{ translate('settings.translate.sourceLanguageModeAutoBadge') }}
+            </p>
+
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div class="space-y-1.5">
+                    <label class="text-secondary-content block text-sm font-medium">
+                        {{
+                            translate('settings.translate.selectSourceDescription').replace(
+                                /:$/,
+                                ''
+                            )
+                        }}
+                    </label>
+                    <LanguageSelect
+                        v-model:selected="sourceLanguages"
+                        class="w-full"
+                        :options="languages"
+                        :disabled="isAutoMode" />
                 </div>
-            </div>
-            <div>
-                <span>{{ translate('settings.translate.selectTargetDescription') }}</span>
-                <LanguageSelect
-                    v-model:selected="targetLanguages"
-                    class="w-full"
-                    :options="selectedTargetLanguages" />
+
+                <div class="space-y-1.5">
+                    <label class="text-secondary-content block text-sm font-medium">
+                        {{
+                            translate('settings.translate.selectTargetDescription').replace(
+                                /:$/,
+                                ''
+                            )
+                        }}
+                    </label>
+                    <LanguageSelect
+                        v-model:selected="targetLanguages"
+                        class="w-full"
+                        :options="selectedTargetLanguages" />
+                </div>
             </div>
         </template>
-    </template>
+    </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
+import { useI18n } from '@/plugins/i18n'
 import LanguageSelect from '@/components/features/settings/LanguageSelect.vue'
+import SettingRow from '@/components/common/SettingRow.vue'
 import ToggleButton from '@/components/common/ToggleButton.vue'
+import ExclamationIcon from '@/components/icons/ExclamationIcon.vue'
+import LoaderCircleIcon from '@/components/icons/LoaderCircleIcon.vue'
 import { ILanguage, SETTINGS } from '@/ts'
 import { useTranslateStore } from '@/store/translate'
 import { useSettingStore } from '@/store/setting'
-import LoaderCircleIcon from '@/components/icons/LoaderCircleIcon.vue'
 
+const { translate } = useI18n()
 const settingsStore = useSettingStore()
 const translateStore = useTranslateStore()
 const languages = computed(() => translateStore.getLanguages)
@@ -148,9 +152,10 @@ const targetLanguages = computed({
 })
 
 const selectedTargetLanguages = computed(() => {
-    const sourceOptions = isAutoMode.value && sourceLanguages.value.length === 0
-        ? languages.value
-        : sourceLanguages.value
+    const sourceOptions =
+        isAutoMode.value && sourceLanguages.value.length === 0
+            ? languages.value
+            : sourceLanguages.value
     if (sourceOptions.length === 0) {
         return []
     }

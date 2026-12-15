@@ -1,45 +1,38 @@
 ﻿<template>
-    <CardComponent :title="translate('settings.services.title')">
-        <template #description>
-            {{ translate('settings.services.description') }}
-        </template>
-        <template #content>
-            <SaveNotification ref="saveNotification" />
-            <div class="flex flex-col space-y-2">
-                <span class="font-semibold">
-                    {{ translate('settings.services.serviceSelect') }}
-                </span>
+    <div class="space-y-6">
+        <SaveNotification ref="saveNotification" />
+
+        <section class="space-y-4">
+            <div class="space-y-1.5">
+                <label class="text-primary-content block text-sm font-semibold">
+                    {{ translate('settings.services.serviceSelect').replace(/:$/, '') }}
+                </label>
                 <SelectComponent v-model:selected="serviceType" :options="serviceOptions" />
-                <component
-                    :is="serviceConfigComponent"
-                    v-if="serviceConfigComponent"
-                    @save="saveNotification?.show()" />
-
-                <ChutesUsageCard v-if="serviceType === SERVICE_TYPE.CHUTES" />
-                <NanoGptUsageCard v-if="serviceType === SERVICE_TYPE.NANOGPT" />
-                <CrofAiUsageCard v-if="serviceType === SERVICE_TYPE.CROFAI" />
-
-                <TokenUsageCard v-if="tokenUsageService" :service="tokenUsageService" />
             </div>
 
-            <SourceAndTarget @save="saveNotification?.show()" />
+            <component
+                :is="serviceConfigComponent"
+                v-if="serviceConfigComponent"
+                @save="saveNotification?.show()" />
 
-            <button
-                type="button"
-                class="border-field text-primary-content hover:bg-accent/20 mt-4 cursor-pointer rounded-md border px-3 py-1.5 text-sm"
-                @click="router.push({ query: { try: '1' } })">
-                {{ translate('tryIt.open') }}
-            </button>
-        </template>
-    </CardComponent>
+            <ChutesUsageCard v-if="serviceType === SERVICE_TYPE.CHUTES" />
+            <NanoGptUsageCard v-if="serviceType === SERVICE_TYPE.NANOGPT" />
+            <CrofAiUsageCard v-if="serviceType === SERVICE_TYPE.CROFAI" />
+
+            <TokenUsageCard v-if="tokenUsageService" :service="tokenUsageService" />
+        </section>
+
+        <section class="border-field border-t pt-6">
+            <SourceAndTarget @save="saveNotification?.show()" />
+        </section>
+    </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { useSettingStore } from '@/store/setting'
+import { useI18n } from '@/plugins/i18n'
 import { SETTINGS, SERVICE_TYPE } from '@/ts'
-import CardComponent from '@/components/common/CardComponent.vue'
 import SelectComponent from '@/components/common/SelectComponent.vue'
 import SaveNotification from '@/components/common/SaveNotification.vue'
 import LibreTranslateConfig from '@/components/features/settings/services/LibreTranslateConfig.vue'
@@ -59,9 +52,9 @@ import CrofAiConfig from '@/components/features/settings/services/CrofAiConfig.v
 import CrofAiUsageCard from '@/components/features/settings/CrofAiUsageCard.vue'
 import TokenUsageCard from '@/components/features/settings/TokenUsageCard.vue'
 
+const { translate } = useI18n()
 const saveNotification = ref<InstanceType<typeof SaveNotification> | null>(null)
 const settingsStore = useSettingStore()
-const router = useRouter()
 
 const serviceType = computed({
     get: () => settingsStore.getSetting(SETTINGS.SERVICE_TYPE) as string,

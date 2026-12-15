@@ -11,6 +11,16 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
 ### Changed
 
+- **Dashboard** panels use flat theme-aware cards, semantic status colours, and drill-down links to
+  Movies, TV Shows, Translations, Tasks, and Logs while keeping the movable and resizable Configure
+  grid and phone layout. The default layout puts Media Overview and Active Translations at the top
+  with no empty grid gaps, Translation History reads live theme colours for chart labels and uses a
+  compact summary line like API Usage, and Job Queue and Error Log use divided rows and readable
+  timestamps.
+- **Services** settings are organised into four sections (Provider & languages, Prompts, Requests &
+  batching, and Custom parameters) matching Subtitle settings, with the "Try it on a subtitle"
+  button in the page header, compact `SettingRow` inputs for retries and batching, and theme-aware
+  token-usage and NanoGPT notices.
 - **Translations** and **Blocked media** use the same layout as Movies and TV Shows: search, filter
   chips with counts, tidy rows with status badges, and a side panel for details, failure messages,
   and translation logs instead of dense tables, clipped scroll boxes, and modals. Search now filters

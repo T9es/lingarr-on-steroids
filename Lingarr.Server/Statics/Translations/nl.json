@@ -67,8 +67,7 @@
     "debugPanel": {
       "compareView": "Zij-aan-zij vergelijking"
     },
-    "duplicateTest": {
-    },
+    "duplicateTest": {},
     "confirmClearAll": "Weet u zeker dat u alle testgeschiedenis wilt wissen?",
     "clearSelection": "Selectie wissen",
     "nextMissing": "Volgende ontbrekende",
@@ -186,7 +185,17 @@
     "averageDuration": "gemiddeld {duration}",
     "provider": "Provider",
     "succeeded": "Geslaagd",
-    "average": "Gemiddeld"
+    "average": "Gemiddeld",
+    "hideWidget": "Widget verbergen",
+    "range1y": "1 jaar",
+    "range24h": "24 uur",
+    "range30d": "30 dagen",
+    "range7d": "7 dagen",
+    "rangeAll": "Alle tijd",
+    "rangeCustom": "Aangepast",
+    "selectDateRange": "Datumbereik kiezen",
+    "showWidget": "Widget tonen",
+    "timeRange": "Tijdsperiode"
   },
   "movies": {
     "title": "Titel",
@@ -296,8 +305,8 @@
     "workloadLibrary": "Bibliotheek",
     "workloadUpload": "Uploaden"
   },
-    "schedule": {
-        "jobName": "Taaknaam",
+  "schedule": {
+    "jobName": "Taaknaam",
     "state": "Status",
     "lastExecution": "Laatste uitvoering",
     "nextExecution": "Volgende uitvoering",
@@ -502,7 +511,11 @@
       "nanoGptUsageTitle": "NanoGPT gebruik",
       "nanoGptWeeklyAllowance": "Wekelijkse tokenbundel",
       "nanoGptWeeklyAllowancePreset": "Gebruik 60M wekelijkse bundel",
-      "nanoGptWeeklyTokens": "Wekelijkse tokens"
+      "nanoGptWeeklyTokens": "Wekelijkse tokens",
+      "sectionCustom": "Aangepaste parameters",
+      "sectionPrompts": "Instructies",
+      "sectionProvider": "Aanbieder en talen",
+      "sectionRequests": "Aanvragen en batches"
     },
     "tokenUsage": {
       "title": "Tokengebruikslimieten",
@@ -546,10 +559,10 @@
       "maxBatchSize": "Maximale batchgrootte:",
       "maxBatchSizeDescription": "Maximum aantal ondertitelregels om in één batch te verwerken. Laat op 0 voor geen limiet.",
       "maxRetries": "API-verzoek retries:",
-                    "maxRetriesDescription": "Hoe vaak opnieuw proberen wanneer de vertaal-API een fout retourneert (tarieflimieten, time-outs, etc.).",
-                    "maxRequestRetries": "Maximale vertaalverzoek retries:",
-                    "maxRequestRetriesDescription": "Maximum aantal keren dat een mislukt vertaalverzoek opnieuw wordt geprobeerd voordat het permanent wordt opgegeven. Stel in op 0 voor onbeperkt.",
-                    "retryDelay": "Vertraging tussen retries:",
+      "maxRetriesDescription": "Hoe vaak opnieuw proberen wanneer de vertaal-API een fout retourneert (tarieflimieten, time-outs, etc.).",
+      "maxRequestRetries": "Maximale vertaalverzoek retries:",
+      "maxRequestRetriesDescription": "Maximum aantal keren dat een mislukt vertaalverzoek opnieuw wordt geprobeerd voordat het permanent wordt opgegeven. Stel in op 0 voor onbeperkt.",
+      "retryDelay": "Vertraging tussen retries:",
       "retryDelayDescription": "Initiële vertraging voor opnieuw proberen, in seconden.",
       "retryDelayMultiplier": "Retry-vertraging multiplier:",
       "retryDelayMultiplierDescription": "Factor waarmee de vertraging toeneemt na elke retry.",
@@ -568,7 +581,9 @@
       "repairContextRadiusDescription": "Aantal omliggende regels om toe te voegen aan elke mislukte regel voor betere vertaalkwaliteit (alleen uitgestelde modus).",
       "repairMaxRetries": "Reparatie retries:",
       "repairMaxRetriesDescription": "Hoe vaak de reparatiebatch opnieuw proberen als deze mislukt (alleen uitgestelde modus).",
-      "enablePostTranslationQualityGateDescription": "Wanneer ingeschakeld, blokkeren kwaliteitsvalidatiefouten de publicatie. Wanneer uitgeschakeld, wordt er een waarschuwing gelogd en wordt de vertaling toch gepubliceerd."
+      "enablePostTranslationQualityGateDescription": "Wanneer ingeschakeld, blokkeren kwaliteitsvalidatiefouten de publicatie. Wanneer uitgeschakeld, wordt er een waarschuwing gelogd en wordt de vertaling toch gepubliceerd.",
+      "groupBatching": "Batches",
+      "groupRetries": "Herhalingen en gelijktijdigheid"
     },
     "subtitle": {
       "title": "Ondertitel",
@@ -580,12 +595,12 @@
       "outputModeBoth": "ASS + SRT",
       "outputModeMatchSource": "Bron volgen",
       "outputModeSrtOnly": "Alleen SRT",
-                    "skipWhenTargetEmbeddedDescription": "Wanneer ingeschakeld, vertaling overslaan als het mediabestand al een ingebed ondertitelspoor bevat in je doeltaal. Dit bespaart API-kosten en verwerkingstijd.",
-                    "embedModeDescription": "Bepaalt of vertaalde ondertitels worden weggeschreven als zijbestanden of worden ingesloten in de MKV-container.",
-                    "embedModeAlways": "Altijd insluiten in MKV",
-                    "embedModeWhenTooLong": "Alleen wanneer pad limieten overschrijdt",
-                    "embedModeNever": "Nooit insluiten (zijbestanden)",
-                    "detectUnknownLanguagesDescription": "Gebruik AI om automatisch de taal te detecteren van ingebedde ondertitelsporen zonder taaltag. Gedetecteerde talen worden opgeslagen in de database voor gebruik bij bronselectie.",
+      "skipWhenTargetEmbeddedDescription": "Wanneer ingeschakeld, vertaling overslaan als het mediabestand al een ingebed ondertitelspoor bevat in je doeltaal. Dit bespaart API-kosten en verwerkingstijd.",
+      "embedModeDescription": "Bepaalt of vertaalde ondertitels worden weggeschreven als zijbestanden of worden ingesloten in de MKV-container.",
+      "embedModeAlways": "Altijd insluiten in MKV",
+      "embedModeWhenTooLong": "Alleen wanneer pad limieten overschrijdt",
+      "embedModeNever": "Nooit insluiten (zijbestanden)",
+      "detectUnknownLanguagesDescription": "Gebruik AI om automatisch de taal te detecteren van ingebedde ondertitelsporen zonder taaltag. Gedetecteerde talen worden opgeslagen in de database voor gebruik bij bronselectie.",
       "fixOverlappingSubtitlesDescription": "Lost automatisch overlappende ondertitels op door de timing van de vorige, huidige en volgende ondertitel aan te passen op basis van tekstlengte.",
       "stripSubtitleFormattingDescription": "Schakel deze optie in om alle opmaak-tags (bijv. cursief, vet, kleur, positie) van (SRT) ondertitels te verwijderen, resulterend in platte-tekst ondertitels.",
       "removeLanguageTagDescription": "Verwijder taaltags (bijv. \".en.\") uit bestandsnamen.",
@@ -791,7 +806,8 @@
       "key_placeholder": "temperatuur",
       "value_placeholder": "0.3",
       "remove": "Parameter verwijderen",
-      "addParameter": "Parameter toevoegen"
+      "addParameter": "Parameter toevoegen",
+      "empty": "Nog geen aangepaste parameters toegevoegd."
     },
     "validation": {
       "description": "Configureer validatieregels voor ondertitels. Deze regels worden toegepast bij het verwerken van ondertitelbestanden. Als een validatie mislukt, wordt de vertaling geannuleerd."

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from '@/plugins/i18n'
+import CheckMarkCicleIcon from '@/components/icons/CheckMarkCicleIcon.vue'
+import ExclamationIcon from '@/components/icons/ExclamationIcon.vue'
 import RefreshIcon from '@/components/icons/RefreshIcon.vue'
 import TriggerJob from '@/components/common/TriggerJob.vue'
 import { useScheduleStore } from '@/store/schedule'
 import services from '@/services'
 
-const i18n = useI18n()
+const { translate } = useI18n()
 const scheduleStore = useScheduleStore()
 
 interface JobInfo {
@@ -103,7 +105,7 @@ const fetchJobs = async () => {
 
         await fetchFailedJobs(0, 10)
     } catch (e) {
-        error.value = errorFetchingJobs.value
+        error.value = translate('statistics.fetchFailed')
         console.error('Failed to fetch job queue:', e)
     } finally {
         isLoading.value = false
@@ -151,8 +153,6 @@ const loadMoreFailedJobs = async () => {
         isLoadingMoreFailed.value = false
     }
 }
-
-const errorFetchingJobs = computed(() => i18n.translate('statistics.fetchFailed'))
 
 const clearFailedJobs = async () => {
     isClearingFailed.value = true
@@ -208,8 +208,14 @@ const jobDisplayNames: Record<string, string> = {
     UnknownLanguageDetectionJob: 'schedule.jobDisplay.languageDetection',
     SubtitleOcrJob: 'schedule.jobDisplay.subtitleOcr',
     LibraryCheckJob: 'schedule.jobDisplay.libraryCheck',
+    SubtitleLanguageContradictionJob: 'schedule.jobDisplay.subtitleLanguageCheck',
     VerifyAssIntegrityJob: 'schedule.jobDisplay.verifyAssIntegrity',
     WebhookJob: 'schedule.jobDisplay.webhook'
+}
+
+const humanizeJobName = (raw: string): string => {
+    const withoutSuffix = raw.replace(/Job$/, '')
+    return withoutSuffix.replace(/([a-z0-9])([A-Z])/g, '$1 $2').trim() || raw
 }
 
 const jobPriority = (jobName: string): number => {
@@ -242,7 +248,7 @@ const getCountdown = (dateStr?: string): { text: string; seconds: number } => {
     const diff = target - now.value
     const seconds = Math.floor(diff / 1000)
 
-    if (diff <= 0) return { text: i18n.translate('statistics.now'), seconds: 0 }
+    if (diff <= 0) return { text: translate('statistics.now'), seconds: 0 }
 
     const mins = Math.floor(seconds / 60)
     const secs = seconds % 60
@@ -266,28 +272,44 @@ const getCountdown = (dateStr?: string): { text: string; seconds: number } => {
 const formatDuration = (dateStr?: string): string => {
     if (!dateStr) return ''
     const diff = Date.now() - new Date(dateStr).getTime()
-    const minutes = Math.floor(diff / 60000)
+    const minutes = Math.max(0, Math.floor(diff / 60000))
     const hours = Math.floor(diff / 3600000)
 
-    if (minutes < 1) return i18n.translate('statistics.justStarted')
+    if (minutes < 1) return translate('statistics.justStarted')
     if (minutes < 60) return `${minutes}m`
     return `${hours}h ${minutes % 60}m`
 }
 
 const formatCron = (cron?: string): string => {
     if (!cron) return ''
-    if (cron.includes('*/15 * * * *')) return '15m'
-    if (cron.includes('0 * * * *')) return '1h'
-    if (cron.includes('0 0 * * *')) return '1d'
-    if (cron.includes('0 0 * * 0')) return '1w'
-    if (cron.includes('0 22 * * *')) return 'daily'
+    const parts = cron.trim().split(/\s+/)
+    if (parts.length === 5) {
+        const [min, hour, dom, month, dow] = parts
+        const everyMin = /^\*\/(\d+)$/.exec(min)
+        if (everyMin && hour === '*' && dom === '*' && month === '*' && dow === '*') {
+            return `${everyMin[1]}m`
+        }
+        const everyHour = /^\*\/(\d+)$/.exec(hour)
+        if (min === '0' && everyHour && dom === '*' && month === '*' && dow === '*') {
+            return `${everyHour[1]}h`
+        }
+        if (min === '0' && hour === '*' && dom === '*' && month === '*' && dow === '*') {
+            return '1h'
+        }
+        if (/^\d+$/.test(min) && /^\d+$/.test(hour) && dom === '*' && month === '*') {
+            const hh = hour.padStart(2, '0')
+            const mm = min.padStart(2, '0')
+            if (dow === '*') return `${hh}:${mm}`
+            if (dow === '0') return '1w'
+        }
+    }
     return cron
 }
 
 const getJobDisplayName = (job: JobInfo): string => {
     const id = job.jobName || job.name
     const key = jobDisplayNames[id]
-    return key ? i18n.translate(key) : id
+    return key ? translate(key) : humanizeJobName(id)
 }
 
 const triggerJob = async (jobName: string) => {
@@ -298,133 +320,157 @@ const triggerJob = async (jobName: string) => {
 
 <template>
     <div class="flex h-full flex-col">
-        <div class="mb-3 flex items-center justify-between">
-            <h3 class="text-primary-content/70 text-sm font-medium">
-                {{ i18n.translate('statistics.jobQueue') }}
+        <div class="mb-3 flex items-center justify-between gap-2">
+            <h3 class="text-primary-content/70 truncate text-sm font-medium">
+                {{ translate('statistics.jobQueue') }}
             </h3>
-            <button
-                @click="fetchJobs"
-                :disabled="isLoading"
-                class="text-primary-content/50 hover:text-primary-content p-1 transition-colors"
-                :title="i18n.translate('statistics.refresh')">
-                <RefreshIcon
-                    class="h-4 w-4"
-                    :class="{ 'animate-spin': localLoading || isLoading }" />
-            </button>
+            <div class="flex shrink-0 items-center gap-2">
+                <router-link
+                    to="/settings/tasks"
+                    class="text-secondary-content hover:text-primary-content text-xs transition-colors">
+                    {{ translate('statistics.viewAll') }}
+                </router-link>
+                <button
+                    type="button"
+                    :disabled="isLoading"
+                    class="text-secondary-content hover:text-primary-content cursor-pointer p-1 transition-colors"
+                    :aria-label="translate('statistics.refresh')"
+                    :title="translate('statistics.refresh')"
+                    @click="fetchJobs">
+                    <RefreshIcon
+                        class="size-4"
+                        :class="{ 'animate-spin': localLoading || isLoading }" />
+                </button>
+            </div>
         </div>
 
-        <div v-if="error" class="py-4 text-center text-sm text-red-400">
+        <div v-if="error" class="text-danger py-4 text-center text-sm">
             {{ error }}
         </div>
 
         <div
             v-else-if="jobs.length === 0 && failedJobsList.length === 0"
-            class="text-primary-content/50 flex flex-1 items-center justify-center text-sm">
-            <div class="text-center">
-                <div class="mb-2 text-2xl">✓</div>
-                <div>{{ i18n.translate('statistics.noJobs') }}</div>
-            </div>
+            class="text-secondary-content flex flex-1 flex-col items-center justify-center gap-2 text-sm">
+            <CheckMarkCicleIcon class="text-success size-5" aria-hidden="true" />
+            <span>{{ translate('statistics.noJobs') }}</span>
         </div>
 
-        <div v-else class="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
-            <!-- Running Jobs -->
+        <div v-else class="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
             <div v-if="runningJobs.length > 0">
-                <h4 class="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-green-400/80">
-                    <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-green-400"></span>
-                    {{ i18n.translate('statistics.running') }} ({{ runningJobs.length }})
+                <h4
+                    class="text-success mb-1.5 flex items-center gap-1.5 text-xs font-medium tabular-nums">
+                    <span class="bg-success size-1.5 animate-pulse rounded-full" />
+                    {{ translate('statistics.running') }} ({{ runningJobs.length }})
                 </h4>
                 <div class="space-y-1.5">
                     <div
                         v-for="job in runningJobs"
                         :key="job.id"
-                        class="rounded-md border border-green-500/20 bg-green-500/5 p-2">
-                        <div class="flex items-center justify-between">
-                            <div class="text-primary-content truncate text-xs font-medium">
-                                {{ getJobDisplayName(job) }}
-                            </div>
+                        class="border-success/40 bg-success-soft rounded-md border px-3 py-2">
+                        <div class="text-primary-content truncate text-xs font-medium">
+                            {{ getJobDisplayName(job) }}
                         </div>
-                        <div class="text-primary-content/50 mt-0.5 text-xs">
-                            {{ i18n.translate('statistics.runningFor') }} {{ formatDuration(job.startedAt) }}
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Scheduled Jobs -->
-            <div v-if="scheduledJobs.length > 0">
-                <h4 class="text-primary-content/50 mb-1.5 text-xs font-medium">
-                    {{ i18n.translate('statistics.scheduled') }} ({{ scheduledJobs.length }})
-                </h4>
-                <div class="space-y-1.5">
-                    <div
-                        v-for="job in scheduledJobs"
-                        :key="job.id"
-                        class="bg-secondary/30 hover:bg-secondary/50 rounded-md p-2 transition-colors">
-                        <div class="flex items-center justify-between gap-2">
-                            <div class="text-primary-content truncate text-xs font-medium">
-                                {{ getJobDisplayName(job) }}
-                            </div>
-                            <div class="flex shrink-0 items-center gap-2">
-                                <span v-if="job.cron" class="text-primary-content/40 text-xs">
-                                    {{ formatCron(job.cron) }}
-                                </span>
-                                <TriggerJob
-                                    @toggle:trigger="triggerJob(job.jobName!)"
-                                    class="shrink-0" />
-                            </div>
-                        </div>
-                        <div class="text-primary-content/50 mt-0.5 text-xs">
-                            <span v-if="job.nextExecution" class="text-accent font-medium">
-                                {{ i18n.translate('statistics.inLabel') }} {{ getCountdown(job.nextExecution).text }}
-                            </span>
-                            <span v-else-if="job.lastExecution">
-                                {{ i18n.translate('statistics.lastLabel') }} {{ formatDuration(job.lastExecution) }} {{ i18n.translate('statistics.ago') }}
-                            </span>
+                        <div class="text-secondary-content mt-0.5 text-xs tabular-nums">
+                            {{ translate('statistics.runningFor') }}
+                            {{ formatDuration(job.startedAt) }}
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Failed Jobs -->
             <div v-if="failedJobsList.length > 0">
-                <div class="mb-1.5 flex items-center justify-between">
-                    <h4 class="flex items-center gap-1.5 text-xs font-medium text-red-400/80">
-                        <span class="text-red-400">⚠</span>
-                        {{ i18n.translate('statistics.failedJobs') }} ({{ failedJobsTotal }})
+                <div class="mb-1.5 flex items-center justify-between gap-2">
+                    <h4
+                        class="text-danger flex items-center gap-1.5 text-xs font-medium tabular-nums">
+                        <ExclamationIcon class="size-3.5 shrink-0" aria-hidden="true" />
+                        {{ translate('statistics.failedJobs') }} ({{ failedJobsTotal }})
                     </h4>
                     <button
-                        @click="clearFailedJobs"
+                        type="button"
                         :disabled="isClearingFailed"
-                        class="text-xs text-red-400/70 hover:text-red-400 disabled:opacity-50">
-                        {{ isClearingFailed ? i18n.translate('statistics.clearing') : i18n.translate('statistics.clearAll') }}
+                        class="text-danger cursor-pointer text-xs hover:underline disabled:opacity-50"
+                        @click="clearFailedJobs">
+                        {{
+                            isClearingFailed
+                                ? translate('statistics.clearing')
+                                : translate('statistics.clearAll')
+                        }}
                     </button>
                 </div>
                 <div class="space-y-1.5">
                     <div
                         v-for="job in failedJobsList"
                         :key="job.id"
-                        class="rounded-md border border-red-500/20 bg-red-500/5 p-2">
+                        class="border-danger/40 bg-danger-soft rounded-md border px-3 py-2">
                         <div class="text-primary-content truncate text-xs font-medium">
                             {{ getJobDisplayName(job) }}
                         </div>
                         <div
                             v-if="job.error"
-                            class="mt-1 truncate text-xs text-red-400"
+                            class="text-danger mt-0.5 truncate text-xs"
                             :title="job.error">
                             {{ job.error }}
                         </div>
-                        <div v-if="job.failedAt" class="text-primary-content/40 mt-0.5 text-xs">
-                            {{ formatDuration(job.failedAt) }} {{ i18n.translate('statistics.ago') }}
+                        <div
+                            v-if="job.failedAt"
+                            class="text-secondary-content mt-0.5 text-xs tabular-nums">
+                            {{ formatDuration(job.failedAt) }} {{ translate('statistics.ago') }}
                         </div>
                     </div>
                 </div>
                 <button
                     v-if="hasMoreFailedJobs"
-                    @click="loadMoreFailedJobs"
+                    type="button"
                     :disabled="isLoadingMoreFailed"
-                    class="mt-2 w-full rounded-md border border-red-500/20 py-1.5 text-xs text-red-400/70 hover:bg-red-500/5 hover:text-red-400 disabled:opacity-50">
-                    {{ isLoadingMoreFailed ? i18n.translate('statistics.loading') : i18n.translate('statistics.showMore') }}
+                    class="border-danger/40 text-danger hover:bg-danger-soft mt-2 w-full cursor-pointer rounded-md border py-1.5 text-xs transition-colors disabled:opacity-50"
+                    @click="loadMoreFailedJobs">
+                    {{
+                        isLoadingMoreFailed
+                            ? translate('statistics.loading')
+                            : translate('statistics.showMore')
+                    }}
                 </button>
+            </div>
+
+            <div v-if="scheduledJobs.length > 0">
+                <h4 class="text-secondary-content/80 mb-1 text-xs font-medium tabular-nums">
+                    {{ translate('statistics.scheduled') }} ({{ scheduledJobs.length }})
+                </h4>
+                <div class="divide-field divide-y">
+                    <div
+                        v-for="job in scheduledJobs"
+                        :key="job.id"
+                        class="flex items-center justify-between gap-2 py-2 first:pt-1 last:pb-1">
+                        <div class="min-w-0 flex-1">
+                            <div class="text-primary-content truncate text-xs font-medium">
+                                {{ getJobDisplayName(job) }}
+                            </div>
+                            <div class="text-secondary-content mt-0.5 text-xs tabular-nums">
+                                <span
+                                    v-if="job.nextExecution"
+                                    class="text-primary-content/85 font-medium">
+                                    {{ translate('statistics.inLabel') }}
+                                    {{ getCountdown(job.nextExecution).text }}
+                                </span>
+                                <span v-else-if="job.lastExecution">
+                                    {{ translate('statistics.lastLabel') }}
+                                    {{ formatDuration(job.lastExecution) }}
+                                    {{ translate('statistics.ago') }}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="flex shrink-0 items-center gap-2">
+                            <span
+                                v-if="job.cron"
+                                class="border-field bg-primary text-secondary-content rounded border px-1.5 py-0.5 font-mono text-[11px]">
+                                {{ formatCron(job.cron) }}
+                            </span>
+                            <TriggerJob
+                                class="shrink-0"
+                                @toggle:trigger="triggerJob(job.jobName!)" />
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

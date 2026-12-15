@@ -3,7 +3,7 @@
     <p v-if="!onboardingStore.isActive" class="text-secondary-content text-sm leading-6">
         {{ translate('settings.services.batchSupportAvailable') }}
         <router-link
-            :to="{ name: 'subtitle-settings' }"
+            :to="{ name: 'services-settings', query: { section: 'requests' } }"
             class="text-accent underline transition hover:brightness-125">
             {{ translate('settings.services.batchSupportLink') }}
         </router-link>

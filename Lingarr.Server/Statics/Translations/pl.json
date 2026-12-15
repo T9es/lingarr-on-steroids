@@ -67,8 +67,7 @@
     "debugPanel": {
       "compareView": "Porównanie obok siebie"
     },
-    "duplicateTest": {
-    },
+    "duplicateTest": {},
     "confirmClearAll": "Czy na pewno chcesz wyczyścić całą historię testów?",
     "clearSelection": "Wyczyść zaznaczenie",
     "nextMissing": "Następny brakujący",
@@ -186,7 +185,17 @@
     "averageDuration": "średnio {duration}",
     "provider": "Dostawca",
     "succeeded": "Udane",
-    "average": "Średnio"
+    "average": "Średnio",
+    "hideWidget": "Ukryj widżet",
+    "range1y": "1 rok",
+    "range24h": "24 godziny",
+    "range30d": "30 dni",
+    "range7d": "7 dni",
+    "rangeAll": "Cały okres",
+    "rangeCustom": "Własny",
+    "selectDateRange": "Wybierz zakres dat",
+    "showWidget": "Pokaż widżet",
+    "timeRange": "Zakres czasu"
   },
   "movies": {
     "title": "Tytuł",
@@ -296,8 +305,8 @@
     "workloadLibrary": "Biblioteka",
     "workloadUpload": "Przesłane"
   },
-    "schedule": {
-        "jobName": "Nazwa zadania",
+  "schedule": {
+    "jobName": "Nazwa zadania",
     "state": "Stan",
     "lastExecution": "Ostatnie wykonanie",
     "nextExecution": "Następne wykonanie",
@@ -502,7 +511,11 @@
       "nanoGptUsageTitle": "Użycie NanoGPT",
       "nanoGptWeeklyAllowance": "Tygodniowy limit tokenów",
       "nanoGptWeeklyAllowancePreset": "Użyj tygodniowego limitu 60M",
-      "nanoGptWeeklyTokens": "Tygodniowe tokeny"
+      "nanoGptWeeklyTokens": "Tygodniowe tokeny",
+      "sectionCustom": "Własne parametry",
+      "sectionPrompts": "Instrukcje",
+      "sectionProvider": "Dostawca i języki",
+      "sectionRequests": "Żądania i partie"
     },
     "tokenUsage": {
       "title": "Limity Użycia Tokenów",
@@ -546,10 +559,10 @@
       "maxBatchSize": "Maksymalny rozmiar partii:",
       "maxBatchSizeDescription": "Maksymalna liczba linii napisów do przetworzenia w jednej partii. Pozostaw 0 dla braku limitu.",
       "maxRetries": "Ponowne próby żądania API:",
-                    "maxRetriesDescription": "Ile razy ponowić, gdy API tłumaczeń zwróci błąd (limity szybkości, przekroczenia czasu itp.).",
-                    "maxRequestRetries": "Maksymalna liczba ponowień żądania tłumaczenia:",
-                    "maxRequestRetriesDescription": "Maksymalna liczba ponowień nieudanego żądania tłumaczenia przed trwałym porzuceniem. Ustaw 0 dla nieograniczonej liczby.",
-                    "retryDelay": "Opóźnienie między ponownymi próbami:",
+      "maxRetriesDescription": "Ile razy ponowić, gdy API tłumaczeń zwróci błąd (limity szybkości, przekroczenia czasu itp.).",
+      "maxRequestRetries": "Maksymalna liczba ponowień żądania tłumaczenia:",
+      "maxRequestRetriesDescription": "Maksymalna liczba ponowień nieudanego żądania tłumaczenia przed trwałym porzuceniem. Ustaw 0 dla nieograniczonej liczby.",
+      "retryDelay": "Opóźnienie między ponownymi próbami:",
       "retryDelayDescription": "Początkowe opóźnienie przed ponowną próbą, w sekundach.",
       "retryDelayMultiplier": "Mnożnik opóźnienia ponownej próby:",
       "retryDelayMultiplierDescription": "Czynnik, o który zwiększa się opóźnienie po każdej ponownej próbie.",
@@ -568,7 +581,9 @@
       "repairContextRadiusDescription": "Liczba otaczających linii do uwzględnienia z każdą nieudaną linią dla lepszej jakości tłumaczenia (tylko tryb odroczony).",
       "repairMaxRetries": "Ponowne próby naprawy:",
       "repairMaxRetriesDescription": "Ile razy ponowić partię naprawy, jeśli się nie powiedzie (tylko tryb odroczony).",
-      "enablePostTranslationQualityGateDescription": "Po włączeniu, błędy walidacji jakości blokują publikację. Po wyłączeniu, błędy są tylko logowane, a tłumaczenie jest publikowane."
+      "enablePostTranslationQualityGateDescription": "Po włączeniu, błędy walidacji jakości blokują publikację. Po wyłączeniu, błędy są tylko logowane, a tłumaczenie jest publikowane.",
+      "groupBatching": "Przetwarzanie partiami",
+      "groupRetries": "Ponowienia i równoległość"
     },
     "subtitle": {
       "title": "Napisy",
@@ -580,12 +595,12 @@
       "outputModeBoth": "ASS + SRT",
       "outputModeMatchSource": "Dopasuj do źródła",
       "outputModeSrtOnly": "Tylko SRT",
-                    "skipWhenTargetEmbeddedDescription": "Gdy włączone, pomiń tłumaczenie, jeśli plik multimedialny już zawiera osadzoną ścieżkę napisów w Twoim języku docelowym. To oszczędza koszty API i czas przetwarzania.",
-                    "embedModeDescription": "Określa, czy przetłumaczone napisy są zapisywane jako pliki boczne, czy osadzane w kontenerze MKV.",
-                    "embedModeAlways": "Zawsze osadzaj w MKV",
-                    "embedModeWhenTooLong": "Tylko gdy ścieżka przekracza limity",
-                    "embedModeNever": "Nigdy nie osadzaj (pliki boczne)",
-                    "detectUnknownLanguagesDescription": "Użyj AI do automatycznego wykrywania języka osadzonych ścieżek napisów bez tagu językowego. Wykryte języki są przechowywane do wyboru źródła.",
+      "skipWhenTargetEmbeddedDescription": "Gdy włączone, pomiń tłumaczenie, jeśli plik multimedialny już zawiera osadzoną ścieżkę napisów w Twoim języku docelowym. To oszczędza koszty API i czas przetwarzania.",
+      "embedModeDescription": "Określa, czy przetłumaczone napisy są zapisywane jako pliki boczne, czy osadzane w kontenerze MKV.",
+      "embedModeAlways": "Zawsze osadzaj w MKV",
+      "embedModeWhenTooLong": "Tylko gdy ścieżka przekracza limity",
+      "embedModeNever": "Nigdy nie osadzaj (pliki boczne)",
+      "detectUnknownLanguagesDescription": "Użyj AI do automatycznego wykrywania języka osadzonych ścieżek napisów bez tagu językowego. Wykryte języki są przechowywane do wyboru źródła.",
       "fixOverlappingSubtitlesDescription": "Automatycznie rozwiązuje nakładające się napisy, dostosowując czas poprzedniego, bieżącego i następnego napisu na podstawie długości tekstu.",
       "stripSubtitleFormattingDescription": "Włącz tę opcję, aby usunąć wszystkie tagi formatowania (np. kursywa, pogrubienie, kolor, pozycja) z napisów (SRT), co skutkuje napisami w zwykłym tekście.",
       "removeLanguageTagDescription": "Usuń tagi językowe (np. \".en.\") z nazw plików.",
@@ -791,7 +806,8 @@
       "key_placeholder": "temperatura",
       "value_placeholder": "0.3",
       "remove": "Usuń parametr",
-      "addParameter": "Dodaj parametr"
+      "addParameter": "Dodaj parametr",
+      "empty": "Nie dodano jeszcze własnych parametrów."
     },
     "validation": {
       "description": "Skonfiguruj reguły walidacji dla napisów. Reguły te będą stosowane podczas przetwarzania plików napisów. Jeśli walidacja nie powiedzie się, tłumaczenie zostanie anulowane."

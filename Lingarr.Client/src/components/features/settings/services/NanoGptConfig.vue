@@ -13,7 +13,8 @@
         <p class="text-secondary-content text-xs leading-5">
             {{ translate('settings.services.nanoGptDescription') }}
         </p>
-        <div class="rounded-md bg-yellow-500/10 p-3 text-sm leading-5 text-yellow-300">
+        <div
+            class="border-warning/40 bg-warning-soft text-warning rounded-md border p-3 text-sm leading-5">
             {{ translate('settings.services.nanoGptReliabilityWarning') }}
         </div>
 
@@ -52,17 +53,17 @@
 
         <div
             v-if="selectedModelIsPaid"
-            class="rounded-md bg-yellow-500/10 p-3 text-sm text-yellow-300">
+            class="border-warning/40 bg-warning-soft text-warning rounded-md border p-3 text-sm">
             {{ translate('settings.services.nanoGptPaidModelWarning') }}
         </div>
         <div
             v-if="selectedModelHasKnownIssues"
-            class="rounded-md bg-red-500/10 p-3 text-sm leading-5 text-red-300">
+            class="border-danger/40 bg-danger-soft text-danger rounded-md border p-3 text-sm leading-5">
             {{ translate('settings.services.nanoGptKnownIssueModelWarning') }}
         </div>
         <div
             v-if="selectedModelLacksStructuredOutput"
-            class="rounded-md bg-yellow-500/10 p-3 text-sm text-yellow-300">
+            class="border-warning/40 bg-warning-soft text-warning rounded-md border p-3 text-sm">
             {{ translate('settings.services.nanoGptStructuredOutputWarning') }}
         </div>
 

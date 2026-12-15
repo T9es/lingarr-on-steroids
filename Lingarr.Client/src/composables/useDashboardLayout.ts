@@ -55,21 +55,21 @@ export const MARGIN = [16, 16] as [number, number]
  * Row 11: job-queue (left) | api-usage (right)
  */
 const DEFAULT_LAYOUT: LayoutItem[] = [
-    { i: 'active-translations', x: 0, y: 0, w: 12, h: 3, minW: 6, minH: 2 },
-    { i: 'translation-history', x: 0, y: 3, w: 12, h: 6, minW: 6, minH: 4 },
-    { i: 'media-overview', x: 0, y: 9, w: 6, h: 2, minW: 4, minH: 2 },
-    { i: 'error-log', x: 6, y: 9, w: 6, h: 4, minW: 4, minH: 2 },
-    { i: 'job-queue', x: 0, y: 13, w: 6, h: 4, minW: 3, minH: 3 },
-    { i: 'api-usage', x: 6, y: 13, w: 6, h: 4, minW: 3, minH: 3 }
+    { i: 'media-overview', x: 0, y: 0, w: 6, h: 2, minW: 4, minH: 2 },
+    { i: 'active-translations', x: 6, y: 0, w: 6, h: 2, minW: 4, minH: 2 },
+    { i: 'translation-history', x: 0, y: 2, w: 7, h: 4, minW: 5, minH: 4 },
+    { i: 'api-usage', x: 7, y: 2, w: 5, h: 4, minW: 3, minH: 3 },
+    { i: 'job-queue', x: 0, y: 6, w: 6, h: 4, minW: 3, minH: 3 },
+    { i: 'error-log', x: 6, y: 6, w: 6, h: 4, minW: 4, minH: 2 }
 ]
 
 const DEFAULT_WIDGETS: WidgetMeta[] = [
+    { id: 'media-overview', title: 'statistics.mediaOverview', visible: true },
     { id: 'active-translations', title: 'statistics.activeTranslations', visible: true },
     { id: 'translation-history', title: 'statistics.translationHistory', visible: true },
-    { id: 'media-overview', title: 'statistics.mediaOverview', visible: true },
-    { id: 'error-log', title: 'statistics.errorLog', visible: true },
+    { id: 'api-usage', title: 'statistics.apiUsage', visible: true },
     { id: 'job-queue', title: 'statistics.jobQueue', visible: true },
-    { id: 'api-usage', title: 'statistics.apiUsage', visible: true }
+    { id: 'error-log', title: 'statistics.errorLog', visible: true }
 ]
 
 /**
