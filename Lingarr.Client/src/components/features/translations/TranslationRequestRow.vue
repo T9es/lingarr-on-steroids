@@ -13,7 +13,7 @@
             @click="$emit('open')">
             <div class="min-w-0 flex-1 md:flex md:items-center md:gap-4">
                 <div class="min-w-0 md:flex-1">
-                    <div class="flex min-w-0 items-center gap-2">
+                    <div class="flex min-w-0 items-center justify-between gap-2">
                         <span
                             v-if="item.mediaType === MEDIA_TYPE.EPISODE"
                             v-show-title
@@ -56,8 +56,10 @@
                 </div>
 
                 <div
-                    class="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 md:mt-0 md:w-88 md:shrink-0 md:flex-nowrap">
-                    <TranslationRequestStatusBadge :status="item.status" class="shrink-0" />
+                    class="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 md:mt-0 md:w-96 md:shrink-0 md:flex-nowrap">
+                    <div class="shrink-0 md:w-28">
+                        <TranslationRequestStatusBadge :status="item.status" />
+                    </div>
                     <template v-if="item.status === TRANSLATION_STATUS.INPROGRESS">
                         <TranslationProgress
                             :progress="item.progress ?? 0"

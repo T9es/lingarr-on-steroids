@@ -13,7 +13,7 @@
         <p
             v-if="problem"
             class="mt-1 text-xs"
-            :class="file.status === STATUS.FAILED ? 'text-red-500' : 'text-yellow-500'">
+            :class="file.status === STATUS.FAILED ? 'text-danger' : 'text-warning'">
             {{ translate(problem) }}
         </p>
         <p v-if="detail" class="text-secondary-content/70 mt-1 text-xs break-words">

@@ -67,7 +67,7 @@
                 accept=".srt,.ass,.ssa,.vtt"
                 @change="onFilePicked" />
         </label>
-        <p v-if="problem" role="alert" class="text-sm text-red-500">{{ problem }}</p>
+        <p v-if="problem" role="alert" class="text-danger text-sm">{{ problem }}</p>
     </div>
 </template>
 

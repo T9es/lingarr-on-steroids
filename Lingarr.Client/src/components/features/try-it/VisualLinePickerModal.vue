@@ -54,7 +54,7 @@
 
             <div
                 v-else-if="error"
-                class="flex h-full items-center justify-center px-6 text-center text-sm text-red-500">
+                class="text-danger flex h-full items-center justify-center px-6 text-center text-sm">
                 {{ error }}
             </div>
 

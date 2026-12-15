@@ -66,7 +66,7 @@
                 <input ref="fileInput" class="hidden" type="file" multiple @change="handlePicker" />
             </section>
 
-            <p v-if="errorMessage" class="text-sm text-red-500" role="alert">{{ errorMessage }}</p>
+            <p v-if="errorMessage" class="text-danger text-sm" role="alert">{{ errorMessage }}</p>
 
             <section v-if="uploader.queue.value.length > 0" class="space-y-2" aria-live="polite">
                 <p v-if="uploader.isUploading.value" class="text-sm">
@@ -78,7 +78,7 @@
                     :key="item.id"
                     class="bg-secondary border-field rounded-md border px-3 py-2 text-sm">
                     <p class="truncate">{{ item.name }}</p>
-                    <p v-if="item.error" class="mt-1 text-xs text-red-500">{{ item.error }}</p>
+                    <p v-if="item.error" class="text-danger mt-1 text-xs">{{ item.error }}</p>
                     <div v-else class="bg-primary mt-2 h-1.5 rounded">
                         <div
                             class="bg-accent h-1.5 rounded transition-all"

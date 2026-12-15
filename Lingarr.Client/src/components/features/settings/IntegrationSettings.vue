@@ -62,7 +62,7 @@
                     {{ isSaving ? translate('common.saving') : translate('common.saveChanges') }}
                 </button>
             </div>
-            <p v-if="saveError" class="text-sm text-red-500" role="alert">{{ saveError }}</p>
+            <p v-if="saveError" class="text-danger text-sm" role="alert">{{ saveError }}</p>
 
             <div class="text-secondary-content space-y-1 text-sm">
                 <p v-if="originalInstances.length > 0">

@@ -3,7 +3,7 @@
         <p v-if="running" role="status" class="text-secondary-content text-sm break-words">
             {{ logs.at(-1)?.message || translate('tryIt.working') }}
         </p>
-        <p v-if="error !== null" role="alert" class="text-sm break-words text-red-500">
+        <p v-if="error !== null" role="alert" class="text-danger text-sm break-words">
             {{ error || translate('tryIt.failed') }}
         </p>
 
@@ -22,7 +22,7 @@
             </p>
             <table v-if="lines.length" class="w-full table-fixed text-sm">
                 <thead>
-                    <tr class="text-secondary-content border-secondary/40 border-b text-left">
+                    <tr class="text-secondary-content border-field/70 border-b text-left">
                         <th class="w-1/2 py-1 pr-3 font-normal">
                             {{ translate('tryIt.original') }}
                         </th>
@@ -33,13 +33,13 @@
                     <tr
                         v-for="line in lines"
                         :key="line.position"
-                        class="border-secondary/40 border-b align-top">
+                        class="border-field/70 border-b align-top">
                         <td class="text-secondary-content py-1.5 pr-3 break-words">
                             {{ line.original }}
                         </td>
                         <td
                             class="py-1.5 break-words"
-                            :class="line.success ? 'text-primary-content' : 'text-red-500'">
+                            :class="line.success ? 'text-primary-content' : 'text-danger'">
                             {{ line.success ? line.translated : translate('tryIt.notTranslated') }}
                         </td>
                     </tr>
@@ -101,8 +101,8 @@ const tokens = computed(
 )
 
 const levelClass = (level: string) => {
-    if (level.toUpperCase() === 'ERROR') return 'text-red-500'
-    if (level.toUpperCase() === 'WARNING') return 'text-yellow-500'
+    if (level.toUpperCase() === 'ERROR') return 'text-danger'
+    if (level.toUpperCase() === 'WARNING') return 'text-warning'
     return 'text-secondary-content'
 }
 </script>

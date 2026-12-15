@@ -11,7 +11,7 @@
                 <li
                     v-for="item in results"
                     :key="item.id"
-                    class="border-secondary/40 flex items-center gap-3 border-b">
+                    class="border-field/70 flex items-center gap-3 border-b">
                     <button
                         type="button"
                         class="hover:bg-accent/10 min-w-0 flex-1 cursor-pointer px-1 py-2 text-left"
@@ -24,13 +24,13 @@
                             <span v-if="item.success">
                                 {{ item.translatedLines }}/{{ item.totalLines }}
                             </span>
-                            <span v-else class="text-red-500">{{ translate('tryIt.failed') }}</span>
+                            <span v-else class="text-danger">{{ translate('tryIt.failed') }}</span>
                             · {{ new Date(item.createdAt).toLocaleString() }}
                         </span>
                     </button>
                     <button
                         type="button"
-                        class="text-secondary-content cursor-pointer text-xs hover:text-red-500"
+                        class="text-secondary-content hover:text-danger cursor-pointer text-xs"
                         @click="remove(item.id)">
                         {{ translate('common.delete') }}
                     </button>
@@ -46,7 +46,7 @@
                 </button>
                 <button
                     type="button"
-                    class="text-secondary-content ml-auto cursor-pointer hover:text-red-500"
+                    class="text-secondary-content hover:text-danger ml-auto cursor-pointer"
                     @click="clearAll">
                     {{ translate('translationTest.clearAll') }}
                 </button>

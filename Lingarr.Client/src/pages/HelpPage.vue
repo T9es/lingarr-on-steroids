@@ -163,7 +163,7 @@ const facts = computed(() => {
 
 const update = computed(() => {
     if (version.value.newVersion) {
-        return { text: translate('help.install.available'), tone: 'text-green-500' }
+        return { text: translate('help.install.available'), tone: 'text-success' }
     }
     const key = version.value.isDevBuild ? 'help.install.ahead' : 'help.install.upToDate'
     return { text: translate(key), tone: 'text-secondary-content' }

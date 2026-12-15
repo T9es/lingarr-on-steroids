@@ -6,7 +6,7 @@
 
                 <div class="flex flex-col gap-4 md:flex-row md:gap-6">
                     <nav
-                        class="flex shrink-0 gap-1 overflow-x-auto md:w-44 md:flex-col"
+                        class="flex shrink-0 flex-wrap gap-1.5 md:w-44 md:flex-col md:flex-nowrap md:gap-1"
                         :aria-label="translate('settings.subtitle.title')">
                         <button
                             v-for="name in SECTIONS"
@@ -71,7 +71,7 @@
                                     cleanupOrphanedSubtitles === 'true' &&
                                     useSubtitleTagging !== 'true'
                                 "
-                                class="mt-2 rounded-md border border-yellow-500/50 bg-yellow-500/10 p-3 text-sm text-yellow-500">
+                                class="border-warning/40 bg-warning-soft text-warning mt-2 rounded-md border p-3 text-sm">
                                 {{ translate('settings.subtitle.cleanupRequiresTagging') }}
                             </p>
                         </template>

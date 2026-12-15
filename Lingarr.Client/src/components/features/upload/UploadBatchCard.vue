@@ -29,7 +29,7 @@
             </label>
         </header>
 
-        <p v-if="errorMessage" class="mt-2 text-sm text-red-500" role="alert">
+        <p v-if="errorMessage" class="text-danger mt-2 text-sm" role="alert">
             {{ errorMessage }}
         </p>
 

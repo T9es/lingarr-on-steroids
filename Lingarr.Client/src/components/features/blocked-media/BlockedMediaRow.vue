@@ -25,11 +25,10 @@
                 </div>
 
                 <div
-                    class="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 md:mt-0 md:w-88 md:shrink-0 md:flex-nowrap">
-                    <TranslationStateBadge
-                        :state="item.translationState"
-                        show-label
-                        class="shrink-0" />
+                    class="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 md:mt-0 md:w-[26rem] md:shrink-0 md:flex-nowrap">
+                    <div class="shrink-0 md:w-40">
+                        <TranslationStateBadge :state="item.translationState" show-label />
+                    </div>
                     <span
                         v-if="summary"
                         class="text-secondary-content min-w-0 truncate text-sm"

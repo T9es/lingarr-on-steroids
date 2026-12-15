@@ -27,8 +27,10 @@
                     </span>
                 </div>
                 <div
-                    class="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 md:mt-0 md:w-80 md:shrink-0 md:flex-nowrap">
-                    <TranslationStateBadge :state="state" show-label class="shrink-0" />
+                    class="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 md:mt-0 md:w-96 md:shrink-0 md:flex-nowrap">
+                    <div class="shrink-0 md:w-40">
+                        <TranslationStateBadge :state="state" show-label />
+                    </div>
                     <span class="text-secondary-content text-sm md:truncate">{{ summary }}</span>
                 </div>
             </div>
