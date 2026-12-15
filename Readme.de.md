@@ -38,7 +38,7 @@ Die v3-Version bringt umfangreiche Änderungen gegenüber v2.5.0. Wenn du nur ei
 - **Konfigurierbares Job-Scheduling auf der neuen Tasks-Seite.** Jeder Hangfire- und Übersetzungsjob hat einen eigenen Enable-Schalter und einen Cron-Ausdrück. Die Tasks-Seite ist die umbenannte und neu gestaltete Schedule-Seite, mit geteilten CardComponent-Karten, einem responsiven 1/2/3-Spalten-Raster, Lade- und Leerzuständen und korrigiertem SignalR-Cleanup. Der alte Automationsblock in der Limits-Karte ist weg.
 - **Konfigurierbares Embedding und Spracherkennung mit neuer UI.** Frontend-Einstellungen für MKV-Embedded-Subtitle-Verhalten, untagged-Stream-Spracherkennung und ein Request-Retry-Cap.
 - **MKV-Embed-Fallback für länge Ausgabepfade.** Wenn der Pfad der übersetzten Untertiteldatei gangige Dateisystemlimits uberschreitet (länge Anime-Dateinamen sind der typische Ausloser), wird die Übersetzung direkt in das Original-MKV eingebettet.
-- **Upload-Workspace unter Übersetzungen verschoben.** Der Upload Workspace ist jetzt als Tab in der Übersetzungs-Seite erreichbar, sodass man nicht mehr zwischen Top-Level-Seiten wechseln muss.
+- **Upload-Workspace als eigene Seite.** Der Upload Workspace ist direkt über die Navigation erreichbar, um einzelne Untertitel- und Videodateien zu übersetzen.
 - **Dashboard Infinite Scroll, Completed Translation Compare Viewer, API-Usage-Widget-Erweiterungen.** Quality-of-Life-Updates, die sich bei großen Bibliotheken bezahlt machen.
 - **GitHub-Issue-Vorlagen** für Bug, Featüre und Setup-Fragen liegen unter `.github/ISSUE_TEMPLATE/`. Bitte nutze sie beim Öffnen von Issues.
 
@@ -88,7 +88,7 @@ Dieser Fork konzentriert sich auf stabile Warteschlängen, Multi-Instance-Biblio
 - Fehlschlage erscheinen in einem Quality-Gate-Audit, in dem du die problematische Zeile inline bearbeiten und dann akzeptieren oder ablehnen kannst. Fehlgeschlagene Batches können gesammelt neu eingereiht oder verworfen werden.
 - Ein Completed Translation Compare Viewer erlaubt es, Quell- und Zieltext nach Abschluss direkt nebeneinänder zu vergleichen.
 - Das Dashboard-Verlaufs-Widget nutzt Infinite Scroll statt Paginierung, was bei großen Bibliotheken wichtig wird.
-- Der Upload Workspace ist jetzt als Tab in der Übersetzungs-Seite erreichbar, um Seitenwechsel zu reduzieren. Custom Sources bleibt ein eigener Eintrag in den Einstellungen.
+- Der Upload Workspace ist als eigene Seite direkt über die Navigation erreichbar. Custom Sources bleibt ein eigener Eintrag in den Einstellungen.
 - Konfigurierbares Job-Scheduling liegt auf der neu gestalteten Tasks-Seite (vormals Schedule) mit Per-Job-Enable-Schaltern, Cron-Ausdrücken, geteilten CardComponent-Karten, responsivem Raster und expliziten Lade-/Leerzuständen.
 - Der Client bietet 11 integrierte Themes und nicht nur einen Hell/Dunkel-Schalter.
 - Die UI ist in Englisch, Niederlandisch, Deutsch, Franzosisch, Spanisch, Polnisch und vereinfachtem Chinesisch verfugbar.

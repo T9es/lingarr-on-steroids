@@ -39,7 +39,7 @@ v3 版本相比 v2.5.0 是一次重大变更。如果你只读一节，请读这
 - **新版 Tasks 页面提供可配置的作业调度。** 每个 Hangfire 和翻译作业都有独立的启用开关和 cron 表达式。Tasks 页面是 Schedule 页面的重命名和重新设计版本，使用共享的 CardComponent、1/2/3 列响应式网格、显式的加载和空状态、以及修正后的 SignalR 清理。Limits 卡片上原来的 automation 块已移除。
 - **可配置的嵌入和语言检测，并提供新的 UI。** 前端设置支持 MKV 嵌入行为、未打标签流的语言检测，以及请求重试上限。
 - **MKV 嵌入回退应对过长输出路径。** 如果翻译后字幕路径超过常见文件系统限制（长动漫文件名是典型例子），翻译结果会直接嵌入回原始 MKV。
-- **Upload workspace 移入 translations。** Upload Workspace 现在作为 Translations 页面里的一个标签页，减少跨页面跳转。
+- **独立的 Upload Workspace 页面。** Upload Workspace 在主导航中拥有独立页面，可直接上传并翻译单个字幕或视频文件。
 - **仪表盘无限滚动、Completed Translation Compare Viewer、API 用量组件增强。** 这些体验改进在大体量媒体库中尤为有用。
 - **GitHub Issue 模板** 涵盖 bug、feature 和 setup，存放在 `.github/ISSUE_TEMPLATE/`。提交 issue 时请使用这些模板。
 
@@ -90,7 +90,7 @@ Lingarr on Steroids 是 [Lingarr](https://github.com/lingarr-translate/lingarr) 
 - 失败会进入质量门审计，你可以就地编辑出问题的 cue 并接受或拒绝。失败的批次支持批量重排队或批量忽略。
 - 完成后可使用翻译对比查看器并排查看源文本与翻译结果。
 - 仪表盘历史组件改为无限滚动，减少大媒体库下的分页操作。
-- Upload Workspace 现在作为 Translations 页面内的一个标签页，减少跨页面跳转。Custom Sources 仍保留为设置中的独立入口。
+- Upload Workspace 在主导航中拥有独立页面。Custom Sources 仍保留为设置中的独立入口。
 - 重新设计的 Tasks 页面（原 Schedule 页面）提供可配置的作业调度，包含按作业开关、cron 表达式、共享 CardComponent、响应式网格以及显式的加载和空状态。
 - 客户端内置 11 个主题，而不只是明暗两种模式。
 - UI 已翻译为英语、荷兰语、德语、法语、西班牙语、波兰语和简体中文。

@@ -39,7 +39,7 @@ La versión v3 trae cambios importantes respecto a v2.5.0. Si solo vas a leer un
 - **Programador de trabajos configurable en la nueva página Tasks.** Cada trabajo de Hangfire y de traducción tiene su propio interruptor y una expresion cron. La página Tasks sustituye a la antigua Schedule, con componentes CardComponent compartidos, una rejilla 1/2/3 responsive, estados de carga y vacio, y limpieza de SignalR corregida. El bloque antiguo de automatización de la tarjeta limits se ha eliminado.
 - **Embedding y detección de idioma configurables, con nueva UI.** Ajustes de frontend para comportamiento de embedding MKV, detección de idioma en streams sin etiqueta y limite de reintentos por peticion.
 - **Fallback de embedding MKV para rutas largas.** Si la ruta del subtítulo traducido excede limites habituales del sistema de archivos (los nombres de archivo de anime son los casos tipicos), la traducción se embebe en el MKV original.
-- **Upload workspace movido bajo translations.** Upload Workspace vive ahora como pestana dentro de la página Translations, reduciendo saltos entre páginas.
+- **Upload Workspace como página dedicada.** Upload Workspace tiene su propia página en la navegación principal para traducir archivos sueltos de subtítulos o vídeo.
 - **Scroll infinito en el dashboard, completed translation compare viewer, mejoras del widget de uso de API.** Mejoras de calidad de vida para bibliotecas grandes.
 - **Plantillas de issues de GitHub** para bug, feature y setup viven en `.github/ISSUE_TEMPLATE/`. Usalas al abrir issues.
 
@@ -90,7 +90,7 @@ Este fork se centra en colas mas fiables, bibliotecas con varias instancias, rep
 - Los fallos aparecen en un audit de quality gate donde puedes editar el cue problematico y aceptarlo o rechazarlo. Los lotes fallidos se pueden reencolar o descartar en bloque.
 - Un completed translation compare viewer permite diff entre origen y traducción tras finalizar.
 - El widget de historial del dashboard usa scroll infinito en vez de páginacion, lo que importa en bibliotecas grandes.
-- Upload Workspace es ahora una pestana dentro de la página Translations para reducir saltos entre páginas. Custom Sources sigue siendo una entrada propia dentro de los ajustes.
+- Upload Workspace cuenta con su propia página en la navegación principal. Custom Sources sigue siendo una entrada propia dentro de los ajustes.
 - El programador de trabajos configurable vive en la nueva página Tasks (antes Schedule), con interruptores por trabajo, expresiones cron, CardComponent compartidos, rejilla responsive y estados de carga y vacio.
 - El cliente incluye 11 temas integrados, no solo un interruptor claro/oscuro.
 - La UI esta traducida a ingles, neerlandes, aleman, frances, español, polaco y chino simplificado.

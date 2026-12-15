@@ -39,7 +39,7 @@ De v3-release is een flinke verandering ten opzichte van v2.5.0. Als je maar een
 - **Configureerbare job scheduling op de nieuwe Tasks-pagina.** Elke Hangfire- en vertaaljob heeft een eigen aan/uit-schakelaar en een cron-expressie. De Tasks-pagina is de hernoemde en opnieuw ontworpen Schedule-pagina, met gedeelde CardComponent-kaarten, een responsive 1/2/3-kolomsraster, laad- en leeg-statussen, en gecorrigeerde SignalR-cleanup. Het oude automation-blok op de limits-kaart is weg.
 - **Configureerbare embedding en taaldetectie, met nieuwe UI.** Frontend-instellingen voor MKV-embedded-ondertitelgedrag, taaldetectie op niet-getagde streams en een limiet op vertaal-herkansingen.
 - **MKV-embed fallback voor lange uitvoer-paden.** Als het pad van de vertaalde ondertitel de gangbare bestandssysteemlimieten zou overschrijden (lange anime-bestandsnamen zijn de bekendste boosdoener), wordt de vertaling terug in de oorspronkelijke MKV ingebed.
-- **Upload workspace verplaatst onder translations.** De Upload Workspace leeft nu als tabblad in de Translations-pagina, zodat je niet meer tussen topniveau-pagina's hoeft te springen.
+- **Upload Workspace als eigen pagina.** De Upload Workspace heeft een eigen pagina in het hoofdmenu om losse ondertitel- en videobestanden te vertalen.
 - **Oneindig scrollen in het dashboard, completed translation compare viewer, uitbreidingen op de API-usage-widget.** Quality-of-life-verbeteringen die lonen bij grote bibliotheken.
 - **GitHub-issue-sjablonen** voor bug, feature en setup-vragen staan onder `.github/ISSUE_TEMPLATE/`. Gebruik ze als je een issue opent.
 
@@ -90,7 +90,7 @@ Deze fork richt zich op betrouwbaardere queues, multi-instance bibliotheken, sub
 - Mislukkingen verschijnen in een quality-gate-audit waar je de problematische cue inline kunt bewerken en dan accepteren of afwijzen. Mislukte batches zijn in bulk opnieuw in de wachtrij te zetten of te verwerpen.
 - Een completed translation compare viewer laat je na afloop de bron en de vertaling naast elkaar vergelijken.
 - De dashboardgeschiedenis-widget gebruikt oneindig scrollen in plaats van paginering, wat uitmaakt bij grote bibliotheken.
-- De Upload Workspace is nu als tabblad in de Translations-pagina opgenomen om minder tussen pagina's te hoeven springen. Custom Sources blijft een eigen item in de instellingen.
+- De Upload Workspace heeft een eigen pagina in het hoofdmenu. Custom Sources blijft een eigen item in de instellingen.
 - Configureerbare job scheduling leeft op de opnieuw ontworpen Tasks-pagina (voorheen Schedule), met per-job aan/uit-schakelaars, cron-expressies, gedeelde CardComponent-kaarten, responsive raster en expliciete laad-/leeg-statussen.
 - De client bevat 11 ingebouwde thema's, niet alleen een licht/donker-schakelaar.
 - De UI is vertaald naar Engels, Nederlands, Duits, Frans, Spaans, Pools en Vereenvoudigd Chinees.

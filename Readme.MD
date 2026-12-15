@@ -23,7 +23,9 @@
   <a href="Readme.zh.md">Chinese</a>
 </p>
 
----
+<p align="center">
+  <img src="docs/assets/dashboard.jpg" alt="Lingarr dashboard">
+</p>
 
 ## What is Lingarr?
 
@@ -31,30 +33,12 @@ Lingarr on Steroids is a self-hosted subtitle translation service for people who
 
 This project is a fork of [Lingarr](https://github.com/lingarr-translate/lingarr) focused on the parts that matter once a library becomes large: reliable queues, multiple Radarr/Sonarr instances, subtitle repair, quality review, and operational visibility.
 
-## See it in action
+## Screenshots
 
-These screenshots come from a local Lingarr instance and show public-safe product surfaces. Integration settings and screens with server details are intentionally excluded so the repository does not publish URLs or API keys. The comparison example uses a recent translated file and contains no infrastructure values or credentials.
-
-<table>
-  <tr>
-    <td colspan="2"><img src="docs/assets/dashboard.jpg" alt="Lingarr dashboard with translation history and recent activity"></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><em>Dashboard overview with translation history, library totals, and recent activity</em></td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="docs/assets/translation-detail.jpg" alt="Lingarr side-by-side subtitle comparison view"></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><em>Open a recent file to compare original and translated subtitle lines</em></td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="docs/assets/tasks.jpg" alt="Lingarr task scheduler"></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><em>Per-job schedules, limits, and enable/disable controls</em></td>
-  </tr>
-</table>
+| | |
+| --- | --- |
+| ![Library](docs/assets/library.jpg) | ![Translations](docs/assets/translations.jpg) |
+| ![Services](docs/assets/services.jpg) | ![Tasks](docs/assets/tasks.jpg) |
 
 ## How it works
 
@@ -99,7 +83,7 @@ Version 3 is a substantial change over v2.5.0. Highlights include:
 - The redesigned Tasks page with per-job enable toggles and cron schedules.
 - Configurable MKV embedding, untagged-stream language detection, and request retry limits.
 - MKV embed fallback when a translated output path would exceed common filesystem limits.
-- Upload Workspace as a tab inside Translations, plus dashboard infinite scroll and an enhanced API usage widget.
+- Dedicated Upload page for standalone subtitle and video files, dashboard infinite scroll, a redesigned API usage panel, and a "Try it on a subtitle" test drawer on Services.
 
 See the [CHANGELOG](CHANGELOG.md#migration-notes-for-3x-v300) for the complete release and migration notes.
 
@@ -272,12 +256,12 @@ See [Settings.MD](Settings.MD) for the complete environment reference.
 
 ## Project links
 
-- [CHANGELOG](CHANGELOG.md) — release notes and migrations
-- [Settings reference](Settings.MD) — environment variables and deployment options
-- [Contributing guide](CONTRIBUTING.md) — development workflow
-- [Security policy](SECURITY.md) — responsible disclosure
-- [GitHub issues](https://github.com/T9es/lingarr-on-steroids/issues) — bugs, features, and setup questions
-- [Discord](https://discord.gg/HkubmH2rcR) — community discussion
+- [CHANGELOG](CHANGELOG.md): release notes and migrations
+- [Settings reference](Settings.MD): environment variables and deployment options
+- [Contributing guide](CONTRIBUTING.md): development workflow
+- [Security policy](SECURITY.md): responsible disclosure
+- [GitHub issues](https://github.com/T9es/lingarr-on-steroids/issues): bugs, features, and setup questions
+- [Discord](https://discord.gg/HkubmH2rcR): community discussion
 
 ## Credits
 
