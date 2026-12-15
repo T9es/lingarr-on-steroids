@@ -44,7 +44,7 @@
             <select
                 v-if="useBatchTranslation == 'true'"
                 v-model="batchRetryMode"
-                class="border-accent bg-primary text-primary-content focus:ring-accent h-12 w-full cursor-pointer rounded-md border px-4 py-2 focus:ring-2 focus:outline-none">
+                class="border-field bg-primary text-primary-content focus:ring-accent h-12 w-full cursor-pointer rounded-md border px-4 py-2 focus:ring-2 focus:outline-none">
                 <option value="deferred">
                     {{ translate('settings.translation.batchRetryModeDeferred') }}
                 </option>

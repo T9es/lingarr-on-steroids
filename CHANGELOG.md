@@ -11,8 +11,11 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
 ### Changed
 
+- **Trying the translator** is a panel on Services instead of the Translation Test page. Search your
+  library or drop a subtitle file, and read the original beside the translation. The log, the
+  requests sent and earlier tests are one click away. Old links still open it.
 - **Help** is one page: answers to the common problems with a link to the right setting, a button to
-  run setup again, and the version details. It is translated into all seven languages. The full
+  run setup again, a line on what each page is for, and the version details. It is translated into all seven languages. The full
   documentation now opens on GitHub instead of being copied into the app.
 - **Setup** is eight steps that check as they go: connections are tested without saving, a new
   **Check your files** step finds folders Lingarr cannot open or write and maps the path for you, the
@@ -27,7 +30,7 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 - **Radarr and Sonarr cards** take their colours from your theme with a light orange or blue tint.
   A saved instance shows its connection, last sync and webhook URL, with **Sync now** and **Edit**.
 - Form fields and toggles have neutral borders, so themes with a red accent no longer make every
-  field look like an error. Path mapping is now linked from Integrations.
+  field look like an error. The Translations page, settings tabs and scrollbar follow suit. Path mapping is now linked from Integrations.
 - **Subtitle settings** are four short sections (Source, Scanned, Output files, Checks) with one
   line of help per option and the rest behind **Details**. The quality gate moved there from Services.
 - **Integrity** has one **Check my library** button. It reads every finished movie and episode and

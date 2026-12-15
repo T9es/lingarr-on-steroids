@@ -30,6 +30,26 @@
                 </template>
             </CardComponent>
 
+            <CardComponent :title="translate('help.pages.title')">
+                <template #content>
+                    <dl
+                        class="grid grid-cols-1 gap-x-6 text-sm sm:grid-cols-[max-content_minmax(0,1fr)] sm:gap-y-2">
+                        <template v-for="page in PAGES" :key="page.key">
+                            <dt>
+                                <router-link
+                                    :to="{ name: page.route }"
+                                    class="text-accent underline">
+                                    {{ translate(page.link) }}
+                                </router-link>
+                            </dt>
+                            <dd class="text-secondary-content mb-3 sm:mb-0">
+                                {{ translate(`help.pages.${page.key}`) }}
+                            </dd>
+                        </template>
+                    </dl>
+                </template>
+            </CardComponent>
+
             <CardComponent :title="translate('help.install.title')">
                 <template #content>
                     <dl class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm">
@@ -80,6 +100,20 @@ import CardComponent from '@/components/common/CardComponent.vue'
 import SettingRow from '@/components/common/SettingRow.vue'
 
 const REPOSITORY = 'https://github.com/T9es/lingarr-on-steroids'
+
+const PAGES = [
+    { key: 'dashboard', route: 'dashboard', link: 'navigation.dashboard' },
+    { key: 'movies', route: 'movies', link: 'navigation.movies' },
+    { key: 'shows', route: 'shows', link: 'navigation.tvShows' },
+    { key: 'translations', route: 'translations', link: 'navigation.translations' },
+    { key: 'upload', route: 'upload', link: 'navigation.upload' },
+    { key: 'integrations', route: 'integration-settings', link: 'navigation.integrations' },
+    { key: 'services', route: 'services-settings', link: 'navigation.services' },
+    { key: 'subtitle', route: 'subtitle-settings', link: 'navigation.subtitle' },
+    { key: 'integrity', route: 'integrity-settings', link: 'navigation.integrity' },
+    { key: 'tasks', route: 'tasks-settings', link: 'navigation.tasks' },
+    { key: 'logs', route: 'logs-settings', link: 'navigation.logs' }
+]
 
 const PROBLEMS = [
     { key: 'missing', route: 'integration-settings', link: 'navigation.integrations' },

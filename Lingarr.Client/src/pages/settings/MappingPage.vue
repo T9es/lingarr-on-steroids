@@ -4,7 +4,7 @@
             Source mapping
             <div class="flex space-x-4">
                 <button
-                    class="text-blue-500 transition duration-300 hover:text-blue-600"
+                    class="text-accent transition hover:brightness-125"
                     @click="addMapping">
                     <PlusIcon class="h-5 w-5" />
                 </button>

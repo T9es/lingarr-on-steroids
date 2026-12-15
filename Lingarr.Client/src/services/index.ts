@@ -20,6 +20,7 @@ import { crofAiService } from '@/services/crofAiService'
 import { tokenUsageService } from '@/services/tokenUsageService'
 import { dashboardService } from '@/services/dashboardService'
 import { libraryCheckService } from '@/services/libraryCheckService'
+import { testTranslationService } from '@/services/testTranslationService'
 
 const services = (axios: AxiosStatic): Services => ({
     setting: settingService(axios),
@@ -41,7 +42,8 @@ const services = (axios: AxiosStatic): Services => ({
     statistics: statisticsService(axios),
     logs: logsService(axios),
     dashboard: dashboardService(axios),
-    libraryCheck: libraryCheckService(axios)
+    libraryCheck: libraryCheckService(axios),
+    testTranslation: testTranslationService(axios)
 })
 
 export default services(import.meta.env.DEV ? axios : axios)

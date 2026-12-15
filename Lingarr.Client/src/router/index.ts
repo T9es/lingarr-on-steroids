@@ -27,9 +27,9 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/pages/UploadPage.vue')
     },
     {
-        name: 'translation-test',
         path: '/translation-test',
-        component: () => import('@/pages/TranslationTestPage.vue')
+        // The test tool is a panel on the Services page. What to try stays in the query.
+        redirect: (to) => ({ name: 'services-settings', query: { ...to.query, try: '1' } })
     },
     {
         path: '/settings',

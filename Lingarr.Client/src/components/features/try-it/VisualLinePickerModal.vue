@@ -54,13 +54,13 @@
 
             <div
                 v-else-if="error"
-                class="text-error flex h-full items-center justify-center px-6 text-center text-sm">
+                class="flex h-full items-center justify-center px-6 text-center text-sm text-red-500">
                 {{ error }}
             </div>
 
             <template v-else>
                 <div
-                    class="border-secondary/20 bg-primary/40 grid grid-cols-[4rem_7rem_minmax(0,1fr)] gap-3 border-b px-4 py-2 text-[11px] tracking-[0.2em] uppercase">
+                    class="border-secondary/20 grid grid-cols-[4rem_7rem_minmax(0,1fr)] gap-3 border-b px-4 py-2 text-xs">
                     <span class="text-secondary-content/70 text-right">#</span>
                     <span class="text-secondary-content/70">
                         {{ t('translationTest.time', 'Time') }}
@@ -103,7 +103,7 @@
             <button
                 @click="confirmSelection"
                 :disabled="selectedCount === 0"
-                class="bg-accent text-primary-content rounded px-4 py-2 font-medium disabled:opacity-50">
+                class="bg-accent text-accent-content rounded px-4 py-2 font-medium disabled:opacity-50">
                 {{
                     t('translationTest.confirmSelection', `Confirm (${selectedCount})`, {
                         count: selectedCount

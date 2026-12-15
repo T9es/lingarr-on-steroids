@@ -148,7 +148,7 @@
 }
 
 .shell-scroll::-webkit-scrollbar-thumb {
-    background: #242d3c;
+    background: var(--secondary);
 }
 
 .scrollbar-thin {
