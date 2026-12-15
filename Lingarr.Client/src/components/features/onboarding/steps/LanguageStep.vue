@@ -11,7 +11,7 @@
         <p
             v-if="!translateStore.isLanguagesLoading && languages.length === 0"
             role="alert"
-            class="text-sm text-red-500">
+            class="text-danger text-sm">
             {{ translate('onboarding.language.loadFailed') }}
             <button
                 type="button"

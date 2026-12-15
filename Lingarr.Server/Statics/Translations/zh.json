@@ -312,6 +312,7 @@
     "nextExecution": "下次执行",
     "actions": "操作",
     "run": "运行",
+    "disabled": "已禁用",
     "enqueued": "已入队",
     "planned": "已计划",
     "scheduled": "已计划",

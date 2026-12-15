@@ -216,13 +216,13 @@ const status = computed(() => {
     }
     if (!connected) {
         return {
-            dot: 'bg-red-500',
+            dot: 'bg-danger',
             text: message || translate('onboarding.instanceCard.connectionFailed')
         }
     }
 
     const connectedText = translate('onboarding.instanceCard.connected')
-    return { dot: 'bg-green-500', text: version ? `${connectedText} · v${version}` : connectedText }
+    return { dot: 'bg-success', text: version ? `${connectedText} · v${version}` : connectedText }
 })
 
 const lastSyncText = computed(() => {

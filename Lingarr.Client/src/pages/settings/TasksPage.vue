@@ -1,9 +1,10 @@
 <template>
-    <div class="grid grid-flow-row auto-rows-max grid-cols-1 gap-4 p-4 md:grid-cols-2 xl:grid-cols-3">
+    <div
+        class="grid grid-flow-row auto-rows-max grid-cols-1 gap-4 p-4 md:grid-cols-2 xl:grid-cols-3">
         <!-- Translation Limits -->
         <CardComponent
             class="md:col-span-2 xl:col-span-3"
-            :title="translate('settings.automation.limitsHeader')">
+            :title="stripColon(translate('settings.automation.limitsHeader'))">
             <template #description>
                 {{ translate('settings.automation.limitsDescription') }}
             </template>
@@ -11,34 +12,66 @@
                 <ReloadComponent @toggle:update="fetchJobs" />
             </template>
             <template #content>
-                <InputComponent
-                    :model-value="maxTranslationsPerRun"
-                    input-type="number"
-                    validation-type="number"
-                    :min-length="0"
-                    :label="translate('settings.automation.scheduleLimitLabel')"
-                    @update:model-value="setMaxTranslationsPerRun"
-                    @update:validation="() => void 0" />
+                <div class="max-w-3xl">
+                    <div>
+                        <SettingRow :label="translate('settings.automation.scheduleLimitLabel')">
+                            <div class="w-28">
+                                <InputComponent
+                                    :model-value="maxTranslationsPerRun"
+                                    type="number"
+                                    validation-type="number"
+                                    size="sm"
+                                    :min-length="0"
+                                    :aria-label="
+                                        translate('settings.automation.scheduleLimitLabel')
+                                    "
+                                    @update:model-value="setMaxTranslationsPerRun"
+                                    @update:validation="() => void 0" />
+                            </div>
+                        </SettingRow>
+                    </div>
 
-                <span class="font-semibold">
-                    {{ translate('settings.automation.defaultAgeThresholdLabel') }}
-                </span>
-                <InputComponent
-                    :model-value="movieAgeThreshold"
-                    input-type="number"
-                    validation-type="number"
-                    :min-length="0"
-                    :label="translate('settings.automation.movieAgeThresholdLabel')"
-                    @update:value="setMovieAgeThreshold"
-                    @update:validation="() => void 0" />
-                <InputComponent
-                    :model-value="showAgeThreshold"
-                    input-type="number"
-                    validation-type="number"
-                    :min-length="0"
-                    :label="translate('settings.automation.showAgeThresholdLabel')"
-                    @update:value="setShowAgeThreshold"
-                    @update:validation="() => void 0" />
+                    <div class="border-field/70 mt-4 border-t pt-4">
+                        <h3 class="text-primary-content text-sm font-semibold">
+                            {{
+                                stripColon(
+                                    translate('settings.automation.defaultAgeThresholdLabel')
+                                )
+                            }}
+                        </h3>
+                        <SettingRow
+                            :label="translate('settings.automation.movieAgeThresholdLabel')">
+                            <div class="w-28">
+                                <InputComponent
+                                    :model-value="movieAgeThreshold"
+                                    type="number"
+                                    validation-type="number"
+                                    size="sm"
+                                    :min-length="0"
+                                    :aria-label="
+                                        translate('settings.automation.movieAgeThresholdLabel')
+                                    "
+                                    @update:value="setMovieAgeThreshold"
+                                    @update:validation="() => void 0" />
+                            </div>
+                        </SettingRow>
+                        <SettingRow :label="translate('settings.automation.showAgeThresholdLabel')">
+                            <div class="w-28">
+                                <InputComponent
+                                    :model-value="showAgeThreshold"
+                                    type="number"
+                                    validation-type="number"
+                                    size="sm"
+                                    :min-length="0"
+                                    :aria-label="
+                                        translate('settings.automation.showAgeThresholdLabel')
+                                    "
+                                    @update:value="setShowAgeThreshold"
+                                    @update:validation="() => void 0" />
+                            </div>
+                        </SettingRow>
+                    </div>
+                </div>
             </template>
         </CardComponent>
 
@@ -87,7 +120,7 @@
                 <div class="text-primary-content/60 flex flex-wrap gap-x-4 gap-y-1 text-sm">
                     <span>
                         {{ translate('schedule.state') }}:
-                        {{ translate(`schedule.${job.currentState.toLowerCase()}`) }}
+                        {{ getJobStateLabel(job.currentState) }}
                     </span>
                     <span v-if="job.lastExecution">
                         {{ translate('schedule.lastExecution') }}:
@@ -136,6 +169,7 @@ import ReloadComponent from '@/components/common/ReloadComponent.vue'
 import TriggerJob from '@/components/common/TriggerJob.vue'
 import ToggleButton from '@/components/common/ToggleButton.vue'
 import ScheduleSelector from '@/components/common/ScheduleSelector.vue'
+import SettingRow from '@/components/common/SettingRow.vue'
 import InputComponent from '@/components/common/InputComponent.vue'
 import TaskIcon from '@/components/icons/TaskIcon.vue'
 import { useI18n } from '@/plugins/i18n'
@@ -151,6 +185,8 @@ const settingsCache = ref<Record<string, string>>({})
 const loaded = ref(false)
 type JobStateUpdatedCallback = (jobId: string, state: string) => void
 let jobStateUpdatedHandler: JobStateUpdatedCallback | undefined
+
+const stripColon = (label: string): string => label.replace(/:\s*$/, '')
 
 const jobDisplayNames: Record<string, string> = {
     AutomatedTranslationJob: 'schedule.jobDisplay.automatedTranslation',
@@ -192,13 +228,30 @@ const cronSettingMap: Record<string, string> = {
 }
 
 // Computed settings for limits card
-const maxTranslationsPerRun = computed((): string => settingsCache.value[SETTINGS.MAX_TRANSLATIONS_PER_RUN] || '10')
-const movieAgeThreshold = computed((): string => settingsCache.value[SETTINGS.MOVIE_AGE_THRESHOLD] || '172800')
-const showAgeThreshold = computed((): string => settingsCache.value[SETTINGS.SHOW_AGE_THRESHOLD] || '172800')
+const maxTranslationsPerRun = computed(
+    (): string => settingsCache.value[SETTINGS.MAX_TRANSLATIONS_PER_RUN] || '10'
+)
+const movieAgeThreshold = computed(
+    (): string => settingsCache.value[SETTINGS.MOVIE_AGE_THRESHOLD] || '172800'
+)
+const showAgeThreshold = computed(
+    (): string => settingsCache.value[SETTINGS.SHOW_AGE_THRESHOLD] || '172800'
+)
 
 function getJobDisplayName(job: IRecurringJob): string {
     const key = jobDisplayNames[job.id]
-    return key ? translate(key) : job.id
+    if (key) return translate(key)
+    return job.id
+        .replace(/Job$/, '')
+        .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+        .trim()
+}
+
+function getJobStateLabel(state: string): string {
+    if (!state) return ''
+    const key = `schedule.${state.toLowerCase()}`
+    const translated = translate(key)
+    return translated === key ? state : translated
 }
 
 function getEnabledValue(job: IRecurringJob): boolean {

@@ -3,12 +3,6 @@
 
     <!-- Media Servers Section -->
     <CardComponent :title="translate('settings.integrations.title') || 'Media Servers'">
-        <template #icon>
-            <div class="flex gap-2">
-                <RadarrIcon />
-                <SonarrIcon />
-            </div>
-        </template>
         <template #description>
             {{ translate('settings.integrations.description') }}
         </template>
@@ -72,7 +66,7 @@
                     <router-link :to="{ name: 'mapping-settings' }" class="underline">
                         {{ translate('settings.integrations.pathMappingLink') }}
                     </router-link>
-                    <span class="text-secondary-content/70">
+                    <span class="text-secondary-content/70 ml-1">
                         {{ translate('settings.integrations.pathMappingHint') }}
                     </span>
                 </p>
@@ -130,8 +124,8 @@
                     :class="[
                         'mt-3 rounded-md p-3 text-sm',
                         cleanupResult.success
-                            ? 'bg-green-500/10 text-green-600'
-                            : 'bg-red-500/10 text-red-500'
+                            ? 'bg-success-soft text-success'
+                            : 'bg-danger-soft text-danger'
                     ]">
                     {{ cleanupResult.message }}
                     <div
@@ -175,8 +169,6 @@ import {
 } from '@/utils/instances'
 import { useInstanceConnections } from '@/composables/useInstanceConnections'
 import CardComponent from '@/components/common/CardComponent.vue'
-import RadarrIcon from '@/components/icons/RadarrIcon.vue'
-import SonarrIcon from '@/components/icons/SonarrIcon.vue'
 import InstanceCard from '@/components/features/onboarding/InstanceCard.vue'
 import AddInstanceButton from '@/components/features/onboarding/AddInstanceButton.vue'
 import FolderSources from '@/components/features/folders/FolderSources.vue'

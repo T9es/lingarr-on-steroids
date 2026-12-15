@@ -18,7 +18,9 @@
             </button>
         </div>
 
-        <div v-if="errorMessage" class="mt-3 rounded-md bg-red-500/10 p-3 text-sm text-red-300">
+        <div
+            v-if="errorMessage"
+            class="border-danger/40 bg-danger-soft text-danger mt-3 rounded-md border p-3 text-sm">
             {{ errorMessage }}
         </div>
 
@@ -284,8 +286,8 @@ const UsageWindow = defineComponent({
                         h('div', {
                             class: [
                                 'bg-accent absolute top-0 left-0 h-full transition-all',
-                                percent > 80 ? 'bg-yellow-500' : '',
-                                percent >= 100 ? 'bg-red-500' : ''
+                                percent > 80 ? 'bg-warning' : '',
+                                percent >= 100 ? 'bg-danger' : ''
                             ],
                             style: { width: `${percent}%` }
                         })

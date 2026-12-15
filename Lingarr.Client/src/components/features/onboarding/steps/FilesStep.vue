@@ -52,7 +52,7 @@
         <button v-if="types.length" type="button" :class="buttonClass" @click="recheck">
             {{ translate('onboarding.files.checkAgain') }}
         </button>
-        <p v-if="error" role="alert" class="text-sm text-red-500">{{ error }}</p>
+        <p v-if="error" role="alert" class="text-danger text-sm">{{ error }}</p>
 
         <DirectoryModal :is-open="browsing !== null" @close="browsing = null" @select="selected" />
     </div>
@@ -129,13 +129,13 @@ const state = (type: ArrType) => {
     }
     if (summary.items === 0) {
         return {
-            dot: 'bg-yellow-500',
+            dot: 'bg-warning',
             text: translate('onboarding.files.empty', { service: serviceName(type) })
         }
     }
     if (summary.unreadableFolders > 0) {
         return {
-            dot: 'bg-red-500',
+            dot: 'bg-danger',
             text: translate('onboarding.files.unreadable', {
                 count: summary.unreadableFolders,
                 total: summary.checkedFolders,
@@ -144,10 +144,10 @@ const state = (type: ArrType) => {
         }
     }
     if (summary.canWrite === false) {
-        return { dot: 'bg-red-500', text: translate('onboarding.files.readOnly') }
+        return { dot: 'bg-danger', text: translate('onboarding.files.readOnly') }
     }
     return {
-        dot: 'bg-green-500',
+        dot: 'bg-success',
         text: translate('onboarding.files.ok', { count: summary.items })
     }
 }

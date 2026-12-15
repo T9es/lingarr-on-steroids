@@ -115,7 +115,7 @@
                 <p
                     v-if="onboardingStore.error !== null"
                     role="alert"
-                    class="min-w-0 flex-1 basis-40 text-right text-sm text-red-500">
+                    class="text-danger min-w-0 flex-1 basis-40 text-right text-sm">
                     {{ onboardingStore.error || translate('onboarding.failed') }}
                 </p>
                 <p

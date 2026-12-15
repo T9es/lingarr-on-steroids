@@ -18,7 +18,9 @@
             </button>
         </div>
 
-        <div v-if="errorMessage" class="mt-2 rounded-md bg-red-500/10 p-3 text-sm text-red-300">
+        <div
+            v-if="errorMessage"
+            class="border-danger/40 bg-danger-soft text-danger mt-2 rounded-md border p-3 text-sm">
             {{ errorMessage }}
         </div>
 
@@ -46,9 +48,7 @@
                     <span v-if="usage?.credits != null" class="text-xl font-bold">
                         {{ formatCredits(usage.credits) }}
                     </span>
-                    <span v-else class="text-xl font-bold">
-                        —
-                    </span>
+                    <span v-else class="text-xl font-bold">—</span>
                 </div>
             </div>
         </div>

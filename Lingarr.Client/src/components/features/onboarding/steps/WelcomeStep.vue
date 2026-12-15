@@ -56,7 +56,7 @@
                 @click="onboardingStore.skip()">
                 {{ translate('onboarding.welcome.skipButton') }}
             </button>
-            <p v-if="onboardingStore.error !== null" role="alert" class="text-sm text-red-500">
+            <p v-if="onboardingStore.error !== null" role="alert" class="text-danger text-sm">
                 {{ onboardingStore.error || translate('onboarding.failed') }}
             </p>
         </div>

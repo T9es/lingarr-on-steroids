@@ -21,7 +21,7 @@
                     v-if="onboardingStore.providerTest"
                     role="status"
                     class="min-w-0 flex-1 basis-60 text-sm break-words"
-                    :class="onboardingStore.providerTest.ok ? 'text-green-500' : 'text-red-500'">
+                    :class="onboardingStore.providerTest.ok ? 'text-success' : 'text-danger'">
                     {{ onboardingStore.providerTest.text }}
                 </p>
             </div>

@@ -1,6 +1,8 @@
 <template>
     <div class="border-secondary bg-primary mt-6 flex flex-col rounded-md border p-4 shadow-sm">
-        <div v-if="modeError" class="mb-2 rounded-md bg-red-500/10 p-2 text-sm text-red-300">
+        <div
+            v-if="modeError"
+            class="border-danger/40 bg-danger-soft text-danger mb-2 rounded-md border p-2 text-sm">
             {{ modeError }}
         </div>
         <div class="mb-4 flex items-center justify-between">
@@ -79,7 +81,9 @@
         </template>
 
         <template v-if="chutesMode === 'subscription'">
-            <div v-if="errorMessage" class="mt-3 rounded-md bg-red-500/10 p-3 text-sm text-red-300">
+            <div
+                v-if="errorMessage"
+                class="border-danger/40 bg-danger-soft text-danger mt-3 rounded-md border p-3 text-sm">
                 {{ errorMessage }}
             </div>
 
@@ -168,8 +172,8 @@
                         class="bg-accent absolute top-0 left-0 h-full transition-all"
                         :style="{ width: Math.min(tokenUsage.percentUsed, 100) + '%' }"
                         :class="{
-                            'bg-yellow-500': tokenUsage.percentUsed > 80,
-                            'bg-red-500': tokenUsage.percentUsed >= 100
+                            'bg-warning': tokenUsage.percentUsed > 80,
+                            'bg-danger': tokenUsage.percentUsed >= 100
                         }"></div>
                 </div>
 

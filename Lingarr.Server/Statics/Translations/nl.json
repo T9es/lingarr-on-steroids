@@ -312,6 +312,7 @@
     "nextExecution": "Volgende uitvoering",
     "actions": "Acties",
     "run": "Uitvoeren",
+    "disabled": "Uitgeschakeld",
     "enqueued": "In wachtrij",
     "planned": "Gepland",
     "scheduled": "Gepland",

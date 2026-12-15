@@ -3,9 +3,7 @@
         <div class="bg-tertiary flex items-center justify-between gap-2 p-4">
             Source mapping
             <div class="flex space-x-4">
-                <button
-                    class="text-accent transition hover:brightness-125"
-                    @click="addMapping">
+                <button class="text-accent transition hover:brightness-125" @click="addMapping">
                     <PlusIcon class="h-5 w-5" />
                 </button>
                 <LoaderCircleIcon v-if="loading" class="h-5 w-5 animate-spin" />
@@ -26,7 +24,7 @@
                 class="md:border-accent rounded-lg py-4 shadow-sm md:grid md:grid-cols-12 md:rounded-none md:border-b md:bg-transparent md:p-0 md:shadow-none">
                 <div class="float-right md:hidden">
                     <TimesIcon
-                        class="h-5 w-5 cursor-pointer text-red-500 transition duration-300 hover:text-red-600"
+                        class="text-danger hover:text-danger/80 h-5 w-5 cursor-pointer transition duration-300"
                         @click="removeMapping(index)" />
                 </div>
                 <div class="mb-2 md:col-span-4 md:mb-0 md:px-4 md:py-2">
@@ -83,7 +81,7 @@
                 <div
                     class="hidden items-center justify-between md:col-span-1 md:flex md:justify-end md:px-4 md:py-2">
                     <TimesIcon
-                        class="h-5 w-5 cursor-pointer text-red-500 transition duration-300 hover:text-red-600"
+                        class="text-danger hover:text-danger/80 h-5 w-5 cursor-pointer transition duration-300"
                         @click="removeMapping(index)" />
                 </div>
             </div>

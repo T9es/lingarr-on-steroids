@@ -42,7 +42,7 @@
                 v-if="outcome"
                 role="status"
                 class="text-sm"
-                :class="outcome.failed ? 'text-red-500' : 'text-primary-content'">
+                :class="outcome.failed ? 'text-danger' : 'text-primary-content'">
                 {{ outcome.text }}
             </p>
         </template>

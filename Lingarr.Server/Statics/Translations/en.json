@@ -315,6 +315,7 @@
     "running": "Running",
     "cronLabel": "Schedule",
     "noJobs": "No tasks scheduled yet",
+    "disabled": "Disabled",
     "enqueued": "Enqueued",
     "planned": "Planned",
     "scheduled": "Scheduled",

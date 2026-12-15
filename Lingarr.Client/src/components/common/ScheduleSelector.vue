@@ -38,17 +38,31 @@
                 validation-type="cron"
                 @update:validation="(val) => (customCronIsValid = val)"
                 @update:model-value="handleCustomCronChange" />
-            <p class="text-primary-content/60 text-xs">
+            <p class="text-secondary-content text-xs">
                 Format:
-                <code class="bg-accent/30 rounded px-1">minute</code>
-                <code class="bg-accent/30 rounded px-1">hour</code>
-                <code class="bg-accent/30 rounded px-1">day</code>
-                <code class="bg-accent/30 rounded px-1">month</code>
-                <code class="bg-accent/30 rounded px-1">weekday</code>
+                <code class="border-field bg-secondary text-primary-content rounded border px-1">
+                    minute
+                </code>
+                <code class="border-field bg-secondary text-primary-content rounded border px-1">
+                    hour
+                </code>
+                <code class="border-field bg-secondary text-primary-content rounded border px-1">
+                    day
+                </code>
+                <code class="border-field bg-secondary text-primary-content rounded border px-1">
+                    month
+                </code>
+                <code class="border-field bg-secondary text-primary-content rounded border px-1">
+                    weekday
+                </code>
                 · Use
-                <code class="bg-accent/30 rounded px-1">*</code>
+                <code class="border-field bg-secondary text-primary-content rounded border px-1">
+                    *
+                </code>
                 for "every" ·
-                <code class="bg-accent/30 rounded px-1">*/15</code>
+                <code class="border-field bg-secondary text-primary-content rounded border px-1">
+                    */15
+                </code>
                 = every 15
             </p>
         </div>

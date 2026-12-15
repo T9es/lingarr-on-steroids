@@ -28,8 +28,8 @@ import { useI18n } from '@/plugins/i18n'
 import { type ILanguage, type IMediaAccess, type ISettings, SETTINGS } from '@/ts'
 import { ARR_TYPES, INSTANCE_SETTINGS, isCompleteInstance } from '@/utils/instances'
 
-const GOOD = 'bg-green-500'
-const WARN = 'bg-yellow-500'
+const GOOD = 'bg-success'
+const WARN = 'bg-warning'
 const OFF = 'bg-secondary-content/50'
 
 const { translate } = useI18n()
@@ -66,7 +66,7 @@ const files = computed(() => {
         (summary) => summary.unreadableFolders > 0 || summary.canWrite === false
     )
     return broken
-        ? { value: translate('onboarding.summary.filesBroken'), dot: 'bg-red-500' }
+        ? { value: translate('onboarding.summary.filesBroken'), dot: 'bg-danger' }
         : { value: translate('onboarding.files.ok', { count }), dot: GOOD }
 })
 
@@ -78,7 +78,7 @@ const provider = computed(() => {
     if (test) {
         state = test.ok
             ? { key: 'onboarding.summary.tested', dot: GOOD }
-            : { key: 'onboarding.summary.testFailed', dot: 'bg-red-500' }
+            : { key: 'onboarding.summary.testFailed', dot: 'bg-danger' }
     }
     return { value: `${name} · ${translate(state.key)}`, dot: state.dot }
 })

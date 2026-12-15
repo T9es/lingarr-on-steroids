@@ -312,6 +312,7 @@
     "nextExecution": "Następne wykonanie",
     "actions": "Akcje",
     "run": "Uruchom",
+    "disabled": "Wyłączono",
     "enqueued": "W kolejce",
     "planned": "Planowane",
     "scheduled": "Zaplanowane",
