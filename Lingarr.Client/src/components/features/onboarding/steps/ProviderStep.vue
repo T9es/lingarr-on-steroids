@@ -35,7 +35,7 @@ import services from '@/services'
 import { useOnboardingStore } from '@/store/onboarding'
 import { useSettingStore } from '@/store/setting'
 import { useI18n } from '@/plugins/i18n'
-import { SETTINGS } from '@/ts'
+import { type ILanguage, SETTINGS } from '@/ts'
 import { apiErrorMessage } from '@/utils/apiError'
 import ServiceStep from '@/components/features/onboarding/steps/ServiceStep.vue'
 import ServiceConfigStep from '@/components/features/onboarding/steps/ServiceConfigStep.vue'
@@ -61,11 +61,20 @@ settingStore.$onAction(({ name }) => {
     if (name === 'updateSetting') onboardingStore.providerTest = null
 })
 
+// A self-hosted server may have only a few languages loaded, so pick one it offers.
+const testTarget = async () => {
+    const preferred = locale.value === 'en' ? 'es' : locale.value
+    const languages = await services.translate.getLanguages<ILanguage[]>()
+    const offered = languages.find((language) => language.code === 'en')?.targets ?? []
+    if (offered.includes(preferred)) return preferred
+    return offered.find((code) => code !== 'en') ?? preferred
+}
+
 const test = async () => {
     testing.value = true
     onboardingStore.providerTest = null
     try {
-        const target = locale.value === 'en' ? 'es' : locale.value
+        const target = await testTarget()
         const translated = await services.translate.translateLine(TEST_LINE, 'en', target)
         onboardingStore.providerTest = { ok: true, text: `${TEST_LINE} → ${translated}` }
     } catch (failure) {

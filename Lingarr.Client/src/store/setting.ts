@@ -80,6 +80,9 @@ export const useSettingStore = defineStore('setting', {
                     const translateStore = useTranslateStore()
                     await translateStore.setLanguages()
                     const newLanguages = translateStore.getLanguages
+                    // An empty list means the lookup failed (the server may not be set up yet),
+                    // not that no language is supported. Keep what was chosen.
+                    if (newLanguages.length === 0) return
 
                     // Filter source languages that still exist in the new languages
                     const validSourceLanguages = currentSourceLanguages.filter((currentLang) =>
