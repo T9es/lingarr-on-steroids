@@ -25,26 +25,34 @@
                             {{ item.title }}
                         </span>
                         <span
-                            class="border-field bg-secondary text-secondary-content shrink-0 rounded border px-1.5 py-0.5 text-xs tabular-nums">
+                            class="border-field bg-secondary text-secondary-content w-16 shrink-0 rounded border px-1.5 py-0.5 text-center text-xs tabular-nums md:hidden">
                             {{ languagePair }}
                         </span>
+                    </div>
+                    <div
+                        v-if="item.isPriority || extraWorkloadTag || sourceLabel"
+                        class="text-secondary-content mt-0.5 flex flex-wrap items-center gap-1.5 text-xs">
                         <span
                             v-if="item.isPriority"
-                            class="border-accent/50 bg-accent/15 text-primary-content hidden shrink-0 rounded border px-1.5 py-0.5 text-xs sm:inline">
+                            class="border-accent/50 bg-accent/15 text-primary-content rounded border px-1.5 py-0.25 text-[11px]">
                             {{ translate('translations.priority') }}
                         </span>
                         <span
                             v-if="extraWorkloadTag"
-                            class="border-field text-secondary-content hidden shrink-0 rounded border px-1.5 py-0.5 text-xs sm:inline">
+                            class="border-field text-secondary-content rounded border px-1.5 py-0.25 text-[11px]">
                             {{ extraWorkloadTag }}
                         </span>
+                        <span v-if="sourceLabel" class="truncate" :title="sourceLabel">
+                            {{ sourceLabel }}
+                        </span>
                     </div>
-                    <div
-                        v-if="sourceLabel"
-                        class="text-secondary-content mt-0.5 truncate text-xs"
-                        :title="sourceLabel">
-                        {{ sourceLabel }}
-                    </div>
+                </div>
+
+                <div class="hidden md:flex md:w-20 md:shrink-0 md:justify-center">
+                    <span
+                        class="border-field bg-secondary text-secondary-content w-16 rounded border px-1.5 py-0.5 text-center text-xs tabular-nums">
+                        {{ languagePair }}
+                    </span>
                 </div>
 
                 <div

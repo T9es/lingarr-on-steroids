@@ -67,8 +67,7 @@
     "debugPanel": {
       "compareView": "Comparación lado a lado"
     },
-    "duplicateTest": {
-    },
+    "duplicateTest": {},
     "confirmClearAll": "¿Está seguro de que desea limpiar todo el historial de pruebas?",
     "clearSelection": "Limpiar selección",
     "nextMissing": "Siguiente faltante",
@@ -186,7 +185,17 @@
     "averageDuration": "{duration} de media",
     "provider": "Proveedor",
     "succeeded": "Correctas",
-    "average": "Media"
+    "average": "Media",
+    "hideWidget": "Ocultar widget",
+    "range1y": "1 año",
+    "range24h": "24 horas",
+    "range30d": "30 días",
+    "range7d": "7 días",
+    "rangeAll": "Todo el historial",
+    "rangeCustom": "Personalizado",
+    "selectDateRange": "Seleccionar rango de fechas",
+    "showWidget": "Mostrar widget",
+    "timeRange": "Intervalo de tiempo"
   },
   "movies": {
     "title": "Título",
@@ -296,8 +305,8 @@
     "workloadLibrary": "Biblioteca",
     "workloadUpload": "Subida"
   },
-    "schedule": {
-        "jobName": "Nombre de tarea",
+  "schedule": {
+    "jobName": "Nombre de tarea",
     "state": "Estado",
     "lastExecution": "Última ejecución",
     "nextExecution": "Próxima ejecución",
@@ -502,7 +511,11 @@
       "nanoGptUsageTitle": "Uso de NanoGPT",
       "nanoGptWeeklyAllowance": "Asignación semanal de tokens",
       "nanoGptWeeklyAllowancePreset": "Usar asignación semanal de 60M",
-      "nanoGptWeeklyTokens": "Tokens semanales"
+      "nanoGptWeeklyTokens": "Tokens semanales",
+      "sectionCustom": "Parámetros personalizados",
+      "sectionPrompts": "Instrucciones",
+      "sectionProvider": "Proveedor e idiomas",
+      "sectionRequests": "Solicitudes y lotes"
     },
     "tokenUsage": {
       "title": "Límites de Uso de Tokens",
@@ -546,10 +559,10 @@
       "maxBatchSize": "Tamaño máximo del lote:",
       "maxBatchSizeDescription": "Número máximo de líneas de subtítulos a procesar en un solo lote. Deja en 0 para sin límite.",
       "maxRetries": "Reintentos de solicitud API:",
-                    "maxRetriesDescription": "Cuántas veces reintentar cuando la API de traducción devuelve un error (límites de tasa, tiempos de espera, etc.).",
-                    "maxRequestRetries": "Reintentos máximos de solicitud de traducción:",
-                    "maxRequestRetriesDescription": "Número máximo de veces que se reintenta una solicitud de traducción fallida antes de abandonarla permanentemente. 0 para ilimitado.",
-                    "retryDelay": "Retraso entre reintentos:",
+      "maxRetriesDescription": "Cuántas veces reintentar cuando la API de traducción devuelve un error (límites de tasa, tiempos de espera, etc.).",
+      "maxRequestRetries": "Reintentos máximos de solicitud de traducción:",
+      "maxRequestRetriesDescription": "Número máximo de veces que se reintenta una solicitud de traducción fallida antes de abandonarla permanentemente. 0 para ilimitado.",
+      "retryDelay": "Retraso entre reintentos:",
       "retryDelayDescription": "Retraso inicial antes de reintentar, en segundos.",
       "retryDelayMultiplier": "Multiplicador de retraso de reintento:",
       "retryDelayMultiplierDescription": "Factor por el cual el retraso aumenta después de cada reintento.",
@@ -568,7 +581,9 @@
       "repairContextRadiusDescription": "Número de líneas circundantes para incluir con cada línea fallida para mejor calidad de traducción (solo modo diferido).",
       "repairMaxRetries": "Reintentos de reparación:",
       "repairMaxRetriesDescription": "Cuántas veces reintentar el lote de reparación si falla (solo modo diferido).",
-      "enablePostTranslationQualityGateDescription": "Cuando está activado, los fallos de validación de calidad bloquean la publicación. Cuando está desactivado, se registra una advertencia y la traducción se publica de todos modos."
+      "enablePostTranslationQualityGateDescription": "Cuando está activado, los fallos de validación de calidad bloquean la publicación. Cuando está desactivado, se registra una advertencia y la traducción se publica de todos modos.",
+      "groupBatching": "Lotes",
+      "groupRetries": "Reintentos y concurrencia"
     },
     "subtitle": {
       "title": "Subtítulos",
@@ -580,12 +595,12 @@
       "outputModeBoth": "ASS + SRT",
       "outputModeMatchSource": "Coincidir con el origen",
       "outputModeSrtOnly": "Solo SRT",
-                    "skipWhenTargetEmbeddedDescription": "Cuando está habilitado, omitir traducción si el archivo multimedia ya contiene una pista de subtítulos incrustada en tu idioma de destino. Esto ahorra costos de API y tiempo de procesamiento.",
-                    "embedModeDescription": "Controla si los subtítulos traducidos se escriben como archivos secundarios o se incrustan en el contenedor MKV.",
-                    "embedModeAlways": "Siempre incrustar en MKV",
-                    "embedModeWhenTooLong": "Solo cuando la ruta excede límites",
-                    "embedModeNever": "Nunca incrustar (archivos secundarios)",
-                    "detectUnknownLanguagesDescription": "Usar IA para detectar automáticamente el idioma de las pistas de subtítulos incrustadas sin etiqueta de idioma. Los idiomas detectados se almacenan para la selección de fuentes.",
+      "skipWhenTargetEmbeddedDescription": "Cuando está habilitado, omitir traducción si el archivo multimedia ya contiene una pista de subtítulos incrustada en tu idioma de destino. Esto ahorra costos de API y tiempo de procesamiento.",
+      "embedModeDescription": "Controla si los subtítulos traducidos se escriben como archivos secundarios o se incrustan en el contenedor MKV.",
+      "embedModeAlways": "Siempre incrustar en MKV",
+      "embedModeWhenTooLong": "Solo cuando la ruta excede límites",
+      "embedModeNever": "Nunca incrustar (archivos secundarios)",
+      "detectUnknownLanguagesDescription": "Usar IA para detectar automáticamente el idioma de las pistas de subtítulos incrustadas sin etiqueta de idioma. Los idiomas detectados se almacenan para la selección de fuentes.",
       "fixOverlappingSubtitlesDescription": "Resuelve automáticamente subtítulos superpuestos ajustando la temporización del subtítulo anterior, actual y siguiente basándose en la longitud del texto.",
       "stripSubtitleFormattingDescription": "Habilita esta opción para eliminar todas las etiquetas de formato (ej: cursiva, negrita, color, posición) de los subtítulos (SRT), resultando en subtítulos de texto plano.",
       "removeLanguageTagDescription": "Eliminar etiquetas de idioma (ej: \".en.\") de los nombres de archivo.",
@@ -791,7 +806,8 @@
       "key_placeholder": "temperatura",
       "value_placeholder": "0.3",
       "remove": "Eliminar parámetro",
-      "addParameter": "Añadir parámetro"
+      "addParameter": "Añadir parámetro",
+      "empty": "Aún no se han añadido parámetros personalizados."
     },
     "validation": {
       "description": "Configura reglas de validación para subtítulos. Estas reglas se aplicarán al procesar archivos de subtítulos. Si una validación falla, la traducción será cancelada."

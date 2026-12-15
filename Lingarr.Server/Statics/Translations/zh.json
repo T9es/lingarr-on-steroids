@@ -67,8 +67,7 @@
     "debugPanel": {
       "compareView": "并排对比"
     },
-    "duplicateTest": {
-    },
+    "duplicateTest": {},
     "confirmClearAll": "您确定要清除所有测试历史吗？",
     "clearSelection": "清除选择",
     "nextMissing": "下一个缺失",
@@ -186,7 +185,17 @@
     "averageDuration": "平均 {duration}",
     "provider": "服务商",
     "succeeded": "成功率",
-    "average": "平均"
+    "average": "平均",
+    "hideWidget": "隐藏组件",
+    "range1y": "1 年",
+    "range24h": "24 小时",
+    "range30d": "30 天",
+    "range7d": "7 天",
+    "rangeAll": "全部时间",
+    "rangeCustom": "自定义",
+    "selectDateRange": "选择日期范围",
+    "showWidget": "显示组件",
+    "timeRange": "时间范围"
   },
   "movies": {
     "title": "标题",
@@ -296,8 +305,8 @@
     "workloadLibrary": "媒体库",
     "workloadUpload": "上传"
   },
-    "schedule": {
-        "jobName": "任务名称",
+  "schedule": {
+    "jobName": "任务名称",
     "state": "状态",
     "lastExecution": "上次执行",
     "nextExecution": "下次执行",
@@ -502,7 +511,11 @@
       "nanoGptUsageTitle": "NanoGPT 使用情况",
       "nanoGptWeeklyAllowance": "每周 token 额度",
       "nanoGptWeeklyAllowancePreset": "使用每周 60M 额度",
-      "nanoGptWeeklyTokens": "每周 tokens"
+      "nanoGptWeeklyTokens": "每周 tokens",
+      "sectionCustom": "自定义参数",
+      "sectionPrompts": "提示词",
+      "sectionProvider": "服务与语言",
+      "sectionRequests": "请求与批处理"
     },
     "tokenUsage": {
       "title": "Token 使用限制",
@@ -546,10 +559,10 @@
       "maxBatchSize": "最大批量大小：",
       "maxBatchSizeDescription": "在单个批次中处理的字幕行最大数量。设为0表示无限制。",
       "maxRetries": "API请求重试：",
-                    "maxRetriesDescription": "当翻译API返回错误（速率限制、超时等）时重试多少次。",
-                    "maxRequestRetries": "最大翻译请求重试次数：",
-                    "maxRequestRetriesDescription": "失败的翻译请求在永久放弃之前最多重试的次数。设置为0表示无限重试。",
-                    "retryDelay": "重试之间的延迟：",
+      "maxRetriesDescription": "当翻译API返回错误（速率限制、超时等）时重试多少次。",
+      "maxRequestRetries": "最大翻译请求重试次数：",
+      "maxRequestRetriesDescription": "失败的翻译请求在永久放弃之前最多重试的次数。设置为0表示无限重试。",
+      "retryDelay": "重试之间的延迟：",
       "retryDelayDescription": "重试前的初始延迟，以秒为单位。",
       "retryDelayMultiplier": "重试延迟乘数：",
       "retryDelayMultiplierDescription": "每次重试后延迟增加的因子。",
@@ -568,7 +581,9 @@
       "repairContextRadiusDescription": "为每个失败行包含的周围行数，以获得更好的翻译质量（仅限延迟模式）。",
       "repairMaxRetries": "修复重试：",
       "repairMaxRetriesDescription": "如果修复批次失败，重试多少次（仅限延迟模式）。",
-      "enablePostTranslationQualityGateDescription": "启用时，翻译质量验证失败将阻止发布。禁用时，失败仅记录警告，翻译仍会发布。"
+      "enablePostTranslationQualityGateDescription": "启用时，翻译质量验证失败将阻止发布。禁用时，失败仅记录警告，翻译仍会发布。",
+      "groupBatching": "批处理",
+      "groupRetries": "重试与并发"
     },
     "subtitle": {
       "title": "字幕",
@@ -580,12 +595,12 @@
       "outputModeBoth": "ASS + SRT",
       "outputModeMatchSource": "匹配源格式",
       "outputModeSrtOnly": "仅 SRT",
-                    "skipWhenTargetEmbeddedDescription": "启用后，如果媒体文件已包含目标语言的嵌入式字幕轨道，则跳过翻译。这可以节省API成本和处理时间。",
-                    "embedModeDescription": "控制翻译后的字幕是写入侧载文件还是嵌入到MKV容器中。",
-                    "embedModeAlways": "始终嵌入到MKV",
-                    "embedModeWhenTooLong": "仅在路径超出限制时",
-                    "embedModeNever": "从不嵌入（侧载文件）",
-                    "detectUnknownLanguagesDescription": "使用AI自动检测没有语言标签的嵌入式字幕流的语言。检测到的语言存储在数据库中，用于源选择。",
+      "skipWhenTargetEmbeddedDescription": "启用后，如果媒体文件已包含目标语言的嵌入式字幕轨道，则跳过翻译。这可以节省API成本和处理时间。",
+      "embedModeDescription": "控制翻译后的字幕是写入侧载文件还是嵌入到MKV容器中。",
+      "embedModeAlways": "始终嵌入到MKV",
+      "embedModeWhenTooLong": "仅在路径超出限制时",
+      "embedModeNever": "从不嵌入（侧载文件）",
+      "detectUnknownLanguagesDescription": "使用AI自动检测没有语言标签的嵌入式字幕流的语言。检测到的语言存储在数据库中，用于源选择。",
       "fixOverlappingSubtitlesDescription": "根据文本长度自动调整前一个、当前和下一个字幕的时间来解决重叠字幕。",
       "stripSubtitleFormattingDescription": "启用此选项可从（SRT）字幕中删除所有格式标签（例如：斜体、粗体、颜色、位置），从而生成纯文本字幕。",
       "removeLanguageTagDescription": "从文件名中删除语言标签（例如：\".en.\"）。",
@@ -791,7 +806,8 @@
       "key_placeholder": "temperature",
       "value_placeholder": "0.3",
       "remove": "删除参数",
-      "addParameter": "添加参数"
+      "addParameter": "添加参数",
+      "empty": "尚未添加自定义参数。"
     },
     "validation": {
       "description": "配置字幕验证规则。这些规则将在处理字幕文件时应用。如果验证失败，翻译将被取消。"

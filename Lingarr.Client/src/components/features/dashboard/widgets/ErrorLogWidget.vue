@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, nextTick } from 'vue'
+import { computed, ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { useI18n } from '@/plugins/i18n'
+import CaretDownIcon from '@/components/icons/CaretDownIcon.vue'
 import RefreshIcon from '@/components/icons/RefreshIcon.vue'
 import axios from 'axios'
 
-const i18n = useI18n()
+const { translate, locale } = useI18n()
 const PAGE_SIZE = 20
 
 interface ErrorLog {
@@ -19,6 +20,7 @@ interface ErrorLog {
 const errors = ref<ErrorLog[]>([])
 const isLoading = ref(false)
 const localLoading = ref(false)
+const loadError = ref<string | null>(null)
 const expandedId = ref<number | null>(null)
 const hasMore = ref(true)
 const isLoadingMore = ref(false)
@@ -30,6 +32,7 @@ const fetchErrors = async (reset = false) => {
     if (reset) {
         isLoading.value = true
         localLoading.value = true
+        loadError.value = null
         errors.value = []
         hasMore.value = true
     }
@@ -48,15 +51,16 @@ const fetchErrors = async (reset = false) => {
             errors.value = newErrors
         } else {
             const existingIds = new Set(errors.value.map((error) => error.id))
-            const dedupedErrors = newErrors.filter(
-                (error: ErrorLog) => !existingIds.has(error.id)
-            )
+            const dedupedErrors = newErrors.filter((error: ErrorLog) => !existingIds.has(error.id))
             errors.value = [...errors.value, ...dedupedErrors]
         }
 
         hasMore.value = newErrors.length === PAGE_SIZE
     } catch (e) {
         console.error('Failed to fetch error log:', e)
+        if (reset) {
+            loadError.value = translate('statistics.fetchFailed')
+        }
     } finally {
         isLoading.value = false
         isLoadingMore.value = false
@@ -103,104 +107,137 @@ onUnmounted(() => {
     }
 })
 
-const getTypeColor = (type: string): string => {
+const badgeClass = (type: string): string => {
     switch (type) {
         case 'error':
-            return 'text-red-400 bg-red-500/10'
+            return 'bg-danger-soft text-danger border-danger/40'
         case 'warning':
-            return 'text-yellow-400 bg-yellow-500/10'
+            return 'bg-warning-soft text-warning border-warning/40'
         case 'info':
-            return 'text-accent bg-accent/10'
+            return 'bg-info-soft text-info border-info/40'
         default:
-            return 'text-secondary-content bg-secondary/30'
+            return 'bg-primary text-secondary-content border-field'
     }
+}
+
+const formatTimestamp = (value: string): string => {
+    const parsed = new Date(value)
+    return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString(locale.value)
 }
 
 const toggleExpand = (id: number) => {
     expandedId.value = expandedId.value === id ? null : id
 }
 
-const errorCount = () => errors.value.filter((e) => e.type === 'error').length
-const warningCount = () => errors.value.filter((e) => e.type === 'warning').length
+const errorCount = computed(() => errors.value.filter((e) => e.type === 'error').length)
+const warningCount = computed(() => errors.value.filter((e) => e.type === 'warning').length)
 </script>
 
 <template>
     <div class="flex h-full flex-col">
-        <div class="mb-4 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <h3 class="text-primary-content/70 text-sm font-medium">
-                    {{ i18n.translate('statistics.errorLog') }}
+        <div class="mb-3 flex items-center justify-between gap-2">
+            <div class="flex min-w-0 items-center gap-2.5">
+                <h3 class="text-primary-content/70 truncate text-sm font-medium">
+                    {{ translate('statistics.errorLog') }}
                 </h3>
-                <div class="flex gap-2 text-xs">
-                    <span v-if="errorCount() > 0" class="text-red-400">
-                        {{ errorCount() }} {{ i18n.translate('statistics.errors') }}
+                <div class="flex shrink-0 gap-2 text-xs tabular-nums">
+                    <span v-if="errorCount > 0" class="text-danger">
+                        {{ errorCount }} {{ translate('statistics.errors') }}
                     </span>
-                    <span v-if="warningCount() > 0" class="text-yellow-400">
-                        {{ warningCount() }} {{ i18n.translate('statistics.warnings') }}
+                    <span v-if="warningCount > 0" class="text-warning">
+                        {{ warningCount }} {{ translate('statistics.warnings') }}
                     </span>
                 </div>
             </div>
-            <button
-                @click="fetchErrors(true)"
-                :disabled="isLoading"
-                class="text-secondary-content hover:text-primary-content p-1 transition-colors"
-                :title="i18n.translate('statistics.refresh')">
-                <RefreshIcon
-                    class="h-4 w-4"
-                    :class="{ 'animate-spin': localLoading || isLoading }" />
-            </button>
+            <div class="flex shrink-0 items-center gap-2">
+                <router-link
+                    to="/settings/logs"
+                    class="text-secondary-content hover:text-primary-content text-xs transition-colors">
+                    {{ translate('statistics.viewAll') }}
+                </router-link>
+                <button
+                    type="button"
+                    :disabled="isLoading"
+                    class="text-secondary-content hover:text-primary-content cursor-pointer p-1 transition-colors"
+                    :aria-label="translate('statistics.refresh')"
+                    :title="translate('statistics.refresh')"
+                    @click="fetchErrors(true)">
+                    <RefreshIcon
+                        class="size-4"
+                        :class="{ 'animate-spin': localLoading || isLoading }" />
+                </button>
+            </div>
+        </div>
+
+        <div v-if="loadError" class="text-danger py-4 text-center text-sm">
+            {{ loadError }}
         </div>
 
         <div
-            v-if="isLoading && errors.length === 0"
-            class="text-secondary-content py-8 text-center text-sm italic opacity-70">
-            {{ i18n.translate('common.loading') }}
+            v-else-if="isLoading && errors.length === 0"
+            class="text-secondary-content flex flex-1 items-center justify-center text-sm">
+            {{ translate('common.loading') }}
         </div>
 
         <div
             v-else-if="errors.length === 0"
-            class="text-secondary-content py-8 text-center text-sm italic opacity-70">
-            {{ i18n.translate('statistics.noErrors') }}
+            class="text-secondary-content flex flex-1 items-center justify-center text-sm">
+            {{ translate('statistics.noErrors') }}
         </div>
 
-        <div v-else ref="scrollContainer" class="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
-            <div
-                v-for="error in errors"
-                :key="error.id"
-                class="border-secondary/20 cursor-pointer border-b pb-3 transition-opacity last:border-0 last:pb-0 hover:opacity-80"
-                @click="toggleExpand(error.id)">
-                <div class="flex items-start justify-between">
+        <div
+            v-else
+            ref="scrollContainer"
+            class="divide-field min-h-0 flex-1 divide-y overflow-y-auto pr-1">
+            <div v-for="entry in errors" :key="entry.id" class="py-2 first:pt-1 last:pb-1">
+                <button
+                    type="button"
+                    :aria-expanded="expandedId === entry.id"
+                    class="hover:bg-primary/50 focus-visible:ring-accent flex w-full cursor-pointer items-start justify-between gap-2 rounded px-1.5 py-1 text-left transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
+                    @click="toggleExpand(entry.id)">
                     <div class="min-w-0 flex-1">
-                        <div class="text-primary-content truncate text-sm font-medium">
-                            {{ error.message }}
+                        <div
+                            class="text-primary-content truncate text-xs font-medium"
+                            :title="entry.message">
+                            {{ entry.message }}
                         </div>
-                        <div class="text-secondary-content mt-0.5 text-xs">
-                            {{ error.timestamp }}
-                            <span v-if="error.source">• {{ error.source }}</span>
+                        <div class="text-secondary-content mt-0.5 text-[11px] tabular-nums">
+                            <span>{{ formatTimestamp(entry.timestamp) }}</span>
+                            <template v-if="entry.source">
+                                <span class="mx-1" aria-hidden="true">·</span>
+                                <span>{{ entry.source }}</span>
+                            </template>
                         </div>
                     </div>
-                    <span
-                        class="ml-2 shrink-0 rounded px-2 py-0.5 text-xs font-medium uppercase"
-                        :class="getTypeColor(error.type)">
-                        {{ error.type }}
-                    </span>
-                </div>
+                    <div class="flex shrink-0 items-center gap-1.5">
+                        <span
+                            class="rounded border px-1.5 py-0.5 text-[10px] font-medium uppercase"
+                            :class="badgeClass(entry.type)">
+                            {{ entry.type }}
+                        </span>
+                        <CaretDownIcon
+                            v-if="entry.details"
+                            class="text-secondary-content size-3.5 transition-transform"
+                            :class="{ 'rotate-180': expandedId === entry.id }"
+                            aria-hidden="true" />
+                    </div>
+                </button>
 
                 <div
-                    v-if="expandedId === error.id && error.details"
-                    class="text-secondary-content border-secondary/20 mt-2 border-t pt-2 text-xs">
-                    {{ error.details }}
+                    v-if="expandedId === entry.id && entry.details"
+                    class="border-field bg-primary text-secondary-content mx-1.5 mt-1.5 rounded border p-2 font-mono text-[11px] [overflow-wrap:anywhere] whitespace-pre-wrap">
+                    {{ entry.details }}
                 </div>
             </div>
 
-            <div ref="sentinel" class="h-4">
-                <div v-if="isLoadingMore" class="text-primary-content/50 text-center text-xs">
-                    {{ i18n.translate('common.loading') }}
+            <div ref="sentinel" class="py-1">
+                <div v-if="isLoadingMore" class="text-secondary-content text-center text-xs">
+                    {{ translate('common.loading') }}
                 </div>
                 <div
                     v-else-if="!hasMore && errors.length > 20"
-                    class="text-primary-content/30 text-center text-xs">
-                    No more errors
+                    class="text-secondary-content/60 text-center text-xs">
+                    {{ translate('common.noMoreErrors') }}
                 </div>
             </div>
         </div>

@@ -133,15 +133,16 @@ onUnmounted(() => window.clearInterval(refreshTimer))
             </h3>
             <button
                 type="button"
-                class="text-primary-content/50 hover:text-primary-content p-1 transition-colors"
+                class="text-primary-content/50 hover:text-primary-content cursor-pointer p-1 transition-colors"
                 :disabled="isLoading"
+                :aria-label="translate('statistics.refresh')"
                 :title="translate('statistics.refresh')"
                 @click="fetchUsage">
                 <RefreshIcon class="h-4 w-4" :class="{ 'animate-spin': isLoading }" />
             </button>
         </div>
 
-        <p v-if="loadFailed" class="mb-2 text-xs text-red-400">
+        <p v-if="loadFailed" class="text-danger mb-2 text-xs">
             {{ translate('statistics.apiUsageFailed') }}
         </p>
 
@@ -168,7 +169,7 @@ onUnmounted(() => window.clearInterval(refreshTimer))
                         }}
                     </span>
                     <span v-if="usage.total.failedCount" class="flex items-center gap-1.5">
-                        <span class="h-2 w-2 bg-red-500"></span>
+                        <span class="bg-danger h-2 w-2 rounded-xs"></span>
                         {{ failedText(usage.total.failedCount) }}
                     </span>
                     <span>
@@ -196,7 +197,7 @@ onUnmounted(() => window.clearInterval(refreshTimer))
                         <span class="flex w-full max-w-6 flex-col justify-end gap-0.5">
                             <span
                                 v-if="day.failed"
-                                class="min-h-0.5 rounded-t-sm bg-red-500"
+                                class="bg-danger min-h-0.5 rounded-t-sm"
                                 :style="{ height: day.failedHeight }"></span>
                             <span
                                 v-if="day.succeeded"
@@ -243,7 +244,7 @@ onUnmounted(() => window.clearInterval(refreshTimer))
                         class="border-secondary-content/10 border-t">
                         <td class="text-primary-content py-1.5 text-left">{{ provider.label }}</td>
                         <td class="pl-3">{{ formats.count.format(provider.totalCalls) }}</td>
-                        <td class="pl-3" :class="{ 'text-red-400': provider.succeeded < 80 }">
+                        <td class="pl-3" :class="{ 'text-danger': provider.succeeded < 80 }">
                             {{ formatPercent(provider.succeeded) }}
                         </td>
                         <td class="pl-3 @max-sm:hidden">

@@ -7,12 +7,19 @@
             :aria-label="translate('library.row.open').format({ title: item.title })"
             @click="$emit('open')">
             <div class="min-w-0 flex-1 md:flex md:items-center md:gap-4">
-                <div class="flex min-w-0 items-center gap-2 md:flex-1">
+                <div class="flex min-w-0 items-center justify-between gap-2 md:flex-1">
                     <span class="min-w-0 truncate font-medium" :title="item.title">
                         {{ item.title }}
                     </span>
                     <span
-                        class="border-field text-secondary-content shrink-0 rounded border px-1.5 py-0.5 text-xs">
+                        class="border-field text-secondary-content shrink-0 rounded border px-1.5 py-0.5 text-xs md:hidden">
+                        {{ mediaTypeLabel }}
+                    </span>
+                </div>
+
+                <div class="hidden md:flex md:w-20 md:shrink-0 md:justify-center">
+                    <span
+                        class="border-field text-secondary-content rounded border px-1.5 py-0.5 text-xs">
                         {{ mediaTypeLabel }}
                     </span>
                 </div>

@@ -67,8 +67,7 @@
     "debugPanel": {
       "compareView": "Seiten-an-Seiten-Vergleich"
     },
-    "duplicateTest": {
-    },
+    "duplicateTest": {},
     "confirmClearAll": "Möchten Sie wirklich den gesamten Testverlauf löschen?",
     "clearSelection": "Auswahl löschen",
     "nextMissing": "Nächste fehlende",
@@ -186,7 +185,17 @@
     "averageDuration": "im Schnitt {duration}",
     "provider": "Anbieter",
     "succeeded": "Erfolgreich",
-    "average": "Schnitt"
+    "average": "Schnitt",
+    "hideWidget": "Widget ausblenden",
+    "range1y": "1 Jahr",
+    "range24h": "24 Stunden",
+    "range30d": "30 Tage",
+    "range7d": "7 Tage",
+    "rangeAll": "Gesamter Zeitraum",
+    "rangeCustom": "Benutzerdefiniert",
+    "selectDateRange": "Zeitraum wählen",
+    "showWidget": "Widget einblenden",
+    "timeRange": "Zeitraum"
   },
   "movies": {
     "title": "Titel",
@@ -296,8 +305,8 @@
     "workloadLibrary": "Mediathek",
     "workloadUpload": "Hochgeladen"
   },
-    "schedule": {
-        "jobName": "Aufgabenname",
+  "schedule": {
+    "jobName": "Aufgabenname",
     "state": "Status",
     "lastExecution": "Letzte Ausführung",
     "nextExecution": "Nächste Ausführung",
@@ -502,7 +511,11 @@
       "nanoGptUsageTitle": "NanoGPT-Nutzung",
       "nanoGptWeeklyAllowance": "Wöchentliches Tokenkontingent",
       "nanoGptWeeklyAllowancePreset": "60M wöchentliches Kontingent verwenden",
-      "nanoGptWeeklyTokens": "Wöchentliche Tokens"
+      "nanoGptWeeklyTokens": "Wöchentliche Tokens",
+      "sectionCustom": "Eigene Parameter",
+      "sectionPrompts": "Anweisungen",
+      "sectionProvider": "Anbieter & Sprachen",
+      "sectionRequests": "Anfragen & Stapel"
     },
     "tokenUsage": {
       "title": "Token-Nutzungslimits",
@@ -546,10 +559,10 @@
       "maxBatchSize": "Maximale Batch-Größe:",
       "maxBatchSizeDescription": "Maximale Anzahl von Untertitelzeilen, die in einem einzigen Batch verarbeitet werden. Bei 0 für kein Limit lassen.",
       "maxRetries": "API-Anfrage-Wiederholungen:",
-                    "maxRetriesDescription": "Wie oft erneut versuchen, wenn die Übersetzungs-API einen Fehler zurückgibt (Tarifbeschränkungen, Timeouts, etc.).",
-                    "maxRequestRetries": "Maximale Übersetzungsanfragen-Wiederholungen:",
-                    "maxRequestRetriesDescription": "Maximale Anzahl, wie oft eine fehlgeschlagene Übersetzungsanfrage wiederholt wird, bevor sie endgültig aufgegeben wird. 0 für unbegrenzt.",
-                    "retryDelay": "Verzögerung zwischen Wiederholungen:",
+      "maxRetriesDescription": "Wie oft erneut versuchen, wenn die Übersetzungs-API einen Fehler zurückgibt (Tarifbeschränkungen, Timeouts, etc.).",
+      "maxRequestRetries": "Maximale Übersetzungsanfragen-Wiederholungen:",
+      "maxRequestRetriesDescription": "Maximale Anzahl, wie oft eine fehlgeschlagene Übersetzungsanfrage wiederholt wird, bevor sie endgültig aufgegeben wird. 0 für unbegrenzt.",
+      "retryDelay": "Verzögerung zwischen Wiederholungen:",
       "retryDelayDescription": "Initiale Verzögerung vor erneutem Versuch, in Sekunden.",
       "retryDelayMultiplier": "Wiederholungsverzögerung-Multiplikator:",
       "retryDelayMultiplierDescription": "Faktor, um den die Verzögerung nach jeder Wiederholung zunimmt.",
@@ -568,7 +581,9 @@
       "repairContextRadiusDescription": "Anzahl der umgebenden Zeilen, die mit jeder fehlgeschlagenen Zeile für bessere Übersetzungsqualität einbezogen werden (nur verzögerter Modus).",
       "repairMaxRetries": "Reparatur-Wiederholungen:",
       "repairMaxRetriesDescription": "Wie oft den Reparatur-Batch erneut versuchen, wenn er fehlschlägt (nur verzögerter Modus).",
-      "enablePostTranslationQualityGateDescription": "Wenn aktiviert, blockieren Fehler bei der Qualitätsprüfung die Veröffentlichung. Wenn deaktiviert, wird nur eine Warnung protokolliert und die Übersetzung trotzdem veröffentlicht."
+      "enablePostTranslationQualityGateDescription": "Wenn aktiviert, blockieren Fehler bei der Qualitätsprüfung die Veröffentlichung. Wenn deaktiviert, wird nur eine Warnung protokolliert und die Übersetzung trotzdem veröffentlicht.",
+      "groupBatching": "Stapelverarbeitung",
+      "groupRetries": "Wiederholungen & Parallelität"
     },
     "subtitle": {
       "title": "Untertitel",
@@ -580,12 +595,12 @@
       "outputModeBoth": "ASS + SRT",
       "outputModeMatchSource": "Quelle übernehmen",
       "outputModeSrtOnly": "Nur SRT",
-                    "skipWhenTargetEmbeddedDescription": "Wenn aktiviert, Übersetzung überspringen, wenn die Mediendatei bereits eine eingebettete Untertitelspur in Ihrer Zielsprache enthält. Dies spart API-Kosten und Verarbeitungszeit.",
-                    "embedModeDescription": "Legt fest, ob übersetzte Untertitel als Sidecar-Dateien geschrieben oder in den MKV-Container eingebettet werden.",
-                    "embedModeAlways": "Immer in MKV einbetten",
-                    "embedModeWhenTooLong": "Nur wenn Pfad Grenzen überschreitet",
-                    "embedModeNever": "Nie einbetten (Sidecar-Dateien)",
-                    "detectUnknownLanguagesDescription": "KI verwenden, um die Sprache von eingebetteten Untertitelspuren ohne Sprachkennzeichnung automatisch zu erkennen. Erkannte Sprachen werden für die Quellauswahl in der Datenbank gespeichert.",
+      "skipWhenTargetEmbeddedDescription": "Wenn aktiviert, Übersetzung überspringen, wenn die Mediendatei bereits eine eingebettete Untertitelspur in Ihrer Zielsprache enthält. Dies spart API-Kosten und Verarbeitungszeit.",
+      "embedModeDescription": "Legt fest, ob übersetzte Untertitel als Sidecar-Dateien geschrieben oder in den MKV-Container eingebettet werden.",
+      "embedModeAlways": "Immer in MKV einbetten",
+      "embedModeWhenTooLong": "Nur wenn Pfad Grenzen überschreitet",
+      "embedModeNever": "Nie einbetten (Sidecar-Dateien)",
+      "detectUnknownLanguagesDescription": "KI verwenden, um die Sprache von eingebetteten Untertitelspuren ohne Sprachkennzeichnung automatisch zu erkennen. Erkannte Sprachen werden für die Quellauswahl in der Datenbank gespeichert.",
       "fixOverlappingSubtitlesDescription": "Löst automatisch überlappende Untertitel durch Anpassung der Zeitsteuerung des vorherigen, aktuellen und nächsten Untertitels basierend auf der Textlänge.",
       "stripSubtitleFormattingDescription": "Aktivieren Sie diese Option, um alle Formatierungs-Tags (z.B. Kursiv, Fett, Farbe, Position) aus (SRT) Untertiteln zu entfernen, was zu reinen Text-Untertiteln führt.",
       "removeLanguageTagDescription": "Sprach-Tags (z.B. \".en.\") aus Dateinamen entfernen.",
@@ -791,7 +806,8 @@
       "key_placeholder": "temperatur",
       "value_placeholder": "0.3",
       "remove": "Parameter entfernen",
-      "addParameter": "Parameter hinzufügen"
+      "addParameter": "Parameter hinzufügen",
+      "empty": "Noch keine benutzerdefinierten Parameter hinzugefügt."
     },
     "validation": {
       "description": "Konfigurieren Sie Validierungsregeln für Untertitel. Diese Regeln werden bei der Verarbeitung von Untertiteldateien angewendet. Wenn eine Validierung fehlschlägt, wird die Übersetzung abgebrochen."
