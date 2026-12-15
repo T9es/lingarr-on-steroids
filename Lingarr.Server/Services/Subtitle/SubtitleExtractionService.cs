@@ -97,6 +97,17 @@ public class SubtitleExtractionService : ISubtitleExtractionService
         return Math.Max(MinimumDurationAwareDialogueEntries, (int)scaledFloor);
     }
 
+    /// <summary>
+    /// Entries a finished translation needs before it counts as the real translation of a
+    /// media file. Follows the duration-aware floor for short-form content, but never goes
+    /// above <see cref="MinimumDialogueEntries"/>: the source floor climbs to 100 for long
+    /// films, and applying that to translations would turn complete ones into "sparse" ones.
+    /// </summary>
+    public static int GetMinimumTargetDialogueEntries(double? durationSeconds)
+    {
+        return Math.Min(MinimumDialogueEntries, GetMinimumDialogueEntries(durationSeconds));
+    }
+
     public SubtitleExtractionService(
         ILogger<SubtitleExtractionService> logger,
         LingarrDbContext dbContext,
@@ -1081,8 +1092,17 @@ public class SubtitleExtractionService : ISubtitleExtractionService
     /// </summary>
     public static bool IsSparseSubtitle(string filePath)
     {
+        return IsSparseSubtitle(filePath, MinimumDialogueEntries);
+    }
+
+    /// <summary>
+    /// Checks if a subtitle file has fewer than <paramref name="minimumDialogueEntries"/> entries.
+    /// An unreadable file (count of -1) is never sparse.
+    /// </summary>
+    public static bool IsSparseSubtitle(string filePath, int minimumDialogueEntries)
+    {
         var count = CountSubtitleEntries(filePath);
-        return count >= 0 && count < MinimumDialogueEntries;
+        return count >= 0 && count < minimumDialogueEntries;
     }
 
     private async Task<string?> RunFfprobe(string mediaFilePath)

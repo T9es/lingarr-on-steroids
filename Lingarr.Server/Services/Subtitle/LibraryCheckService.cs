@@ -409,7 +409,11 @@ public class LibraryCheckService : ILibraryCheckService
         List<Subtitles> external,
         string language,
         IReadOnlySet<string> forcedDialogueOutputs) =>
-        MediaSubtitleProcessor.SelectMainTargetSubtitle(external, language, forcedDialogueOutputs) ??
+        MediaSubtitleProcessor.SelectMainTargetSubtitle(
+            external,
+            language,
+            SubtitleExtractionService.MinimumDialogueEntries,
+            forcedDialogueOutputs) ??
         external.FirstOrDefault(subtitle =>
             SubtitleLanguageHelper.LanguageMatches(subtitle.Language, language) &&
             !ExternalSubtitleCandidateHelper.IsSupplementalOrCommentary(subtitle) &&

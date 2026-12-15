@@ -114,6 +114,10 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
   narrow window, dragging a panel saved a one-column layout over the one every screen shares.
 - **The Movies and TV Shows pages unlock when you add a Radarr or Sonarr instance** in Settings,
   and posters load for instances configured that way.
+- **Short episodes** with a finished translation show as Translated instead of To translate. A
+  translation with fewer than 50 lines was treated as a stub, which a four minute episode never
+  reaches. Now the limit follows the episode's runtime, and never goes above 50, so longer videos are
+  judged as before. Lingarr no longer translates such an episode again over a complete one.
 
 ## [3.0.0] - 2026-07-06
 

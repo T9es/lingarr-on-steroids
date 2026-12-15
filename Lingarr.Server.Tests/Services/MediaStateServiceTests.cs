@@ -1856,4 +1856,89 @@ public class MediaStateServiceTests : IDisposable
         Assert.DoesNotContain(candidates, candidate => candidate.Media.Id == missingMovie.Id);
         Assert.DoesNotContain(candidates, candidate => candidate.Media.Id == missingEpisode.Id);
     }
+
+    [Theory]
+    [InlineData(46, 270.0, true, TranslationState.Complete)]    // a complete short-form translation counts
+    [InlineData(1, 270.0, true, TranslationState.Pending)]      // a one-cue stub still does not
+    [InlineData(46, null, true, TranslationState.Pending)]      // unknown runtime keeps the fixed floor
+    [InlineData(46, 270.0, false, TranslationState.Pending)]    // no duration provider keeps the fixed floor
+    [InlineData(45, 1500.0, true, TranslationState.Pending)]    // 25 minute media is judged as before
+    [InlineData(55, 2400.0, true, TranslationState.Complete)]   // long media is not held to the 100 entry source floor
+    public async Task ComputeStateAsync_JudgesAnExternalTargetByTheRuntimeOfTheMedia(
+        int polishEntries,
+        double? durationSeconds,
+        bool hasDurationProvider,
+        TranslationState expectedState)
+    {
+        var tempDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDirectory);
+
+        try
+        {
+            File.WriteAllText(Path.Combine(tempDirectory, "short.s01e01.mkv"), string.Empty);
+            var polishPath = Path.Combine(tempDirectory, "short.s01e01.pl.srt");
+            File.WriteAllText(polishPath, Subtitle.TargetDialogueFloorTests.BuildSrt(polishEntries));
+
+            var movie = new Movie
+            {
+                Id = 31,
+                RadarrId = 31,
+                Title = "Short Episode",
+                Path = tempDirectory,
+                FileName = "short.s01e01.mkv",
+                DateAdded = DateTime.UtcNow
+            };
+            movie.EmbeddedSubtitles.Add(new EmbeddedSubtitle
+            {
+                MovieId = 31,
+                Language = "eng",
+                IsTextBased = true,
+                CodecName = "subrip",
+                StreamIndex = 2
+            });
+            _context.Movies.Add(movie);
+            await _context.SaveChangesAsync();
+
+            _settingServiceMock
+                .SetupSequence(s => s.GetSettingAsJson<SourceLanguage>(It.IsAny<string>()))
+                .ReturnsAsync([new SourceLanguage { Name = "English", Code = "en" }])
+                .ReturnsAsync([new SourceLanguage { Name = "Polish", Code = "pl" }]);
+            _subtitleServiceMock
+                .Setup(s => s.GetAllSubtitles(It.IsAny<string>()))
+                .ReturnsAsync([
+                    new Models.FileSystem.Subtitles
+                    {
+                        FileName = "short.s01e01.pl.srt",
+                        Language = "pl",
+                        Path = polishPath,
+                        Format = ".srt"
+                    }
+                ]);
+
+            var durationProvider = new Mock<IMediaDurationProvider>();
+            durationProvider
+                .Setup(provider => provider.GetDurationSecondsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(durationSeconds);
+
+            var service = new MediaStateService(
+                _context,
+                _settingServiceMock.Object,
+                _subtitleServiceMock.Object,
+                _sourceSubtitleSnapshotServiceMock.Object,
+                _cacheServiceMock.Object,
+                NullLogger<MediaStateService>.Instance,
+                mediaDurationProvider: hasDurationProvider ? durationProvider.Object : null);
+
+            var state = await service.UpdateStateAsync(movie, MediaType.Movie);
+
+            Assert.Equal(expectedState, state);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDirectory))
+            {
+                Directory.Delete(tempDirectory, recursive: true);
+            }
+        }
+    }
 }

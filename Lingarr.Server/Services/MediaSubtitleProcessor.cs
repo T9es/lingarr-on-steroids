@@ -33,6 +33,7 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
     private readonly IEmbeddedSubtitleCacheService? _embeddedSubtitleCacheService;
     private readonly ITranslationDiagnosticsService? _diagnosticsService;
     private readonly IBackgroundJobClient? _backgroundJobClient;
+    private readonly IMediaDurationProvider? _mediaDurationProvider;
     private const int MaxForcedDialoguePromotionCandidates = 2;
     private const int ForcedDialoguePromotionSampleCues = 80;
 
@@ -60,7 +61,8 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
         ISubtitleOcrService? subtitleOcrService = null,
         ITranslationDiagnosticsService? diagnosticsService = null,
         IBackgroundJobClient? backgroundJobClient = null,
-        IEmbeddedSubtitleCacheService? embeddedSubtitleCacheService = null)
+        IEmbeddedSubtitleCacheService? embeddedSubtitleCacheService = null,
+        IMediaDurationProvider? mediaDurationProvider = null)
     {
         _translationRequestService = translationRequestService;
         _settingService = settingService;
@@ -72,6 +74,7 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
         _embeddedSubtitleCacheService = embeddedSubtitleCacheService;
         _diagnosticsService = diagnosticsService;
         _backgroundJobClient = backgroundJobClient;
+        _mediaDurationProvider = mediaDurationProvider;
         _subtitleSourceSelectionService = subtitleSourceSelectionService ??
             new SubtitleSourceSelectionService(
                 subtitleService,
@@ -147,6 +150,8 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
             await UpdateHash();
             return false;
         }
+
+        var targetDialogueFloor = await ResolveTargetDialogueFloorAsync(_media, subtitles, targetLanguages);
 
         string? tempSourcePath = null;
         try
@@ -264,7 +269,8 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                 var languagesToTranslate = GetLanguagesMissingRequiredOutputFormats(
                         subtitles,
                         targetLanguages,
-                        requiredOutputFormats)
+                        requiredOutputFormats,
+                        targetDialogueFloor)
                     .Where(targetLanguage => !EmbeddedTargetSubtitleHelper.IsSatisfiedTargetLanguage(
                         embeddedSatisfiedTargetLanguages,
                         targetLanguage))
@@ -281,7 +287,7 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                         embeddedSatisfiedTargetLanguages,
                         targetLanguage)))
                 {
-                    var targetSubtitle = SelectMainTargetSubtitle(subtitles, targetLang);
+                    var targetSubtitle = SelectMainTargetSubtitle(subtitles, targetLang, targetDialogueFloor);
                     if (targetSubtitle != null)
                     {
                         var isValid = await _integrityService.ValidateIntegrityAsync(
@@ -315,7 +321,7 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                         .Where(s =>
                             eligibleTargetLanguages.Contains(s.Language) &&
                             !string.IsNullOrEmpty(s.Caption) &&
-                            !ExternalSubtitleCandidateHelper.ShouldSkipAsMainTarget(s))
+                            !ExternalSubtitleCandidateHelper.ShouldSkipAsMainTarget(s, targetDialogueFloor))
                         .Select(s => s.Language)
                         .Distinct()
                         .ToList();
@@ -721,6 +727,8 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
             return 0;
         }
 
+        var targetDialogueFloor = await ResolveTargetDialogueFloorAsync(media, subtitles, targetLanguages);
+
         ResolvedExternalSourceSubtitle? resolvedExternalSource;
         if (isAutoMode)
         {
@@ -760,6 +768,7 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                             subtitles,
                             targetLanguages,
                             requiredOutputFormats,
+                            targetDialogueFloor,
                             knownGeneratedPrimaryTargetPaths: knownForcedDialogueGeneratedPaths)
                         .Where(targetLanguage => !EmbeddedTargetSubtitleHelper.IsSatisfiedTargetLanguage(
                             embeddedSatisfiedTargetLanguages,
@@ -812,6 +821,7 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                         var targetSubtitle = SelectMainTargetSubtitle(
                             subtitles,
                             targetLang,
+                            targetDialogueFloor,
                             knownForcedDialogueGeneratedPaths);
                         if (targetSubtitle != null)
                         {
@@ -852,7 +862,7 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                         .Where(s =>
                             eligibleTargetLanguages.Contains(s.Language) &&
                             !string.IsNullOrEmpty(s.Caption) &&
-                            !ShouldSkipAsMainTarget(s, knownForcedDialogueGeneratedPaths))
+                            !ShouldSkipAsMainTarget(s, targetDialogueFloor, knownForcedDialogueGeneratedPaths))
                         .Select(s => s.Language)
                         .Distinct()
                         .ToList();
@@ -1436,8 +1446,15 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
             media.FileName,
             allExternalSubtitles,
             knownGeneratedPaths);
+        var targetDialogueFloor = await ResolveTargetDialogueFloorAsync(
+            media,
+            matchingExternalSubtitles,
+            targetLanguages);
         var existingExternalLanguages = matchingExternalSubtitles
-            .Where(subtitle => !ShouldSkipAsMainTarget(subtitle, knownForcedDialogueGeneratedPaths))
+            .Where(subtitle => !ShouldSkipAsMainTarget(
+                subtitle,
+                targetDialogueFloor,
+                knownForcedDialogueGeneratedPaths))
             .Select(s => s.Language.ToLowerInvariant())
             .ToHashSet();
 
@@ -1519,6 +1536,7 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
             existingTargetSubtitles,
             targetLanguages,
             requiredOutputFormats,
+            targetDialogueFloor,
             knownGeneratedPrimaryTargetPaths: knownForcedDialogueGeneratedPaths);
 
         // Determine which languages need translation (missing or corrupt).
@@ -1611,6 +1629,7 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                         var targetSubtitle = SelectMainTargetSubtitle(
                             matchingExternalSubtitles,
                             targetLang,
+                            targetDialogueFloor,
                             knownForcedDialogueGeneratedPaths);
                         if (targetSubtitle != null)
                         {
@@ -2270,6 +2289,7 @@ query = isSupplemental
                         existingSupplementalTargets,
                         targetLanguages,
                         requiredOutputFormats,
+                        SubtitleExtractionService.MinimumDialogueEntries,
                         allowSupplementalTargets: true)
                     .ToList();
             languagesToTranslate = FilterAutoSelfLanguageTargets(
@@ -2520,6 +2540,7 @@ query = isSupplemental
         IEnumerable<Subtitles> subtitles,
         IEnumerable<string> targetLanguages,
         IReadOnlyCollection<string> requiredOutputFormats,
+        int minimumTargetDialogueEntries,
         bool allowSupplementalTargets = false,
         IReadOnlySet<string>? knownGeneratedPrimaryTargetPaths = null)
     {
@@ -2529,7 +2550,7 @@ query = isSupplemental
         foreach (var subtitle in subtitles)
         {
             if (!allowSupplementalTargets &&
-                ShouldSkipAsMainTarget(subtitle, knownGeneratedPrimaryTargetPaths))
+                ShouldSkipAsMainTarget(subtitle, minimumTargetDialogueEntries, knownGeneratedPrimaryTargetPaths))
             {
                 continue;
             }
@@ -2572,10 +2593,14 @@ query = isSupplemental
     internal static Subtitles? SelectMainTargetSubtitle(
         IEnumerable<Subtitles> subtitles,
         string targetLanguage,
+        int minimumTargetDialogueEntries,
         IReadOnlySet<string>? knownGeneratedPrimaryTargetPaths = null)
     {
         return subtitles
-            .Where(subtitle => !ShouldSkipAsMainTarget(subtitle, knownGeneratedPrimaryTargetPaths))
+            .Where(subtitle => !ShouldSkipAsMainTarget(
+                subtitle,
+                minimumTargetDialogueEntries,
+                knownGeneratedPrimaryTargetPaths))
             .Where(subtitle => SubtitleLanguageHelper.LanguageMatches(subtitle.Language, targetLanguage))
             .OrderBy(subtitle => !string.IsNullOrWhiteSpace(subtitle.Caption))
             .ThenBy(subtitle => subtitle.Path, StringComparer.OrdinalIgnoreCase)
@@ -2583,11 +2608,24 @@ query = isSupplemental
             .FirstOrDefault();
     }
 
+    private Task<int> ResolveTargetDialogueFloorAsync(
+        IMedia media,
+        IEnumerable<Subtitles> externalSubtitles,
+        IReadOnlyCollection<string> targetLanguages)
+    {
+        return TargetDialogueFloor.ResolveAsync(
+            _mediaDurationProvider,
+            media,
+            externalSubtitles,
+            targetLanguages);
+    }
+
     private static bool ShouldSkipAsMainTarget(
         Subtitles subtitle,
+        int minimumTargetDialogueEntries,
         IReadOnlySet<string>? knownGeneratedPrimaryTargetPaths)
     {
-        return ExternalSubtitleCandidateHelper.ShouldSkipAsMainTarget(subtitle) &&
+        return ExternalSubtitleCandidateHelper.ShouldSkipAsMainTarget(subtitle, minimumTargetDialogueEntries) &&
                !IsKnownGeneratedPrimaryTarget(subtitle, knownGeneratedPrimaryTargetPaths);
     }
 

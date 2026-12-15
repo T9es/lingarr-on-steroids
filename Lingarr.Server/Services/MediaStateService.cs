@@ -26,6 +26,7 @@ public class MediaStateService : IMediaStateService
     private readonly ISourceSubtitleSnapshotService _sourceSubtitleSnapshotService;
     private readonly ISubtitleSourceSelectionService _subtitleSourceSelectionService;
     private readonly ITranslationQualityScorer? _qualityScorer;
+    private readonly IMediaDurationProvider? _mediaDurationProvider;
     private readonly IEmbeddedSubtitleCacheService _embeddedSubtitleCacheService;
     private readonly ILogger<MediaStateService> _logger;
 
@@ -37,7 +38,8 @@ public class MediaStateService : IMediaStateService
         IEmbeddedSubtitleCacheService embeddedSubtitleCacheService,
         ILogger<MediaStateService> logger,
         ISubtitleSourceSelectionService? subtitleSourceSelectionService = null,
-        ITranslationQualityScorer? qualityScorer = null)
+        ITranslationQualityScorer? qualityScorer = null,
+        IMediaDurationProvider? mediaDurationProvider = null)
     {
         _dbContext = dbContext;
         _settingService = settingService;
@@ -49,6 +51,7 @@ public class MediaStateService : IMediaStateService
                 subtitleService,
                 NullLogger<SubtitleSourceSelectionService>.Instance);
         _qualityScorer = qualityScorer;
+        _mediaDurationProvider = mediaDurationProvider;
         _logger = logger;
     }
 
@@ -183,6 +186,12 @@ public class MediaStateService : IMediaStateService
             }
         }
 
+        var targetDialogueFloor = await TargetDialogueFloor.ResolveAsync(
+            _mediaDurationProvider,
+            media,
+            externalSubtitles,
+            targetLanguages);
+
         bool hasExternalSource, hasEmbeddedSource;
 
         // Resolve target format requirements before source check
@@ -200,6 +209,7 @@ public class MediaStateService : IMediaStateService
             embeddedSubtitles,
             targetLanguages,
             skipWhenTargetEmbedded,
+            targetDialogueFloor,
             knownForcedDialogueGeneratedPaths);
         var embeddedSatisfiedTargetLanguages = skipWhenTargetEmbedded
             ? EmbeddedTargetSubtitleHelper.GetSatisfiedTargetLanguages(embeddedSubtitles, targetLanguages)
@@ -637,13 +647,14 @@ public class MediaStateService : IMediaStateService
         IReadOnlyCollection<EmbeddedSubtitle> embeddedSubtitles,
         IReadOnlyCollection<string> targetLanguages,
         bool includeEmbeddedTargets,
+        int minimumTargetDialogueEntries,
         IReadOnlySet<string>? knownGeneratedPrimaryTargetPaths = null)
     {
         var existingTargetFormats = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var externalSubtitle in externalSubtitles)
         {
-            if (ShouldSkipAsMainTarget(externalSubtitle, knownGeneratedPrimaryTargetPaths))
+            if (ShouldSkipAsMainTarget(externalSubtitle, minimumTargetDialogueEntries, knownGeneratedPrimaryTargetPaths))
             {
                 continue;
             }
@@ -723,9 +734,10 @@ public class MediaStateService : IMediaStateService
 
     private static bool ShouldSkipAsMainTarget(
         Subtitles subtitle,
+        int minimumTargetDialogueEntries,
         IReadOnlySet<string>? knownGeneratedPrimaryTargetPaths)
     {
-        return ExternalSubtitleCandidateHelper.ShouldSkipAsMainTarget(subtitle) &&
+        return ExternalSubtitleCandidateHelper.ShouldSkipAsMainTarget(subtitle, minimumTargetDialogueEntries) &&
                !IsKnownGeneratedPrimaryTarget(subtitle, knownGeneratedPrimaryTargetPaths);
     }
 

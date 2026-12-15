@@ -110,11 +110,26 @@ public static class ExternalSubtitleCandidateHelper
                IsCorruptTextSubtitleFile(subtitle);
     }
 
+    /// <summary>
+    /// Whether the file is not the main translation of a media file, judged with the fixed
+    /// <see cref="SubtitleExtractionService.MinimumDialogueEntries"/> floor. Use the overload
+    /// with a floor when the media's runtime is known.
+    /// </summary>
     public static bool ShouldSkipAsMainTarget(Subtitles subtitle)
+    {
+        return ShouldSkipAsMainTarget(subtitle, SubtitleExtractionService.MinimumDialogueEntries);
+    }
+
+    /// <summary>
+    /// Whether the file is not the main translation of a media file. A file with fewer than
+    /// <paramref name="minimumDialogueEntries"/> entries is a stub (signs, songs, a cut-off
+    /// translation) rather than a translation.
+    /// </summary>
+    public static bool ShouldSkipAsMainTarget(Subtitles subtitle, int minimumDialogueEntries)
     {
         return IsTemporarySource(subtitle) ||
                IsLingarrExtractedArtifact(subtitle) ||
-               IsSparseSubtitleFile(subtitle) ||
+               IsSparseSubtitleFile(subtitle, minimumDialogueEntries) ||
                IsSupplementalOrCommentary(subtitle);
     }
 
@@ -145,6 +160,11 @@ public static class ExternalSubtitleCandidateHelper
 
     public static bool IsSparseSubtitleFile(Subtitles subtitle)
     {
+        return IsSparseSubtitleFile(subtitle, SubtitleExtractionService.MinimumDialogueEntries);
+    }
+
+    public static bool IsSparseSubtitleFile(Subtitles subtitle, int minimumDialogueEntries)
+    {
         if (string.IsNullOrWhiteSpace(subtitle.Path) || !File.Exists(subtitle.Path))
         {
             return false;
@@ -152,7 +172,7 @@ public static class ExternalSubtitleCandidateHelper
 
         try
         {
-            return SubtitleExtractionService.IsSparseSubtitle(subtitle.Path);
+            return SubtitleExtractionService.IsSparseSubtitle(subtitle.Path, minimumDialogueEntries);
         }
         catch
         {
