@@ -83,11 +83,11 @@ export const useOnboardingStore = defineStore('onboarding', () => {
                     name: instance.name || INSTANCE_SETTINGS[type].name
                 }))
             const stored = storedInstances(settingStore.getSetting, type)
-            if (JSON.stringify(list) === JSON.stringify(stored)) continue
+            const removedAll =
+                list.length === 0 && savedInstances(settingStore.getSetting, type).length > 0
+            if (!removedAll && JSON.stringify(list) === JSON.stringify(stored)) continue
 
-            const key = INSTANCE_SETTINGS[type].list
-            await settingStore.saveSetting(key, JSON.stringify(list))
-            settingStore.storeSetting(key, list)
+            await settingStore.saveInstances(type, list)
             if (list.length > 0) await sync(type)
         }
     }
