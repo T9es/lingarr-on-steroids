@@ -1,7 +1,7 @@
 <template>
     <div
         :class="[
-            'border-secondary/40 flex flex-wrap items-center gap-x-4 gap-y-2 border-b py-3 last:border-b-0',
+            'border-field/70 flex flex-wrap items-center gap-x-4 gap-y-2 border-b py-3 last:border-b-0',
             nested ? 'ml-6' : ''
         ]">
         <div class="min-w-0 flex-1 basis-52">
