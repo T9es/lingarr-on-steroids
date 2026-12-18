@@ -46,16 +46,20 @@ public static class GeminiStreamAccumulator
     /// </summary>
     /// <param name="response">The HTTP response (ResponseHeadersRead must have been used).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
+    /// <param name="linesReceived">Optional. Told how many translated lines have fully arrived so far, as
+    /// they arrive, before the stream ends.</param>
     /// <returns>
     /// The accumulated response. Token values and reasons are null when not present in the stream.
     /// </returns>
     public static async Task<GeminiStreamResult> AccumulateAsync(
         HttpResponseMessage response,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IProgress<int>? linesReceived = null)
     {
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         await using var reader = new SseReader(stream);
         var contentBuilder = new StringBuilder(4096);
+        var lineCounter = new StreamedItemCounter(linesReceived ?? StreamingProgress.Current);
 
         int? promptTokens = null;
         int? completionTokens = null;
@@ -128,7 +132,9 @@ public static class GeminiStreamAccumulator
                         if (part.TryGetProperty("text", out var text) &&
                             text.ValueKind == JsonValueKind.String)
                         {
-                            contentBuilder.Append(text.GetString());
+                            var answerText = text.GetString();
+                            contentBuilder.Append(answerText);
+                            lineCounter.Append(answerText);
                         }
                     }
                 }

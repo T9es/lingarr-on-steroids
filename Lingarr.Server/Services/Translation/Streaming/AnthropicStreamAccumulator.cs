@@ -16,16 +16,22 @@ public static class AnthropicStreamAccumulator
     /// </summary>
     /// <param name="response">The HTTP response (ResponseHeadersRead must have been used).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
+    /// <param name="linesReceived">Optional. Told how many translated lines have fully arrived so far, as
+    /// they arrive, before the stream ends.</param>
     /// <returns>
     /// A tuple of (accumulatedContent, inputTokens, outputTokens, totalTokens).
     /// Token values may be null if the provider did not include usage information.
     /// </returns>
     public static async Task<(string Content, int? InputTokens, int? OutputTokens, int? TotalTokens)>
-        AccumulateAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+        AccumulateAsync(
+            HttpResponseMessage response,
+            CancellationToken cancellationToken,
+            IProgress<int>? linesReceived = null)
     {
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         await using var reader = new SseReader(stream);
         var contentBuilder = new StringBuilder(4096);
+        var lineCounter = new StreamedItemCounter(linesReceived ?? StreamingProgress.Current);
 
         int? inputTokens = null;
         int? outputTokens = null;
@@ -56,7 +62,9 @@ public static class AnthropicStreamAccumulator
                         blockType.GetString() == "text" &&
                         contentBlock.TryGetProperty("text", out var startText))
                     {
-                        contentBuilder.Append(startText.GetString());
+                        var initialText = startText.GetString();
+                        contentBuilder.Append(initialText);
+                        lineCounter.Append(initialText);
                     }
                     break;
 
@@ -70,7 +78,9 @@ public static class AnthropicStreamAccumulator
                             case "text_delta":
                                 if (delta.TryGetProperty("text", out var textDelta))
                                 {
-                                    contentBuilder.Append(textDelta.GetString());
+                                    var text = textDelta.GetString();
+                                    contentBuilder.Append(text);
+                                    lineCounter.Append(text);
                                 }
                                 break;
 
@@ -78,7 +88,9 @@ public static class AnthropicStreamAccumulator
                                 // Tool_use input accumulates as partial JSON
                                 if (delta.TryGetProperty("partial_json", out var partialJson))
                                 {
-                                    contentBuilder.Append(partialJson.GetString());
+                                    var partial = partialJson.GetString();
+                                    contentBuilder.Append(partial);
+                                    lineCounter.Append(partial);
                                 }
                                 break;
                         }

@@ -11,6 +11,13 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
 ### Changed
 
+- **Translation progress** follows the provider's answer as it streams in during batch translation,
+  instead of jumping only when a whole batch comes back. Each translated line that arrives moves the
+  bar, on the Dashboard and the Translations page alike. The bar never moves backwards when a batch is
+  retried or split, and it only reaches 100% once the batch has been checked and saved. Single-line
+  translation already reported per line and is unchanged. A provider that does not stream (LocalAI's
+  generate API) keeps the old per-batch steps, and a model that thinks before answering shows no
+  movement until it starts writing.
 - **Dashboard** panels use flat theme-aware cards, semantic status colours, and drill-down links to
   Movies, TV Shows, Translations, Tasks, and Logs while keeping the movable and resizable Configure
   grid and phone layout. The default layout puts Media Overview and Active Translations at the top

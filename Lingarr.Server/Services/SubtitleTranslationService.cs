@@ -9,6 +9,7 @@ using Lingarr.Server.Models.FileSystem;
 using Lingarr.Server.Models.Translation;
 using Lingarr.Server.Services.Subtitle;
 using Lingarr.Server.Services.Translation;
+using Lingarr.Server.Services.Translation.Streaming;
 
 namespace Lingarr.Server.Services;
 
@@ -20,6 +21,10 @@ public class SubtitleTranslationService
     private const int ResidualEchoToleranceCap = 25;
     private const int ShortArtifactToleranceLength = 12;
     private int _lastProgression = -1;
+
+    /// <summary>Streamed updates go out this far apart, just past the window in which progress updates are dropped.</summary>
+    private static readonly TimeSpan StreamedProgressSpacing =
+        ProgressService.EmitThrottleWindow + TimeSpan.FromMilliseconds(25);
     private readonly ITranslationService _translationService;
     private readonly IProgressService? _progressService;
     private readonly IBatchFallbackService? _batchFallbackService;
@@ -382,6 +387,20 @@ public class SubtitleTranslationService
                     false);
             }
 
+            // While the provider streams this batch's answer, lines arriving move the bar. The publisher
+            // keeps those updates ordered; it is stopped below, before the batch's authoritative update.
+            await using var streamedProgress = new StreamedProgressPublisher(
+                percent => EmitStreamedProgress(translationRequest, percent),
+                StreamedProgressSpacing);
+            var linesFinishedBefore = processedRepresentatives;
+            var batchProgress = new InlineProgress<double>(batchFraction => streamedProgress.Report(
+                StreamedProgressMapper.ToPercent(
+                    linesFinishedBefore,
+                    batchFraction,
+                    currentBatch.Count,
+                    representativeEntries.Count,
+                    useDeferredRepair)));
+
             BatchProcessingResult batchResult;
             try
             {
@@ -402,7 +421,8 @@ public class SubtitleTranslationService
                     preserveAssFormatting,
                     cancellationToken,
                     structureLookup,
-                    repeatedProviderTexts);
+                    repeatedProviderTexts,
+                    batchProgress);
             }
             catch (OperationCanceledException)
             {
@@ -434,6 +454,10 @@ public class SubtitleTranslationService
                     ex,
                     rejectedProviderTranslations);
             }
+
+            // Stop streamed updates and let any in flight land first, so the authoritative update
+            // below is always the last word on this batch.
+            await streamedProgress.DisposeAsync();
 
             // Batch validation rejections belong to this run even when the cues are queued for
             // deferred repair, so keep them available for the final exception (and repair-path
@@ -473,7 +497,7 @@ public class SubtitleTranslationService
                 ? 1.0
                 : (double)processedRepresentatives / representativeEntries.Count;
             var progressPercent = useDeferredRepair
-                ? progressBase * 0.95
+                ? progressBase * StreamedProgressMapper.DeferredRepairProgressShare
                 : progressBase;
             await EmitProgressDirect(translationRequest, progressPercent);
         }
@@ -810,7 +834,8 @@ public class SubtitleTranslationService
         bool preserveAssFormatting,
         CancellationToken cancellationToken,
         IReadOnlyDictionary<int, SubtitleTextStructure>? subtitleStructures,
-        IReadOnlySet<string>? repeatedProviderTexts = null)
+        IReadOnlySet<string>? repeatedProviderTexts = null,
+        IProgress<double>? batchProgress = null)
     {
         // Repeated identical text across a file is a chant or refrain: the provider may
         // legitimately omit it, so such cues are preserved from source instead of failing.
@@ -874,6 +899,14 @@ public class SubtitleTranslationService
 
             return new BatchProcessingResult(new Dictionary<int, string>(), [], []);
         }
+
+        // Lines the provider streams back while answering this batch report as batch progress. The scope
+        // ends as soon as the provider call returns so later repair calls can never move the bar.
+        using var streamReports = StreamingProgress.Begin(
+            batchProgress == null
+                ? null
+                : new InlineProgress<int>(linesReceived => batchProgress.Report(
+                    StreamedProgressMapper.ToBatchFraction(linesReceived, batchItems.Count))));
 
         Dictionary<int, string> batchResults;
         if (enableFallback && _batchFallbackService != null)
@@ -959,6 +992,8 @@ public class SubtitleTranslationService
                 throw;
             }
         }
+
+        streamReports.Dispose();
 
         var providerValidation = AnalyzeProviderTranslations(
             batchItems,
@@ -1682,6 +1717,29 @@ public class SubtitleTranslationService
         var normalizedTranslation = SubtitleTextStructure.NormalizeProviderTranslationText(translatedText).Trim();
         return !string.IsNullOrWhiteSpace(normalizedSource) &&
                string.Equals(normalizedSource, normalizedTranslation, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Sends a progress update that arrived while a batch was still streaming. It only ever moves the bar
+    /// forward, and a failure to send is logged and dropped: the batch's own update follows regardless.
+    /// </summary>
+    private async Task EmitStreamedProgress(TranslationRequest translationRequest, int percentage)
+    {
+        if (_progressService == null || percentage <= _lastProgression)
+        {
+            return;
+        }
+
+        _lastProgression = percentage;
+        try
+        {
+            await _progressService.Emit(translationRequest, percentage);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogDebug(ex, "Could not send streamed progress {Percentage}% for request {RequestId}",
+                percentage, translationRequest.Id);
+        }
     }
 
     private async Task EmitProgressDirect(TranslationRequest translationRequest, double progressPercent)
