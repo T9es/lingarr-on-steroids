@@ -33,7 +33,6 @@ public class OpenAiService : BaseLanguageService, ITranslationService, IBatchTra
     protected bool _initialized;
     protected readonly SemaphoreSlim _initLock = new(1, 1);
     protected readonly IDashboardService? _dashboardService;
-    protected readonly ITokenUsageService? _tokenUsageService;
     protected readonly IProviderCircuitBreaker? _circuitBreaker;
 
     // retry settings
@@ -46,7 +45,6 @@ public class OpenAiService : BaseLanguageService, ITranslationService, IBatchTra
         ILogger<OpenAiService> logger,
         HttpClient? httpClient = null,
         IDashboardService? dashboardService = null,
-        ITokenUsageService? tokenUsageService = null,
         ITranslationPromptAugmenter? translationPromptAugmenter = null,
         IProviderCircuitBreaker? circuitBreaker = null)
         : base(settings, logger, "/app/Statics/ai_languages.json", translationPromptAugmenter)
@@ -54,7 +52,6 @@ public class OpenAiService : BaseLanguageService, ITranslationService, IBatchTra
         _httpClient = httpClient ?? new HttpClient();
         _endpoint = EndpointBase;
         _dashboardService = dashboardService;
-        _tokenUsageService = tokenUsageService;
         _circuitBreaker = circuitBreaker;
     }
 
@@ -146,11 +143,6 @@ public class OpenAiService : BaseLanguageService, ITranslationService, IBatchTra
         await InitializeAsync(sourceLanguage, targetLanguage);
 
         await EnsureProviderCircuitAllowedAsync(cancellationToken);
-
-        if (_tokenUsageService != null)
-        {
-            await _tokenUsageService.EnsureTokensAvailableAsync(ServiceName, cancellationToken);
-        }
 
         text = ApplyContextIfEnabled(text, contextLinesBefore, contextLinesAfter);
         using var retry = new CancellationTokenSource();

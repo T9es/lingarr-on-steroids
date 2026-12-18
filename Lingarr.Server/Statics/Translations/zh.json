@@ -529,8 +529,15 @@
       "unlimitedPlaceholder": "留空表示无限制",
       "resetTime": "重置时间 (UTC)",
       "pricingWarning": "Token 数量为估算值。请查看您的提供商定价页面以获取每百万输入/输出 token 的确切费用。",
-      "limitReached": "已达到 Token 限制。翻译已暂停直至重置时间。",
-      "tokensReset": "Token 限制将于{time} UTC 重置"
+      "noLimit": "无限制",
+      "resetsAt": "将在您的本地时间 {local}（{utc} UTC）重置，{relative}。",
+      "limitReachedTitle": "已达到每日上限",
+      "limitReachedBody": "使用此提供商的翻译已暂停，直至 {time}（{relative}）。提高上限后会立即恢复。",
+      "resetTimeLocal": "即您的本地时间 {time}。",
+      "overshootNote": "上限会在每次请求前检查，因此最后一批可能略微超出。",
+      "invalidLimit": "请输入大于零的整数，或选择“无限制”。",
+      "invalidResetTime": "请输入时间，例如 00:00。",
+      "saveFailed": "无法保存上限，请重试。"
     },
     "chutes": {
       "mode": {

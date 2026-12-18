@@ -86,6 +86,15 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
   bad source. It changes and queues nothing; each row can be translated again, given another source
   or ignored.
 
+- **Daily token limits** are now checked in one place in front of every token-metered provider
+  (OpenAI, Anthropic, Gemini, DeepSeek, LocalAI, Chutes pay-as-you-go and NanoGPT). When a limit is
+  reached, the request is paused with a clear reason and resumes at the reset time, or straight
+  away when the limit or reset time is changed. Previously a request sat "In progress" while it
+  waited, kept using the limit it had started with, and could wait for up to a day. The Services
+  page shows a live meter, the reset time in your local time, a "paused until" notice, and saves
+  explicitly instead of on blur. Gemini thinking tokens now count towards the limit, because
+  Gemini bills them as output.
+
 ### Removed
 
 - **CrofAI** as a translation provider, along with its config, usage card, API endpoints,
@@ -100,6 +109,9 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
 ### Fixed
 
+- **Token limits were ignored for batch translation.** The limit was only checked for one-line
+  translations, so with batch translation on, a Gemini, OpenAI, Anthropic, DeepSeek or
+  LocalAI limit never stopped anything. Every send path is now checked.
 - **LibreTranslate** languages are read from your configured server instead of libretranslate.com.
 - **Search on SQLite installs** works again. Searching Movies or TV Shows, or the title search on the
   Services page, failed with an error because it used a PostgreSQL-only comparison. Typing `%` or `_`

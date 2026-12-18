@@ -2048,6 +2048,51 @@ public class TranslationJobTests : IDisposable
             Times.Once);
     }
 
+    [Fact]
+    public async Task HandleProviderPause_ForTokenLimit_ResumesAtTheResetAndIsNotCountedAsARetry()
+    {
+        var translationRequestServiceMock = new Mock<ITranslationRequestService>();
+        translationRequestServiceMock
+            .Setup(service => service.UpdateActiveCount())
+            .ReturnsAsync(0);
+        var job = BuildStateTransitionJob(
+            translationRequestServiceMock.Object,
+            new Mock<IProgressService>().Object);
+        // Three earlier pauses: a flaky-provider pause would now back off to a fixed 5 minutes.
+        var request = new TranslationRequest
+        {
+            Title = "Token limit pause request",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.InProgress,
+            IsActive = true,
+            RetryCount = 3
+        };
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+        var resetAt = DateTime.UtcNow.AddHours(6);
+
+        var paused = await job.HandleProviderPause(
+            request,
+            new TokenLimitReachedException("gemini", tokensUsed: 5_100_000, tokenLimit: 5_000_000, resetAt),
+            [],
+            CancellationToken.None);
+
+        Assert.True(paused);
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Paused, persistedRequest.Status);
+        Assert.Equal("gemini", persistedRequest.PausedProvider);
+        Assert.Contains("5,000,000", persistedRequest.PauseReason);
+        Assert.NotNull(persistedRequest.NextRetryAt);
+        Assert.True(
+            Math.Abs((persistedRequest.NextRetryAt.Value - resetAt).TotalSeconds) < 2,
+            $"Expected the pause to last until {resetAt:u} but it ends at {persistedRequest.NextRetryAt:u}");
+        Assert.Equal(3, persistedRequest.RetryCount);
+    }
+
     [Theory]
     [InlineData(TranslationStatus.Failed)]
     [InlineData(TranslationStatus.Completed)]

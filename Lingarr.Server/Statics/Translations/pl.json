@@ -529,8 +529,15 @@
       "unlimitedPlaceholder": "Pozostaw puste dla nieograniczonego",
       "resetTime": "Czas Resetu (UTC)",
       "pricingWarning": "Liczby tokenów są szacunkowe. Sprawdź stronę cenową swojego dostawcy, aby uzyskać dokładne koszty za milion tokenów wejściowych/wyjściowych.",
-      "limitReached": "Osiągnięto limit tokenów. Tłumaczenia wstrzymane do czasu resetu.",
-      "tokensReset": "Limit tokenów zostanie zresetowany o {time} UTC"
+      "noLimit": "Bez limitu",
+      "resetsAt": "Reset o {local} Twojego czasu ({utc} UTC), {relative}.",
+      "limitReachedTitle": "Osiągnięto dzienny limit",
+      "limitReachedBody": "Tłumaczenie z tym dostawcą jest wstrzymane do {time} ({relative}). Podniesienie limitu wznowi je od razu.",
+      "resetTimeLocal": "To {time} Twojego czasu.",
+      "overshootNote": "Limit jest sprawdzany przed każdym żądaniem, więc ostatnia partia może go nieco przekroczyć.",
+      "invalidLimit": "Wpisz liczbę całkowitą większą od zera lub wybierz Bez limitu.",
+      "invalidResetTime": "Wpisz godzinę, na przykład 00:00.",
+      "saveFailed": "Nie udało się zapisać limitu. Spróbuj ponownie."
     },
     "chutes": {
       "mode": {

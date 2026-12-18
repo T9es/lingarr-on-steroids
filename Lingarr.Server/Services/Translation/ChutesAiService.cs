@@ -11,7 +11,6 @@ namespace Lingarr.Server.Services.Translation;
 public class ChutesAiService : OpenAiService
 {
     private readonly IChutesUsageService _usageService;
-    // Note: _tokenUsageService is inherited from OpenAiService
 
     protected override string ModelSettingKey => SettingKeys.Translation.Chutes.Model;
     protected override string ApiKeySettingKey => SettingKeys.Translation.Chutes.ApiKey;
@@ -24,10 +23,9 @@ public class ChutesAiService : OpenAiService
         IChutesUsageService usageService,
         IHttpClientFactory httpClientFactory,
         IDashboardService? dashboardService = null,
-        ITokenUsageService? tokenUsageService = null,
         ITranslationPromptAugmenter? translationPromptAugmenter = null,
         IProviderCircuitBreaker? circuitBreaker = null)
-        : base(settings, logger, httpClientFactory.CreateClient(nameof(ChutesAiService)), dashboardService, tokenUsageService, translationPromptAugmenter, circuitBreaker)
+        : base(settings, logger, httpClientFactory.CreateClient(nameof(ChutesAiService)), dashboardService, translationPromptAugmenter, circuitBreaker)
     {
         _usageService = usageService;
     }
@@ -43,11 +41,7 @@ public class ChutesAiService : OpenAiService
         var model = await _settings.GetSetting(ModelSettingKey);
         var mode = await _settings.GetSetting(SettingKeys.Translation.TokenLimits.ChutesMode);
 
-        if (mode == "payg" && _tokenUsageService != null)
-        {
-            await _tokenUsageService.EnsureTokensAvailableAsync(ServiceName, cancellationToken);
-        }
-        else
+        if (mode != "payg")
         {
             await _usageService.EnsureRequestAllowedAsync(model, cancellationToken);
         }
@@ -92,11 +86,7 @@ public class ChutesAiService : OpenAiService
         var model = await _settings.GetSetting(ModelSettingKey);
         var mode = await _settings.GetSetting(SettingKeys.Translation.TokenLimits.ChutesMode);
 
-        if (mode == "payg" && _tokenUsageService != null)
-        {
-            await _tokenUsageService.EnsureTokensAvailableAsync(ServiceName, cancellationToken);
-        }
-        else
+        if (mode != "payg")
         {
             await _usageService.EnsureRequestAllowedAsync(model, cancellationToken);
         }

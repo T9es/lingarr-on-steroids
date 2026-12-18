@@ -2654,14 +2654,19 @@ Exception? lastException = null;
         }
 
         var apiDelay = (exception.ResumeAt ?? now.AddSeconds(60)) - now;
-        var pauseDelay = currentRequest.RetryCount switch
-        {
-            0 => apiDelay,
-            1 => TimeSpan.FromSeconds(120),
-            2 => TimeSpan.FromSeconds(240),
-            _ => TimeSpan.FromSeconds(300)
-        };
+        // A known reset time is honoured exactly; a flaky provider is given a little longer each time.
+        var pauseDelay = exception.HasFixedResumeTime
+            ? apiDelay
+            : currentRequest.RetryCount switch
+            {
+                0 => apiDelay,
+                1 => TimeSpan.FromSeconds(120),
+                2 => TimeSpan.FromSeconds(240),
+                _ => TimeSpan.FromSeconds(300)
+            };
         var resumeAt = now + pauseDelay;
+        // Waiting for a known reset is not a failed attempt, so it must not use up a retry.
+        var retryIncrement = exception.HasFixedResumeTime ? 0 : 1;
         var pauseQuery = _dbContext.TranslationRequests
             .Where(translationRequest => translationRequest.Id == request.Id &&
                                          translationRequest.Status == TranslationStatus.InProgress &&
@@ -2677,7 +2682,7 @@ Exception? lastException = null;
                 .SetProperty(translationRequest => translationRequest.PausedProvider, exception.Provider)
                 .SetProperty(translationRequest => translationRequest.NextRetryAt, resumeAt)
                 .SetProperty(translationRequest => translationRequest.CompletedAt, (DateTime?)null)
-                .SetProperty(translationRequest => translationRequest.RetryCount, translationRequest => translationRequest.RetryCount + 1)
+                .SetProperty(translationRequest => translationRequest.RetryCount, translationRequest => translationRequest.RetryCount + retryIncrement)
                 .SetProperty(translationRequest => translationRequest.UpdatedAt, now),
                 cancellationToken);
 

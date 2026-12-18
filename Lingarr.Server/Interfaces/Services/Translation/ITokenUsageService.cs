@@ -3,12 +3,14 @@ namespace Lingarr.Server.Interfaces.Services.Translation;
 public interface ITokenUsageService
 {
     /// <summary>
-    /// Checks if tokens are available for the given service.
-    /// If limit is reached, waits until reset time or cancellation.
+    /// Refuses to continue when the service's daily output token limit is used up. Returns immediately
+    /// when no limit applies (none set, or the service's limit is switched off).
     /// </summary>
     /// <param name="service">Service name (e.g., "openai", "anthropic")</param>
     /// <param name="cancellationToken">Cancellation token</param>
-    /// <exception cref="OperationCanceledException">If cancelled while waiting</exception>
+    /// <exception cref="Lingarr.Server.Exceptions.TokenLimitReachedException">
+    /// The limit is reached; it carries the moment the window resets.
+    /// </exception>
     Task EnsureTokensAvailableAsync(string service, CancellationToken cancellationToken);
     
     /// <summary>

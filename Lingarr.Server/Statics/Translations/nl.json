@@ -529,8 +529,15 @@
       "unlimitedPlaceholder": "Laat leeg voor onbeperkt",
       "resetTime": "Reset Tijd (UTC)",
       "pricingWarning": "Tokenaantallen zijn schattingen. Controleer uw provider's prijzenpagina voor exacte kosten per miljoen input/output tokens.",
-      "limitReached": "Tokenlimiet bereikt. Vertalingen gepauzeerd tot resettijd.",
-      "tokensReset": "Tokenlimiet wordt gereset om {time} UTC"
+      "noLimit": "Geen limiet",
+      "resetsAt": "Wordt opnieuw ingesteld om {local} jouw tijd ({utc} UTC), {relative}.",
+      "limitReachedTitle": "Dagelijkse limiet bereikt",
+      "limitReachedBody": "Vertalen met deze provider is gepauzeerd tot {time} ({relative}). Als je de limiet verhoogt, gaat het meteen verder.",
+      "resetTimeLocal": "Dat is {time} jouw tijd.",
+      "overshootNote": "De limiet wordt voor elk verzoek gecontroleerd, dus de laatste batch kan er iets overheen gaan.",
+      "invalidLimit": "Voer een geheel getal boven nul in, of kies Geen limiet.",
+      "invalidResetTime": "Voer een tijd in, zoals 00:00.",
+      "saveFailed": "De limiet kon niet worden opgeslagen. Probeer het opnieuw."
     },
     "chutes": {
       "mode": {

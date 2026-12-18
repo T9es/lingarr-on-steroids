@@ -111,7 +111,17 @@ public class SettingChangedListener
                     SettingKeys.Translation.NanoGpt.WeeklyTokenAllowance,
                     SettingKeys.Translation.NanoGpt.TokenReserve,
                     SettingKeys.Translation.NanoGpt.DailyUnitReserve,
-                    SettingKeys.Translation.NanoGpt.MonthlyUnitReserve
+                    SettingKeys.Translation.NanoGpt.MonthlyUnitReserve,
+                    SettingKeys.Translation.TokenLimits.OpenAiTokenLimit,
+                    SettingKeys.Translation.TokenLimits.AnthropicTokenLimit,
+                    SettingKeys.Translation.TokenLimits.GeminiTokenLimit,
+                    SettingKeys.Translation.TokenLimits.DeepSeekTokenLimit,
+                    SettingKeys.Translation.TokenLimits.LocalAiTokenLimit,
+                    SettingKeys.Translation.TokenLimits.LocalAiTokenLimitEnabled,
+                    SettingKeys.Translation.TokenLimits.ChutesTokenLimit,
+                    SettingKeys.Translation.TokenLimits.ChutesMode,
+                    SettingKeys.Translation.TokenLimits.NanoGptTokenLimit,
+                    SettingKeys.Translation.TokenLimits.TokenLimitResetTime
                 ])
             },
             {

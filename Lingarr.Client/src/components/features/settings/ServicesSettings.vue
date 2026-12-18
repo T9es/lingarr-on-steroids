@@ -18,7 +18,10 @@
             <ChutesUsageCard v-if="serviceType === SERVICE_TYPE.CHUTES" />
             <NanoGptUsageCard v-if="serviceType === SERVICE_TYPE.NANOGPT" />
 
-            <TokenUsageCard v-if="tokenUsageService" :service="tokenUsageService" />
+            <TokenUsageCard
+                v-if="tokenUsageService"
+                :key="tokenUsageService"
+                :service="tokenUsageService" />
         </section>
 
         <section class="border-field border-t pt-6">

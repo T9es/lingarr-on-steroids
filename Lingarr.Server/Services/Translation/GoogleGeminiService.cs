@@ -24,7 +24,6 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
     private readonly string? _endpoint = "https://generativelanguage.googleapis.com/v1beta";
     private readonly HttpClient _httpClient;
     private readonly IDashboardService? _dashboardService;
-    private readonly ITokenUsageService? _tokenUsageService;
     private readonly IProviderCircuitBreaker? _circuitBreaker;
     private const string ServiceName = "gemini";
     private string? _model;
@@ -46,14 +45,12 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
         HttpClient httpClient,
         ILogger<GoogleGeminiService> logger,
         IDashboardService? dashboardService = null,
-        ITokenUsageService? tokenUsageService = null,
         ITranslationPromptAugmenter? translationPromptAugmenter = null,
         IProviderCircuitBreaker? circuitBreaker = null)
         : base(settings, logger, "/app/Statics/ai_languages.json", translationPromptAugmenter)
     {
         _httpClient = httpClient;
         _dashboardService = dashboardService;
-        _tokenUsageService = tokenUsageService;
         _circuitBreaker = circuitBreaker;
     }
 
@@ -144,11 +141,6 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
         await InitializeAsync(sourceLanguage, targetLanguage);
 
         await EnsureProviderCircuitAllowedAsync(cancellationToken);
-
-        if (_tokenUsageService != null)
-        {
-            await _tokenUsageService.EnsureTokensAvailableAsync(ServiceName, cancellationToken);
-        }
 
         text = ApplyContextIfEnabled(text, contextLinesBefore, contextLinesAfter);
         using var retry = new CancellationTokenSource();
@@ -329,7 +321,7 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
             if (geminiResponse?.UsageMetadata != null)
             {
                 promptTokens = geminiResponse.UsageMetadata.PromptTokenCount;
-                completionTokens = geminiResponse.UsageMetadata.CandidatesTokenCount;
+                completionTokens = geminiResponse.UsageMetadata.OutputTokenCount;
                 tokensUsed = promptTokens + completionTokens;
             }
             await _dashboardService.LogApiUsage(ServiceName, tokensUsed, stopwatch.ElapsedMilliseconds, true, null, promptTokens, completionTokens);

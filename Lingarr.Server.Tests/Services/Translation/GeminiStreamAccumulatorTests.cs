@@ -33,6 +33,57 @@ public class GeminiStreamAccumulatorTests
     }
 
     [Fact]
+    public async Task AccumulateAsync_CountsThinkingTokensAsOutput()
+    {
+        // Gemini bills the thinking it did on top of the visible answer, and reports it separately.
+        using var response = SseResponse(
+            """{"candidates":[{"content":{"parts":[{"text":"Hi"}]}}],"usageMetadata":{"promptTokenCount":40,"candidatesTokenCount":9,"thoughtsTokenCount":300,"totalTokenCount":349}}""",
+            """{"candidates":[{"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":40,"candidatesTokenCount":9,"totalTokenCount":349}}""");
+
+        var result = await GeminiStreamAccumulator.AccumulateAsync(response, CancellationToken.None);
+
+        Assert.Equal(309, result.CompletionTokens);
+        Assert.Equal(349, result.TotalTokens);
+        Assert.Equal(40, result.PromptTokens);
+    }
+
+    [Fact]
+    public async Task AccumulateAsync_WhenTheAnswerIsEmptyButTheModelThought_StillCountsTheThinking()
+    {
+        using var response = SseResponse(
+            """{"candidates":[{"finishReason":"MAX_TOKENS"}],"usageMetadata":{"promptTokenCount":40,"thoughtsTokenCount":63853,"totalTokenCount":63893}}""");
+
+        var result = await GeminiStreamAccumulator.AccumulateAsync(response, CancellationToken.None);
+
+        Assert.Equal(63853, result.CompletionTokens);
+    }
+
+    [Fact]
+    public async Task AccumulateAsync_WhenNoOutputTokensAreReported_ReportsNone()
+    {
+        using var response = SseResponse(
+            """{"candidates":[{"content":{"parts":[{"text":"Hi"}]},"finishReason":"STOP"}]}""");
+
+        var result = await GeminiStreamAccumulator.AccumulateAsync(response, CancellationToken.None);
+
+        Assert.Null(result.CompletionTokens);
+    }
+
+    private static HttpResponseMessage SseResponse(params string[] events)
+    {
+        var body = new StringBuilder();
+        foreach (var json in events)
+        {
+            body.Append("data: ").Append(json).Append("\n\n");
+        }
+
+        return new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(body.ToString(), Encoding.UTF8, "text/event-stream")
+        };
+    }
+
+    [Fact]
     public async Task AccumulateAsync_WhenGenerationHitsTheTokenLimit_ReportsMaxTokens()
     {
         using var response = SseTestHelper.CreateGeminiSseResponseMessage(

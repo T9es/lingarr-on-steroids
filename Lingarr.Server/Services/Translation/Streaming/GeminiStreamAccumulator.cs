@@ -8,7 +8,8 @@ namespace Lingarr.Server.Services.Translation.Streaming;
 /// </summary>
 /// <param name="Content">The concatenated text of every streamed part.</param>
 /// <param name="PromptTokens">usageMetadata.promptTokenCount, when present.</param>
-/// <param name="CompletionTokens">usageMetadata.candidatesTokenCount, when present.</param>
+/// <param name="CompletionTokens">Output tokens as Gemini bills them: usageMetadata.candidatesTokenCount plus
+/// thoughtsTokenCount, when either is present.</param>
 /// <param name="TotalTokens">usageMetadata.totalTokenCount, when present.</param>
 /// <param name="FinishReason">The first candidate's finishReason, or null when the stream ended without one.</param>
 /// <param name="BlockReason">promptFeedback.blockReason when Gemini refused the prompt, otherwise null.</param>
@@ -58,6 +59,7 @@ public static class GeminiStreamAccumulator
 
         int? promptTokens = null;
         int? completionTokens = null;
+        int? thoughtsTokens = null;
         int? totalTokens = null;
         string? finishReason = null;
         string? blockReason = null;
@@ -92,6 +94,10 @@ public static class GeminiStreamAccumulator
             {
                 ExtractTokenCount(usageMetadata, "promptTokenCount", out promptTokens);
                 ExtractTokenCount(usageMetadata, "candidatesTokenCount", out completionTokens);
+                ExtractTokenCount(usageMetadata, "thoughtsTokenCount", out var reportedThoughtsTokens);
+                // Gemini repeats usageMetadata on later chunks; one that leaves the thinking out
+                // must not erase what an earlier chunk reported.
+                thoughtsTokens = reportedThoughtsTokens ?? thoughtsTokens;
                 ExtractTokenCount(usageMetadata, "totalTokenCount", out totalTokens);
             }
 
@@ -132,7 +138,7 @@ public static class GeminiStreamAccumulator
         return new GeminiStreamResult(
             contentBuilder.ToString(),
             promptTokens,
-            completionTokens,
+            SumReportedTokens(completionTokens, thoughtsTokens),
             totalTokens,
             finishReason,
             blockReason,
@@ -190,6 +196,16 @@ public static class GeminiStreamAccumulator
                property.ValueKind == JsonValueKind.String
             ? property.GetString()
             : null;
+    }
+
+    /// <summary>
+    /// Adds counts that Gemini reports separately; null only when it reported none of them.
+    /// </summary>
+    private static int? SumReportedTokens(int? answerTokens, int? thinkingTokens)
+    {
+        return answerTokens is null && thinkingTokens is null
+            ? null
+            : (answerTokens ?? 0) + (thinkingTokens ?? 0);
     }
 
     private static void ExtractTokenCount(JsonElement element, string propertyName, out int? value)

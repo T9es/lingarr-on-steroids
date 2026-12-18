@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Lingarr.Core.Configuration;
 using Lingarr.Core.Data;
 using Lingarr.Core.Entities;
+using Lingarr.Server.Exceptions;
 using Lingarr.Server.Interfaces.Services;
 using Lingarr.Server.Interfaces.Services.Translation;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,6 @@ public class TokenUsageService : ITokenUsageService
     private readonly TimeProvider _timeProvider;
     
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromMinutes(5);
-    private static readonly TimeSpan PollInterval = TimeSpan.FromMinutes(2);
     
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> _serviceLocks = new();
 
@@ -38,15 +38,14 @@ public class TokenUsageService : ITokenUsageService
 
     public async Task EnsureTokensAvailableAsync(string service, CancellationToken cancellationToken)
     {
-        var limitSetting = await GetTokenLimitSetting(service);
-        if (string.IsNullOrWhiteSpace(limitSetting) || !long.TryParse(limitSetting, out var limit) || limit <= 0)
+        var limit = await GetEnforcedLimitAsync(service);
+        if (limit is null)
         {
             return;
         }
 
         var bounds = await GetWindowBoundsAsync();
-        var usage = await GetUsageFromDb(service, bounds);
-
+        var usage = await GetUsageFromDb(service, bounds, cancellationToken);
         if (usage.TokensUsedToday < limit)
         {
             return;
@@ -56,7 +55,7 @@ public class TokenUsageService : ITokenUsageService
             "Token limit reached for {Service}: {Used}/{Limit} tokens. Pausing until {ResetTime}",
             service, usage.TokensUsedToday, limit, bounds.NextResetUtc);
 
-        await WaitForResetAsync(service, limit, bounds.NextResetUtc, cancellationToken);
+        throw new TokenLimitReachedException(service, usage.TokensUsedToday, limit.Value, bounds.NextResetUtc);
     }
 
     public async Task RecordUsageAsync(string service, int? promptTokens, int? completionTokens)
@@ -83,13 +82,16 @@ public class TokenUsageService : ITokenUsageService
         var usage = await GetUsageFromDb(service, bounds);
         var limitSetting = await GetTokenLimitSetting(service);
         
-        usage.TokenLimit = long.TryParse(limitSetting, out var limit) && limit > 0 ? limit : null;
+        usage.TokenLimit = ParseLimit(limitSetting);
         usage.ResetAt = bounds.NextResetUtc;
         
         return usage;
     }
 
-    private async Task<TokenUsageSnapshot> GetUsageFromDb(string service, TokenUsageWindowBounds bounds)
+    private async Task<TokenUsageSnapshot> GetUsageFromDb(
+        string service,
+        TokenUsageWindowBounds bounds,
+        CancellationToken cancellationToken = default)
     {
         var cacheKey = GetCacheKey(service, bounds);
         if (_cache.TryGetValue<TokenUsageSnapshot>(cacheKey, out var cached) && cached != null)
@@ -99,7 +101,7 @@ public class TokenUsageService : ITokenUsageService
 
         var tokensUsed = await _dbContext.ApiUsageLogs
             .Where(log => log.Service == service && log.Timestamp >= bounds.WindowStartUtc)
-            .SumAsync(log => log.CompletionTokens ?? log.TokensUsed ?? 0);
+            .SumAsync(log => log.CompletionTokens ?? log.TokensUsed ?? 0, cancellationToken);
 
         var snapshot = new TokenUsageSnapshot
         {
@@ -110,6 +112,36 @@ public class TokenUsageService : ITokenUsageService
 
         _cache.Set(cacheKey, snapshot, CacheLifetime);
         return snapshot;
+    }
+
+    /// <summary>
+    /// The limit to enforce for this provider right now, or null when none applies: no usable limit is
+    /// set, or the provider's limit is switched off (LocalAI needs its toggle, Chutes only meters
+    /// tokens in pay-as-you-go mode).
+    /// </summary>
+    private async Task<long?> GetEnforcedLimitAsync(string service)
+    {
+        if (!await IsLimitSwitchedOnAsync(service))
+        {
+            return null;
+        }
+
+        return ParseLimit(await GetTokenLimitSetting(service));
+    }
+
+    private async Task<bool> IsLimitSwitchedOnAsync(string service)
+    {
+        return service.ToLowerInvariant() switch
+        {
+            "localai" => await _settings.GetSetting(SettingKeys.Translation.TokenLimits.LocalAiTokenLimitEnabled) == "true",
+            "chutes" => await _settings.GetSetting(SettingKeys.Translation.TokenLimits.ChutesMode) == "payg",
+            _ => true
+        };
+    }
+
+    private static long? ParseLimit(string? limitSetting)
+    {
+        return long.TryParse(limitSetting, out var limit) && limit > 0 ? limit : null;
     }
 
     private async Task<string> GetTokenLimitSetting(string service)
@@ -167,47 +199,6 @@ public class TokenUsageService : ITokenUsageService
     private static string GetCacheKey(string service, TokenUsageWindowBounds bounds)
     {
         return $"token-usage-{service.ToLowerInvariant()}-{bounds.WindowStartUtc.Ticks}-{bounds.ResetTimeSetting}";
-    }
-
-    private async Task WaitForResetAsync(string service, long limit, DateTime nextResetUtc, CancellationToken cancellationToken)
-    {
-        while (!cancellationToken.IsCancellationRequested)
-        {
-            var now = _timeProvider.GetUtcNow().UtcDateTime;
-            if (now >= nextResetUtc)
-            {
-                _logger.LogInformation("Token limit reset time reached for {Service}", service);
-                return;
-            }
-
-            var waitTime = nextResetUtc - now;
-            var actualWait = waitTime > PollInterval ? PollInterval : waitTime;
-
-            _logger.LogInformation(
-                "Waiting {Minutes:F1} minutes for token limit reset on {Service}",
-                actualWait.TotalMinutes, service);
-
-            try
-            {
-                await Task.Delay(actualWait, cancellationToken);
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-
-            var bounds = await GetWindowBoundsAsync();
-            var usage = await GetUsageFromDb(service, bounds);
-            if (usage.TokensUsedToday < limit)
-            {
-                _logger.LogInformation(
-                    "Token usage dropped below limit for {Service}: {Used}/{Limit}",
-                    service, usage.TokensUsedToday, limit);
-                return;
-            }
-        }
-
-        throw new OperationCanceledException("Token limit wait cancelled");
     }
 
     private sealed record TokenUsageWindowBounds(

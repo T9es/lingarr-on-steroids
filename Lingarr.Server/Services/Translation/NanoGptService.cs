@@ -41,10 +41,9 @@ public class NanoGptService : OpenAiService
         IHttpClientFactory httpClientFactory,
         IMemoryCache cache,
         IDashboardService? dashboardService = null,
-        ITokenUsageService? tokenUsageService = null,
         ITranslationPromptAugmenter? translationPromptAugmenter = null,
         IProviderCircuitBreaker? circuitBreaker = null)
-        : base(settings, logger, httpClientFactory.CreateClient(nameof(NanoGptService)), dashboardService, tokenUsageService, translationPromptAugmenter, circuitBreaker)
+        : base(settings, logger, httpClientFactory.CreateClient(nameof(NanoGptService)), dashboardService, translationPromptAugmenter, circuitBreaker)
     {
         _usageService = usageService;
         _httpClientFactory = httpClientFactory;

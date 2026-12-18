@@ -32,10 +32,9 @@ public class DeepSeekService : OpenAiService
         ILogger<DeepSeekService> logger,
         IHttpClientFactory httpClientFactory,
         IDashboardService? dashboardService = null,
-        ITokenUsageService? tokenUsageService = null,
         ITranslationPromptAugmenter? translationPromptAugmenter = null,
         IProviderCircuitBreaker? circuitBreaker = null)
-        : base(settings, logger, httpClientFactory.CreateClient(nameof(DeepSeekService)), dashboardService, tokenUsageService, translationPromptAugmenter, circuitBreaker)
+        : base(settings, logger, httpClientFactory.CreateClient(nameof(DeepSeekService)), dashboardService, translationPromptAugmenter, circuitBreaker)
     {
     }
 

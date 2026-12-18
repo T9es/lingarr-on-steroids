@@ -529,8 +529,15 @@
       "unlimitedPlaceholder": "Leave empty for unlimited",
       "resetTime": "Reset Time (UTC)",
       "pricingWarning": "Token counts are estimates. Check your provider's pricing page for exact costs per million input/output tokens.",
-      "limitReached": "Token limit reached. Translations paused until reset time.",
-      "tokensReset": "Token limit will reset at {time} UTC"
+      "noLimit": "No limit",
+      "resetsAt": "Resets at {local} your time ({utc} UTC), {relative}.",
+      "limitReachedTitle": "Daily limit reached",
+      "limitReachedBody": "Translation with this provider is paused until {time} ({relative}). Raising the limit resumes it straight away.",
+      "resetTimeLocal": "That is {time} your time.",
+      "overshootNote": "The limit is checked before each request, so the last batch can run a little over it.",
+      "invalidLimit": "Enter a whole number above zero, or choose No limit.",
+      "invalidResetTime": "Enter a time such as 00:00.",
+      "saveFailed": "The limit could not be saved. Try again."
     },
     "chutes": {
       "mode": {
