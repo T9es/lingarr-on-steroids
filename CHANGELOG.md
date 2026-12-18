@@ -72,7 +72,10 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 - **Radarr and Sonarr cards** take their colours from your theme with a light orange or blue tint.
   A saved instance shows its connection, last sync and webhook URL, with **Sync now** and **Edit**.
 - Form fields and toggles have neutral borders, so themes with a red accent no longer make every
-  field look like an error. The Translations page, settings tabs and scrollbar follow suit. Path mapping is now linked from Integrations.
+  field look like an error. The Translations page, settings tabs and scrollbar follow suit.
+- **Path mapping** is a section of the Integrations page instead of a settings page of its own. The
+  mappings are rows with an empty state, a warning for rows left half-filled, and an explicit **Save
+  changes** button. The old Mapping address redirects to it, so existing bookmarks keep working.
 - **Subtitle settings** are four short sections (Source, Scanned, Output files, Checks) with one
   line of help per option and the rest behind **Details**. The quality gate moved there from Services.
 - **Integrity** has one **Check my library** button. It reads every finished movie and episode and

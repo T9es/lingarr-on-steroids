@@ -16,7 +16,7 @@
                                 {{ translate(`help.problems.${problem.key}.answer`) }}
                             </p>
                             <router-link
-                                :to="{ name: problem.route }"
+                                :to="{ name: problem.route, hash: problem.hash }"
                                 class="text-accent mt-1 inline-block text-sm underline">
                                 {{ translate(problem.link) }}
                             </router-link>
@@ -117,7 +117,12 @@ const PAGES = [
 
 const PROBLEMS = [
     { key: 'missing', route: 'integration-settings', link: 'navigation.integrations' },
-    { key: 'folders', route: 'mapping-settings', link: 'settings.integrations.pathMappingLink' },
+    {
+        key: 'folders',
+        route: 'integration-settings',
+        hash: '#path-mapping',
+        link: 'settings.integrations.pathMappingLink'
+    },
     { key: 'nothing', route: 'tasks-settings', link: 'navigation.tasks' },
     { key: 'failing', route: 'logs-settings', link: 'navigation.logs' },
     { key: 'wrong', route: 'integrity-settings', link: 'navigation.integrity' }

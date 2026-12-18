@@ -58,19 +58,11 @@
             </div>
             <p v-if="saveError" class="text-danger text-sm" role="alert">{{ saveError }}</p>
 
-            <div class="text-secondary-content space-y-1 text-sm">
-                <p v-if="originalInstances.length > 0">
-                    {{ translate('settings.integrations.webhookHint') }}
-                </p>
-                <p>
-                    <router-link :to="{ name: 'mapping-settings' }" class="underline">
-                        {{ translate('settings.integrations.pathMappingLink') }}
-                    </router-link>
-                    <span class="text-secondary-content/70 ml-1">
-                        {{ translate('settings.integrations.pathMappingHint') }}
-                    </span>
-                </p>
-            </div>
+            <p v-if="originalInstances.length > 0" class="text-secondary-content text-sm">
+                {{ translate('settings.integrations.webhookHint') }}
+            </p>
+
+            <PathMappingSettings />
 
             <!-- Cleanup Duplicates Section -->
             <div
@@ -172,6 +164,7 @@ import CardComponent from '@/components/common/CardComponent.vue'
 import InstanceCard from '@/components/features/onboarding/InstanceCard.vue'
 import AddInstanceButton from '@/components/features/onboarding/AddInstanceButton.vue'
 import FolderSources from '@/components/features/folders/FolderSources.vue'
+import PathMappingSettings from '@/components/features/settings/PathMappingSettings.vue'
 import services from '@/services'
 import { useI18n } from '@/plugins/i18n'
 

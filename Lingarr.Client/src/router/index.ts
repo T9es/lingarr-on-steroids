@@ -57,9 +57,9 @@ const routes: RouteRecordRaw[] = [
                 component: () => import('@/pages/settings/IntegrityCheckPage.vue')
             },
             {
-                name: 'mapping-settings',
+                // path mapping is a section on Integrations; keeps old bookmarks working
                 path: 'mapping',
-                component: () => import('@/pages/settings/MappingPage.vue')
+                redirect: { name: 'integration-settings', hash: '#path-mapping' }
             },
             {
                 // folders are managed on Integrations; keeps old bookmarks working
