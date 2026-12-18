@@ -17,7 +17,7 @@
 >
 > Aktualizacja z v1.x? Wersja 2.0.0 wprowadza breaking changes. MySQL/MariaDB nie jest już wspierany, ustawienia nie są automatycznie migrowane i wymagany jest czysty start.
 >
-> Aktualizacja z v2.x do v3.0.0? Sprawdz [CHANGELOG](CHANGELOG.md) z notatkami migracyjnymi. Strona Schedule zmieniła nazwę na Tasks. Kreator onboardingu, konfigurowalne planowanie zadań oraz post-translation quality gate zostały zmienione. CrofAI dołączył do wspieranych providerów AI. Znaczek wersji w lewym dolnym rogu pokazuje teraz prawdziwą wersję dev-build zamiast "Dev Build".
+> Aktualizacja z v2.x do v3.0.0? Sprawdz [CHANGELOG](CHANGELOG.md) z notatkami migracyjnymi. Strona Schedule zmieniła nazwę na Tasks. Kreator onboardingu, konfigurowalne planowanie zadań oraz post-translation quality gate zostały zmienione. Znaczek wersji w lewym dolnym rogu pokazuje teraz prawdziwą wersję dev-build zamiast "Dev Build".
 
 ---
 
@@ -27,7 +27,7 @@ Wersja v3 to poważna zmiana w stosunku do v2.5.0. Jeśli przeczytasz tylko jedn
 
 - **Wersjonowanie świadome Git.** Wersja assembly jest teraz rozwiązywana z `git describe` w czasie budowania, a build Dockera przekazuje argument `VERSION`. Wydanie v3.0.0 to już tylko otagowanie `v3.0.0` i push taga. `Lingarr.Core.csproj` nie trzeba już ręcznie edytować.
 - **Znaczek Dev Build pokazuje prawdziwą wersję.** Znaczek w lewym dolnym rogu pokazuje teraz `Dev <version>` (na przykład `Dev 3.0.0-216-g39ae09b2`) zamiast ogólnego tekstu.
-- **CrofAI, NanoGPT, Chutes.ai i LocalAI** dołączają jako nowe wspierane backends tłumaczeń, z śledzeniem limitów dla każdego.
+- **NanoGPT, Chutes.ai i LocalAI** dołączają jako nowe wspierane backends tłumaczeń, z śledzeniem limitów dla każdego.
 - **OCR dla napisów bitmapowych.** Ścieżki DVD/VobSub, PGS i inne oparte na obrazie są przetwarzane przez OCR, a nastepnie tłumaczone jak kazde inne zrodlo. Dwa nowe stany (`OcrPending`, `OcrBlocked`) obejmuja cykl życia OCR.
 - **Circuit breaker per provider.** Gdy provider zaczyna zwracac bledy 5xx, obwod się otwiera i zapytania są pauzowane, zamiast zuzywas twojego limitu API podczas awarii.
 - **Wznawianie wstrzymanych tłumaczeń.** 429 od providera (na przykład limity Gemini) nie kończą już tłumaczenia. Worker trzyma slot i wznawia, gdy limit zostanie zniesiony.
@@ -104,7 +104,7 @@ Ten fork skupia się na stabilności kolejek, obsludze wielu instancji, naprawie
 - Wznawianie wstrzymanych tłumaczeń trzyma sloty workerów przy limitach i wznawia automatycznie.
 - Silent token streaming dla providerów AI zmniejsza opóźnienie pierwszego tokena przy dlugich tłumaczeniach.
 - Własne kolejki tłumaczeń respektuja priorytet mediow i unikaja head-of-line blockingu, gdy niskopriorytetowe tłumaczenie się zatrzyma.
-- Integracje Chutes, NanoGPT i CrofAI kazda zawiera quota-aware obsługe limitow, logike specyficzna dla providera i UI w tym forku.
+- Integracje Chutes i NanoGPT kazda zawiera quota-aware obsługe limitow, logike specyficzna dla providera i UI w tym forku.
 
 ---
 
@@ -119,7 +119,6 @@ To jest lista tego, co działa w naszym forku dzisiaj. Część z tych usług je
 - [DeepSeek](https://deepseek.com/)
 - [Chutes.ai](https://chutes.ai/) (ze śledzeniem limitów i auto-pauza)
 - [NanoGPT](https://nano-gpt.com/) (z użyciem subskrypcji, rezerwami i auto-pauza)
-- [CrofAI](https://crof.ai/) (tylko kredyty; pauzuje tłumaczenia automatycznie, gdy saldo kredytów spadnie do zera)
 - LocalAI / Ollama (self-hosted)
 
 

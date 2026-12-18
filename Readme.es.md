@@ -17,7 +17,7 @@
 >
 > Actualizando desde v1.x? La versión 2.0.0 introduce breaking changes. MySQL/MariaDB ya no esta soportado, la configuración no se migra automáticamente y hace falta un inicio limpio.
 >
-> Actualizando desde v2.x a v3.0.0? Consulta el [CHANGELOG](CHANGELOG.md) para las notas de migración. La página de Schedule pasa a llamarse Tasks. El asístente de onboarding, el programador de trabajos configurable y el post-translation quality gate han cambiado. CrofAI se ha añadido como proveedor de IA. La insignia de versión de la esquina inferior izquierda ahora muestra la versión real del dev-build en lugar de "Dev Build".
+> Actualizando desde v2.x a v3.0.0? Consulta el [CHANGELOG](CHANGELOG.md) para las notas de migración. La página de Schedule pasa a llamarse Tasks. El asístente de onboarding, el programador de trabajos configurable y el post-translation quality gate han cambiado. La insignia de versión de la esquina inferior izquierda ahora muestra la versión real del dev-build en lugar de "Dev Build".
 
 ---
 
@@ -27,7 +27,7 @@ La versión v3 trae cambios importantes respecto a v2.5.0. Si solo vas a leer un
 
 - **Versiónado consciente de Git.** La versión del assembly se resuelve desde `git describe` en tiempo de compilacion y el build de Docker reenvia un argumento `VERSION`. Para sacar un release basta con etiquetar `v3.0.0` y hacer push de la etiqueta. Ya no hace falta editar `Lingarr.Core.csproj` a maño.
 - **La insignia Dev Build muestra la versión real.** La insignia de la esquina inferior izquierda ahora lee `Dev <versión>` (por ejemplo, `Dev 3.0.0-216-g39ae09b2`) en lugar del texto generico anterior.
-- **CrofAI, NanoGPT, Chutes.ai y LocalAI** se unen como nuevos backends de traduccion soportados, cada uno con seguimiento de cuotas.
+- **NanoGPT, Chutes.ai y LocalAI** se unen como nuevos backends de traduccion soportados, cada uno con seguimiento de cuotas.
 - **OCR para subtítulos bitmap.** DVD/VobSub, PGS y otras pistas de imagen se pasan por OCR y luego se traducen como cualquier otra fuente. Dos nuevos estados (`OcrPending`, `OcrBlocked`) cubren el ciclo de vida OCR.
 - **Circuit breaker por proveedor.** Si un proveedor empieza a fallar con 5xx, el circuito se abre y las peticiones se pausan, en vez de gastar tu cuota de API durante la caida.
 - **Reanudacion de traducciónes pausadas.** Los 429 del proveedor (por ejemplo, limites de Gemini) ya no matan la traducción. El worker retiene el slot y continua cuando se levanta el limite.
@@ -104,7 +104,7 @@ Este fork se centra en colas mas fiables, bibliotecas con varias instancias, rep
 - La reanudacion de traducciónes pausadas retiene el slot del worker cuando se llega a un rate limit y reanuda automáticamente cuando se levanta.
 - El silent token streaming para proveedores de IA reduce la latencia del primer token en traducciónes largas.
 - Las colas de traducción propias respetan la prioridad del medio y evitan head-of-line blocking cuando una traducción de baja prioridad se atasca.
-- Las integraciónes de Chutes, NañoGPT y CrofAI incluyen gestion de cuotas, controles específicos del proveedor y UI en este fork.
+- Las integraciónes de Chutes y NañoGPT incluyen gestion de cuotas, controles específicos del proveedor y UI en este fork.
 
 ---
 
@@ -119,7 +119,6 @@ Esto es lo que funcióna hoy en nuestro fork. Parte de estos servicios también 
 - [DeepSeek](https://deepseek.com/)
 - [Chutes.ai](https://chutes.ai/) (con seguimiento de cuota y pausa automática)
 - [NañoGPT](https://naño-gpt.com/) (con uso de suscripcion, reservas y pausa automática)
-- [CrofAI](https://crof.ai/) (seguimiento solo por creditos; pausa las traducciónes automáticamente al agotar el saldo)
 - LocalAI / Ollama (autoalojado)
 
 

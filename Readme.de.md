@@ -16,7 +16,7 @@
 >
 > Upgrade von v1.x? Version 2.0.0 bringt Breaking Changes mit. MySQL/MariaDB wird nicht mehr unterstützt, Einstellungen werden nicht automatisch migriert, und ein sauberer Neustart ist erforderlich.
 >
-> Upgrade von v2.x auf v3.0.0? Siehe [CHANGELOG](CHANGELOG.md) für die Migration. Die Schedule-Seite heißt jetzt Tasks. Onboarding-Assistent, konfigurierbares Job-Scheduling und das Post-Translation Quality Gate wurden geändert. CrofAI ist als KI-Provider dazugekommen. Die Versionsanzeige unten links zeigt jetzt die echte Dev-Build-Version statt "Dev Build".
+> Upgrade von v2.x auf v3.0.0? Siehe [CHANGELOG](CHANGELOG.md) für die Migration. Die Schedule-Seite heißt jetzt Tasks. Onboarding-Assistent, konfigurierbares Job-Scheduling und das Post-Translation Quality Gate wurden geändert. Die Versionsanzeige unten links zeigt jetzt die echte Dev-Build-Version statt "Dev Build".
 
 ---
 
@@ -26,7 +26,7 @@ Die v3-Version bringt umfangreiche Änderungen gegenüber v2.5.0. Wenn du nur ei
 
 - **Versionsverwaltung aus Git.** Die Assembly-Version wird jetzt zur Build-Zeit aus `git describe` aufgelöst, und der Docker-Build gibt einen `VERSION`-Parameter weiter. Ein Release wird jetzt einfach durch Taggen von `v3.0.0` und Pushen des Tags ausgespielt. `Lingarr.Core.csproj` muss für ein Release nicht mehr manuell bearbeitet werden.
 - **Dev-Build-Badge zeigt die echte Version.** Das Badge unten links in der Seitenleiste zeigt jetzt `Dev <version>` (zum Beispiel `Dev 3.0.0-216-g39ae09b2`) statt des bisherigen generischen `Dev Build`-Texts.
-- **CrofAI, NanoGPT, Chutes.ai und LocalAI** als neue unterstützte Übersetzungsbackends, jeweils mit Quota-Verfolgung.
+- **NanoGPT, Chutes.ai und LocalAI** als neue unterstützte Übersetzungsbackends, jeweils mit Quota-Verfolgung.
 - **OCR für Bitmap-Untertitel.** DVD/VobSub, PGS und ändere bildbasierte Untertitel werden jetzt per OCR in Text umgewandelt und dann wie jede ändere Quelle übersetzt. Zwei neue Medienstatus (`OcrPending`, `OcrBlocked`) decken den OCR-Lebenszyklus ab.
 - **Pro-Provider Circuit Breaker.** Wirft ein Provider vermehrt 5xx-Fehler, öffnet sich der Circuit und Anfragen werden kurzzeitig pausiert, statt dein API-Kontingent während einer Provider-Störung zu verbrauchen.
 - **Wiederaufnahme pausierter Übersetzungen.** Provider-429er (zum Beispiel Gemini-Rate-Limits) beenden eine Übersetzung nicht mehr. Der Worker halt den Slot und setzt die Übersetzung fort, sobald das Limit zurückgesetzt ist.
@@ -102,7 +102,7 @@ Dieser Fork konzentriert sich auf stabile Warteschlängen, Multi-Instance-Biblio
 - Die Wiederaufnahme pausierter Übersetzungen halt Worker-Slots für Übersetzungen, die auf Rate-Limits stossen (zum Beispiel Gemini 429), und setzt sie automatisch fort, statt die Anfrage fehlschlagen zu lassen.
 - Silent Token Streaming für KI-Provider reduziert die First-Token-Latenz bei längen Übersetzungen.
 - Eigene Übersetzungs-Queues respektieren die Medienprioritat und vermeiden Head-of-Line-Blocking, wenn eine niedrigpriorisierte Übersetzung stockt.
-- Die Chutes-, NanoGPT- und CrofAI-Integrationen bringen jeweils quota-aware Nutzungslogik, providerspezifische Steuerung und eine UI in diesem Fork mit.
+- Die Chutes- und NanoGPT-Integrationen bringen jeweils quota-aware Nutzungslogik, providerspezifische Steuerung und eine UI in diesem Fork mit.
 
 ---
 
@@ -117,7 +117,6 @@ Das ist die aktuelle Kompatibilitatsliste für unseren Fork. Ein Teil davon wird
 - [DeepSeek](https://deepseek.com/)
 - [Chutes.ai](https://chutes.ai/) (mit Quota-Tracking und Auto-Pause)
 - [NanoGPT](https://nano-gpt.com/) (mit Subscription-Nutzung, Reserves und Auto-Pause)
-- [CrofAI](https://crof.ai/) (reine Credit-Nutzung; pausiert Übersetzungen automatisch, wenn das Credit-Guthaben null erreicht)
 - LocalAI / Ollama (selbst gehostet)
 
 **Cloud APIs:**

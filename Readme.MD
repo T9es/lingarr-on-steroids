@@ -74,7 +74,7 @@ flowchart LR
 Version 3 is a substantial change over v2.5.0. Highlights include:
 
 - Git-aware release versioning and real dev-build versions in the UI.
-- CrofAI, NanoGPT, Chutes.ai, and LocalAI integrations with provider-specific usage and quota handling.
+- NanoGPT, Chutes.ai, and LocalAI integrations with provider-specific usage and quota handling.
 - OCR for DVD/VobSub, PGS, and other image-based subtitle tracks.
 - Provider circuit breakers and automatic recovery from provider rate limits such as HTTP 429 responses.
 - A post-translation quality gate for reviewing, editing, accepting, rejecting, requeueing, or dismissing questionable cues.
@@ -97,7 +97,6 @@ See the [CHANGELOG](CHANGELOG.md#migration-notes-for-3x-v300) for the complete r
 - [DeepSeek](https://deepseek.com/)
 - [Chutes.ai](https://chutes.ai/) with quota tracking and auto-pause
 - [NanoGPT](https://nano-gpt.com/) with subscription usage, reserves, and auto-pause
-- [CrofAI](https://crof.ai/) with credits-only usage tracking and auto-pause
 - LocalAI / Ollama for self-hosted models
 
 **Cloud translation APIs**

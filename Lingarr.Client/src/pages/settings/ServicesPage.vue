@@ -77,8 +77,7 @@ const AI_SERVICES: readonly string[] = [
     SERVICE_TYPE.LOCALAI,
     SERVICE_TYPE.NANOGPT,
     SERVICE_TYPE.OPENAI,
-    SERVICE_TYPE.CHUTES,
-    SERVICE_TYPE.CROFAI
+    SERVICE_TYPE.CHUTES
 ]
 
 const { translate } = useI18n()

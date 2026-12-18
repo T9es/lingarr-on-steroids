@@ -89,7 +89,6 @@ const aiServices: ServiceOption[] = [
         providerKey: 'anthropic'
     },
     { value: SERVICE_TYPE.CHUTES, labelKey: 'services.serviceNames.chutes', providerKey: 'chutes' },
-    { value: SERVICE_TYPE.CROFAI, labelKey: 'services.serviceNames.crofai', providerKey: 'crofai' },
     {
         value: SERVICE_TYPE.DEEPSEEK,
         labelKey: 'services.serviceNames.deepseek',

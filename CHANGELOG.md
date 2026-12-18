@@ -88,6 +88,11 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
 ### Removed
 
+- **CrofAI** as a translation provider, along with its config, usage card, API endpoints,
+  `CROFAI_MODEL` / `CROFAI_API_KEY` environment variables and translation strings (the Crof.ai
+  service is no longer available). If `service_type` is still `crofai`, pick another provider
+  under Settings, Services. The `CROFAI_*` environment variables are now ignored, and old
+  `crofai_*` setting rows stay in the database unused.
 - The separate bulk integrity check, subtitle type validation, quality audit and **Apply Safe
   Settings** tools, with their API endpoints (`/api/media/bulk-integrity-check`,
   `/api/subtitle/validate-subtitle-type(s)`, `/api/subtitle/quality-audit`,

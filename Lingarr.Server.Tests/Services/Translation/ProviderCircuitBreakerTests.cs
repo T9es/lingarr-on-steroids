@@ -128,9 +128,9 @@ public class ProviderCircuitBreakerTests
     [Fact]
     public void ProviderCircuitOpenException_ShouldContainProviderInfo()
     {
-        var ex = new ProviderCircuitOpenException("crofai", TimeSpan.FromSeconds(30), 3);
+        var ex = new ProviderCircuitOpenException("deepseek", TimeSpan.FromSeconds(30), 3);
 
-        Assert.Contains("crofai", ex.ProviderName);
+        Assert.Contains("deepseek", ex.ProviderName);
         Assert.Equal(30, ex.CooldownRemaining.TotalSeconds);
         Assert.Equal(3, ex.ConsecutiveFailures);
     }
@@ -141,11 +141,11 @@ public class ProviderCircuitBreakerTests
         var breaker = new ProviderCircuitBreaker(_loggerMock.Object);
         var ex = new HttpRequestException("Server error", null, HttpStatusCode.ServiceUnavailable);
 
-        breaker.RecordFailure("crofai", ex);
-        breaker.RecordFailure("crofai", ex);
-        breaker.RecordFailure("crofai", ex);
+        breaker.RecordFailure("deepseek", ex);
+        breaker.RecordFailure("deepseek", ex);
+        breaker.RecordFailure("deepseek", ex);
 
-        Assert.True(breaker.IsInCooldown("crofai"));
+        Assert.True(breaker.IsInCooldown("deepseek"));
         Assert.False(breaker.IsInCooldown("gemini"));
     }
 

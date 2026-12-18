@@ -128,7 +128,7 @@ All live in `Services/Translation/`. Two base classes at `Base/`:
 - `BaseTranslationService` — common translation flow (rate limiting, prompting, response parsing)
 - `BaseLanguageService` — language detection base
 
-Concrete providers: Anthropic, OpenAI, DeepSeek, Google Gemini, DeepL, LibreTranslate, GTranslate (Google/Bing/Yandex/Microsoft via GTranslate library), LocalAI, Chutes.ai, NanoGPT, CrofAI.
+Concrete providers: Anthropic, OpenAI, DeepSeek, Google Gemini, DeepL, LibreTranslate, GTranslate (Google/Bing/Yandex/Microsoft via GTranslate library), LocalAI, Chutes.ai, NanoGPT.
 
 `TranslationFactory` resolves the correct provider at runtime. A singleton `ProviderCircuitBreaker` tracks failures per provider and backs off when error thresholds are crossed.
 

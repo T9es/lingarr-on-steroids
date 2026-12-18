@@ -17,7 +17,7 @@
 >
 > Upgrade vanaf v1.x? Versie 2.0.0 bevat breaking changes. MySQL/MariaDB wordt niet meer ondersteund, instellingen worden niet automatisch gemigreerd en een schone start is vereist.
 >
-> Upgrade vanaf v2.x naar v3.0.0? Zie [CHANGELOG](CHANGELOG.md) voor de migratie. De Schedule-pagina heet nu Tasks. De onboarding-wizard, configureerbare job scheduling en de post-translation quality gate zijn veranderd. CrofAI is toegevoegd als AI-provider. De versiebadge linksonder toont nu de echte dev-build-versie in plaats van "Dev Build".
+> Upgrade vanaf v2.x naar v3.0.0? Zie [CHANGELOG](CHANGELOG.md) voor de migratie. De Schedule-pagina heet nu Tasks. De onboarding-wizard, configureerbare job scheduling en de post-translation quality gate zijn veranderd. De versiebadge linksonder toont nu de echte dev-build-versie in plaats van "Dev Build".
 
 ---
 
@@ -27,7 +27,7 @@ De v3-release is een flinke verandering ten opzichte van v2.5.0. Als je maar een
 
 - **Git-bewuste release-versionering.** De assembly-versie wordt nu bij build-tijd uit `git describe` gehaald en de Docker-build stuurt een `VERSION`-build-arg door. Een release uitbrengen is nu alleen nog `v3.0.0` taggen en pushen. `Lingarr.Core.csproj` hoeft niet meer handmatig te worden aangepast.
 - **Dev-build-badge toont de echte versie.** De badge linksonder in de zijbalk toont nu `Dev <version>` (bijvoorbeeld `Dev 3.0.0-216-g39ae09b2`) in plaats van de generieke `Dev Build`-tekst.
-- **CrofAI, NanoGPT, Chutes.ai en LocalAI** als nieuwe ondersteunde vertaalbackends, elk met quotatracking.
+- **NanoGPT, Chutes.ai en LocalAI** als nieuwe ondersteunde vertaalbackends, elk met quotatracking.
 - **OCR voor bitmap-ondertitels.** DVD/VobSub, PGS en andere beeldgebaseerde ondertiteltracks worden via OCR naar tekst omgezet en daarna zoals elke andere bron vertaald. Twee nieuwe mediastatussen (`OcrPending`, `OcrBlocked`) dekken de OCR-levenscyclus af.
 - **Per-provider circuit breaker.** Gooit een provider opeens 5xx-fouten, dan opent het circuit en worden verzoeken korte tijd gepauzeerd in plaats van je API-quotum te verbranden tijdens een storing.
 - **Hervatting van gepauzeerde vertalingen.** Provider-429's (bijvoorbeeld Gemini-rate-limits) beeindigen een vertaling niet meer. De worker houdt de slot vast en hervat zodra de limiet opgeheven is.
@@ -104,7 +104,7 @@ Deze fork richt zich op betrouwbaardere queues, multi-instance bibliotheken, sub
 - Hervatting van gepauzeerde vertalingen houdt workerslots vast bij rate-limits en hervat automatisch wanneer de limiet opgeheven is.
 - Silent token streaming voor AI-providers verlaagt de first-token-latentie bij lange vertalingen.
 - Eigen vertaalqueues respecteren mediaprioriteit en vermijden head-of-line blocking wanneer een laagprioritaire vertaling vastloopt.
-- De Chutes-, NanoGPT- en CrofAI-integraties bevatten elk quota-bewust gebruiksbeheer, providerspecifieke regels en een UI in deze fork.
+- De Chutes- en NanoGPT-integraties bevatten elk quota-bewust gebruiksbeheer, providerspecifieke regels en een UI in deze fork.
 
 ---
 
@@ -119,7 +119,6 @@ Dit is wat er vandaag in onze fork werkt. Een deel hiervan wordt inmiddels ook d
 - [DeepSeek](https://deepseek.com/)
 - [Chutes.ai](https://chutes.ai/) (met quota-tracking en automatische pauze)
 - [NanoGPT](https://nano-gpt.com/) (met abonnement-gebruik, reserves en automatische pauze)
-- [CrofAI](https://crof.ai/) (alleen-credits gebruiksregistratie; pauzeert vertalingen automatisch wanneer het creditsaldo nul bereikt)
 - LocalAI / Ollama (zelf gehost)
 
 

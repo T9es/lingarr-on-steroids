@@ -68,7 +68,6 @@ Example:
 | `deepseek` | DeepSeek |
 | `chutes` | Chutes.ai |
 | `nanogpt` | NanoGPT (chat model or subscription) |
-| `crofai` | CrofAI (credits-only) |
 
 ## Provider-specific variables
 
@@ -143,15 +142,6 @@ Example:
 | `NANOGPT_MONTHLY_UNIT_RESERVE` | Monthly unit reserve measured in NanoGPT `monthly` units, evaluated alongside the daily and weekly reserves. Set to `0` to disable. | `0` (disabled) |
 
 The reserve windows (daily, weekly, monthly) are evaluated independently by `NanoGptReservePolicy`. If any single window's remaining budget falls to or below its reserve, translations pause and the policy reports the earliest reset time.
-
-### CrofAI
-
-| Environment variable | Description |
-|----------------------|-------------|
-| `CROFAI_MODEL` | Model ID used for CrofAI translations. |
-| `CROFAI_API_KEY` | CrofAI API key. |
-
-CrofAI ships with credits-only usage tracking. Translations auto-pause when the credits balance hits zero. Crof.ai no longer offers subscriptions as of the v3.0.0 release, so the previous daily-quota-driven auto-pause hook is no longer relevant. If you want a soft pause to protect a budget, configure the per-provider circuit breaker threshold via the UI instead.
 
 ## Not currently bootstrapped from env
 

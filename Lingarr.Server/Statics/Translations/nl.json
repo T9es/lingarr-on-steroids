@@ -478,9 +478,6 @@
       "chutesUsageTitle": "Chutes gebruik",
       "chutesPlan": "Abonnement: {plan}",
       "credits": "Tegoeden",
-      "crofaiMissingApiKey": "CrofAI API-sleutel is niet geconfigureerd.",
-      "crofaiUsageDescription": "Controleer uw resterende credits",
-      "crofaiUsageTitle": "CrofAI-gebruik",
       "chutesPlanUnknown": "Abonnementsinformatie niet beschikbaar.",
       "refreshUsage": "Vernieuwen",
       "requestsToday": "Verzoeken vandaag",
@@ -1121,7 +1118,6 @@
       "microsoft": "Microsoft Translator",
       "yandex": "Yandex Translate",
       "chutes": "Chutes.ai",
-      "crofai": "CrofAI",
       "nanogpt": "NanoGPT"
     }
   },

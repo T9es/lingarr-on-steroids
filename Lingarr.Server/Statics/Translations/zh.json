@@ -478,9 +478,6 @@
       "chutesUsageTitle": "Chutes使用情况",
       "chutesPlan": "计划：{plan}",
       "credits": "积分",
-      "crofaiMissingApiKey": "未配置CrofAI API密钥。",
-      "crofaiUsageDescription": "查看您的剩余积分",
-      "crofaiUsageTitle": "CrofAI使用情况",
       "chutesPlanUnknown": "计划信息不可用。",
       "refreshUsage": "刷新",
       "requestsToday": "今日请求",
@@ -1121,7 +1118,6 @@
       "microsoft": "Microsoft 翻译器",
       "yandex": "Yandex 翻译",
       "chutes": "Chutes.ai",
-      "crofai": "CrofAI",
       "nanogpt": "NanoGPT"
     }
   },

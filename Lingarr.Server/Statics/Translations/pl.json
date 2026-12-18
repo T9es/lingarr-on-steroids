@@ -478,9 +478,6 @@
       "chutesUsageTitle": "Użycie Chutes",
       "chutesPlan": "Plan taryfowy: {plan}",
       "credits": "Kredyty",
-      "crofaiMissingApiKey": "Klucz API CrofAI nie jest skonfigurowany.",
-      "crofaiUsageDescription": "Sprawdź pozostałe kredyty",
-      "crofaiUsageTitle": "Użycie CrofAI",
       "chutesPlanUnknown": "Informacje o planie niedostępne.",
       "refreshUsage": "Odśwież",
       "requestsToday": "Żądania dzisiaj",
@@ -1121,7 +1118,6 @@
       "microsoft": "Microsoft Translator",
       "yandex": "Yandex Translate",
       "chutes": "Chutes.ai",
-      "crofai": "CrofAI",
       "nanogpt": "NanoGPT"
     }
   },
