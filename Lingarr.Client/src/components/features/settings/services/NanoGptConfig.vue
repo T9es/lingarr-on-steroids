@@ -27,7 +27,7 @@
             :error-message="translate('settings.services.apiKeyError')"
             @update:validation="(val) => (apiKeyIsValid = val)" />
 
-        <div class="border-secondary/60 bg-tertiary rounded-md border p-3">
+        <div class="border-field bg-tertiary rounded-md border p-3">
             <ToggleButton v-model="subscriptionModelsOnly" @toggle:update="refreshModels">
                 <span class="text-primary-content text-sm font-medium">
                     {{ translate('settings.services.nanoGptSubscriptionOnly') }}

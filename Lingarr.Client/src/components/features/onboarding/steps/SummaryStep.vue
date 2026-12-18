@@ -3,7 +3,7 @@
         <li
             v-for="row in rows"
             :key="row.step"
-            class="border-secondary/40 flex items-start gap-3 border-b py-3 last:border-b-0">
+            class="border-field/70 flex items-start gap-3 border-b py-3 last:border-b-0">
             <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full" :class="row.dot"></span>
             <div class="min-w-0 flex-1">
                 <p class="text-primary-content text-sm font-semibold">{{ row.label }}</p>

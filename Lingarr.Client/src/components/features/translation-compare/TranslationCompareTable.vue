@@ -1,6 +1,6 @@
 <template>
     <div class="flex h-[75vh] flex-col">
-        <div class="border-secondary/30 flex items-center justify-between border-b px-4 py-3">
+        <div class="border-field/70 flex items-center justify-between border-b px-4 py-3">
             <div class="flex items-center gap-4">
                 <span class="text-secondary-content text-sm">
                     {{
@@ -29,7 +29,7 @@
                 <button
                     v-if="missingCount > 0"
                     @click="jumpToNextMissing"
-                    class="rounded bg-yellow-500/15 px-2 py-1 text-xs text-yellow-400 hover:bg-yellow-500/25">
+                    class="bg-warning/15 text-warning hover:bg-warning/25 rounded px-2 py-1 text-xs">
                     {{ t('translationTest.nextMissing', 'Next Missing') }}
                 </button>
                 <button
@@ -45,7 +45,7 @@
 
         <div
             v-if="pageCount > 1"
-            class="border-secondary/20 bg-primary/30 flex items-center justify-between border-b px-4 py-2 text-xs">
+            class="border-field/50 bg-primary/30 flex items-center justify-between border-b px-4 py-2 text-xs">
             <span class="text-secondary-content">
                 {{ visibleStart }}-{{ visibleEnd }} / {{ lines.length }}
             </span>
@@ -67,7 +67,7 @@
         </div>
 
         <div
-            class="border-secondary/20 bg-primary/40 grid grid-cols-[4rem_7rem_minmax(0,1fr)_minmax(0,1fr)_5rem] gap-3 border-b px-4 py-2 text-[11px] tracking-[0.2em] uppercase">
+            class="border-field/50 bg-primary/40 grid grid-cols-[4rem_7rem_minmax(0,1fr)_minmax(0,1fr)_5rem] gap-3 border-b px-4 py-2 text-[11px] tracking-[0.2em] uppercase">
             <span class="text-secondary-content/70 text-right">#</span>
             <span class="text-secondary-content/70">
                 {{ t('translationTest.time', 'Time') }}
@@ -89,10 +89,10 @@
                 @click="toggleLine(line.position, $event)"
                 :class="{
                     'bg-accent/20': isSelected(line.position),
-                    'bg-yellow-500/10': isMissing(line.position),
+                    'bg-warning/10': isMissing(line.position),
                     'hover:bg-tertiary/70': !isSelected(line.position) && !isMissing(line.position)
                 }"
-                class="border-secondary/10 grid cursor-pointer grid-cols-[4rem_7rem_minmax(0,1fr)_minmax(0,1fr)_5rem] gap-3 border-b px-4 py-2 transition">
+                class="border-field/30 grid cursor-pointer grid-cols-[4rem_7rem_minmax(0,1fr)_minmax(0,1fr)_5rem] gap-3 border-b px-4 py-2 transition">
                 <span class="text-secondary-content/70 text-right">
                     {{ line.position }}
                 </span>
@@ -134,7 +134,7 @@
                     </template>
                     <span
                         v-if="isMissing(line.position)"
-                        class="ml-2 inline-block rounded bg-yellow-500/15 px-2 py-0.5 text-xs text-yellow-400">
+                        class="bg-warning/15 text-warning ml-2 inline-block rounded px-2 py-0.5 text-xs">
                         Missing
                     </span>
                 </span>

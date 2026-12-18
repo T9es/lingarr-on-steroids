@@ -32,11 +32,11 @@
                     left: dropdownPosition.left + 'px',
                     width: dropdownPosition.width + 'px'
                 }">
-                <li v-if="enableSearch" class="border-secondary border-b p-2">
+                <li v-if="enableSearch" class="border-field border-b p-2">
                     <input
                         v-model="searchQuery"
                         type="text"
-                        class="border-secondary text-primary-content focus:ring-accent w-full rounded border bg-transparent px-2 py-1 text-sm outline-hidden focus:border-transparent focus:ring-2"
+                        class="border-field text-primary-content focus:ring-accent w-full rounded border bg-transparent px-2 py-1 text-sm outline-hidden focus:border-transparent focus:ring-2"
                         :placeholder="translate('settings.services.modelSearchPlaceholder')" />
                 </li>
                 <li v-if="!filteredOptions.length" class="text-primary-content p-3">

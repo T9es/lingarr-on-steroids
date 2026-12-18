@@ -40,7 +40,7 @@
             :placeholder="translate('tryIt.search')" />
 
         <ul v-if="found.length" class="max-h-64 overflow-y-auto">
-            <li v-for="item in found" :key="item.key" class="border-secondary/40 border-b">
+            <li v-for="item in found" :key="item.key" class="border-field/70 border-b">
                 <button
                     type="button"
                     class="hover:bg-accent/10 flex w-full cursor-pointer items-baseline justify-between gap-3 px-1 py-2 text-left"

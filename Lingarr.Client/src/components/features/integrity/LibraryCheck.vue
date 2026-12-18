@@ -15,7 +15,7 @@
 
             <div
                 v-if="progress?.isRunning && progress.total > 0"
-                class="bg-secondary h-1.5 overflow-hidden rounded-full">
+                class="bg-primary h-1.5 overflow-hidden rounded-full">
                 <div
                     class="bg-accent h-full transition-all duration-500"
                     :style="{ width: `${(progress.processed / progress.total) * 100}%` }"></div>
@@ -80,7 +80,7 @@
                         <li
                             v-for="finding in section.shown"
                             :key="finding.id"
-                            class="border-secondary/40 flex flex-wrap items-start justify-between gap-2 border-b py-3 last:border-b-0">
+                            class="border-field/70 flex flex-wrap items-start justify-between gap-2 border-b py-3 last:border-b-0">
                             <div class="min-w-0 flex-1 basis-64">
                                 <p class="text-primary-content text-sm font-semibold">
                                     {{ finding.title }}

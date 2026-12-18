@@ -30,16 +30,16 @@
         <template v-else-if="compareData">
             <div
                 v-if="compareData.isPartialFailure"
-                class="mx-4 mt-4 mb-3 rounded border border-yellow-500/30 bg-yellow-500/10 p-3 text-sm text-yellow-300">
+                class="border-warning/30 bg-warning/10 text-warning mx-4 mt-4 mb-3 rounded border p-3 text-sm">
                 This translation failed with {{ compareData.missingPositions?.length }} untranslated
                 position(s). Click any missing line to provide a translation, or click Accept to
                 finalize as-is. Untranslated positions will keep the original source text.
             </div>
             <div
                 v-if="failedCueDetails.length > 0"
-                class="mx-4 mt-3 mb-3 max-h-[30vh] overflow-y-auto rounded border border-yellow-500/30 bg-yellow-500/5 p-3">
+                class="border-warning/30 bg-warning/5 mx-4 mt-3 mb-3 max-h-[30vh] overflow-y-auto rounded border p-3">
                 <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 class="text-sm font-medium text-yellow-300">
+                    <h3 class="text-warning text-sm font-medium">
                         {{
                             t(
                                 'translationTest.failedCues.title',
@@ -60,10 +60,10 @@
                     <li
                         v-for="entry in failedCueDetails"
                         :key="entry.position"
-                        class="bg-primary/40 rounded border border-yellow-500/20 p-2 text-xs">
+                        class="bg-primary/40 border-warning/20 rounded border p-2 text-xs">
                         <div class="flex flex-wrap items-start gap-2">
                             <span
-                                class="shrink-0 rounded bg-yellow-500/15 px-2 py-0.5 text-[11px] font-medium text-yellow-300">
+                                class="bg-warning/15 text-warning shrink-0 rounded px-2 py-0.5 text-[11px] font-medium">
                                 {{ t('translationTest.failedCues.line', 'Line') }}
                                 {{ entry.position }}
                             </span>
@@ -88,7 +88,7 @@
                                             )
                                         }}:
                                     </span>
-                                    <span class="text-yellow-200">
+                                    <span class="text-warning">
                                         {{ entry.rejectedTextDisplay }}
                                     </span>
                                 </p>
@@ -138,7 +138,7 @@
                     </li>
                 </ul>
             </div>
-            <div class="border-secondary/30 bg-primary/40 border-b px-4 py-2 text-xs">
+            <div class="border-field/70 bg-primary/40 border-b px-4 py-2 text-xs">
                 <span class="text-secondary-content">
                     {{ compareData.sourceLanguage }} -> {{ compareData.targetLanguage }}
                 </span>
@@ -160,7 +160,7 @@
         </div>
 
         <template #footer>
-            <div v-if="saveSuccess" class="mr-auto text-sm text-green-400">
+            <div v-if="saveSuccess" class="text-success mr-auto text-sm">
                 {{ t('common.saved', 'Saved!') }}
             </div>
             <button

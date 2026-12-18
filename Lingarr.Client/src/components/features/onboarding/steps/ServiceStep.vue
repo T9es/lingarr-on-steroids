@@ -3,7 +3,7 @@
         <section
             v-for="group in serviceGroups"
             :key="group.titleKey"
-            class="bg-primary/35 border-secondary/30 rounded-2xl border p-4 sm:p-5">
+            class="bg-primary/35 border-field/70 rounded-2xl border p-4 sm:p-5">
             <div class="mb-4 space-y-1">
                 <h3 class="text-primary-content text-lg font-semibold">
                     {{ translate(group.titleKey) }}

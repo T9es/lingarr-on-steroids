@@ -71,6 +71,9 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
   translate, exclude and priority actions.
 - **Radarr and Sonarr cards** take their colours from your theme with a light orange or blue tint.
   A saved instance shows its connection, last sync and webhook URL, with **Sync now** and **Edit**.
+- **Cards, modals and selects** share one set of theme surfaces and borders, so the pages that kept
+  the older, darker look now match Services. That covers the folder picker, the translation compare
+  view, Try it on a subtitle, the setup wizard, the usage cards and the integrity check.
 - Form fields and toggles have neutral borders, so themes with a red accent no longer make every
   field look like an error. The Translations page, settings tabs and scrollbar follow suit.
 - **Path mapping** is a section of the Integrations page instead of a settings page of its own. The

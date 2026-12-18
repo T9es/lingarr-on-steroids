@@ -7,7 +7,7 @@
                         <details
                             v-for="problem in PROBLEMS"
                             :key="problem.key"
-                            class="border-secondary/40 border-b py-3 first:pt-0">
+                            class="border-field/70 border-b py-3 first:pt-0">
                             <summary
                                 class="text-primary-content cursor-pointer text-sm font-semibold">
                                 {{ translate(`help.problems.${problem.key}.question`) }}

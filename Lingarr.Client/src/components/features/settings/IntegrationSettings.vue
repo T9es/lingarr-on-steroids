@@ -45,7 +45,7 @@
                     {{ translate('common.unsavedChanges') }}
                 </span>
                 <button
-                    class="text-primary-content hover:bg-secondary border-field cursor-pointer rounded-md border px-4 py-2 text-sm transition-colors"
+                    class="text-primary-content hover:bg-accent/20 border-field cursor-pointer rounded-md border px-4 py-2 text-sm transition-colors"
                     @click="discardChanges">
                     {{ translate('common.discard') }}
                 </button>
@@ -84,7 +84,7 @@
                         </p>
                     </div>
                     <button
-                        class="border-field text-primary-content hover:bg-secondary cursor-pointer rounded-md border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50"
+                        class="border-field text-primary-content hover:bg-accent/20 cursor-pointer rounded-md border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50"
                         :disabled="isCleaningUp"
                         @click="cleanupDuplicates">
                         <span v-if="isCleaningUp" class="flex items-center gap-1">

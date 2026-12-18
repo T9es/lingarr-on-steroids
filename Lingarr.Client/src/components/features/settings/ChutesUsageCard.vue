@@ -1,5 +1,5 @@
 <template>
-    <div class="border-secondary bg-primary mt-6 flex flex-col rounded-md border p-4 shadow-sm">
+    <div class="border-field bg-primary/60 mt-6 flex flex-col rounded-md border p-4">
         <div
             v-if="modeError"
             class="border-danger/40 bg-danger-soft text-danger mb-2 rounded-md border p-2 text-sm">

@@ -16,7 +16,7 @@
                     leave-to-class="scale-90">
                     <div
                         v-if="isOpen"
-                        class="bg-primary border-secondary flex h-96 w-full max-w-md flex-col rounded-lg border p-2 shadow-xl"
+                        class="bg-secondary border-field flex h-96 w-full max-w-md flex-col rounded-lg border p-2 shadow-xl"
                         @click.stop>
                         <div class="shell-scroll grow overflow-auto text-sm">
                             <div class="text-primary-content/70 mb-2">
@@ -72,8 +72,8 @@
                                     :key="dir.fullPath"
                                     class="flex cursor-pointer items-center rounded-md p-1 transition duration-300"
                                     :class="{
-                                        'bg-secondary': highlightedDirectory === dir,
-                                        'hover:bg-secondary/70': highlightedDirectory !== dir
+                                        'bg-accent/20': highlightedDirectory === dir,
+                                        'hover:bg-accent/10': highlightedDirectory !== dir
                                     }"
                                     @click="highlightDirectory(dir)"
                                     @dblclick="browseDirectory(dir)">

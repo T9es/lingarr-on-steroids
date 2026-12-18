@@ -9,10 +9,9 @@
                 aria-modal="true"
                 aria-labelledby="try-it-title"
                 tabindex="-1"
-                class="bg-primary border-secondary flex h-full w-full max-w-3xl flex-col border-l outline-hidden"
+                class="bg-primary border-field flex h-full w-full max-w-3xl flex-col border-l outline-hidden"
                 @keydown.esc="closeUnlessRunning">
-                <header
-                    class="border-secondary flex items-start justify-between gap-4 border-b p-4">
+                <header class="border-field flex items-start justify-between gap-4 border-b p-4">
                     <div>
                         <h2 id="try-it-title" class="text-primary-content text-lg font-semibold">
                             {{ translate('tryIt.title') }}
@@ -103,7 +102,7 @@
                     <TryItResult :running="running" :logs="logs" :result="result" :error="error" />
 
                     <details
-                        class="border-secondary/40 border-t pt-3"
+                        class="border-field/70 border-t pt-3"
                         @toggle="showHistory = ($event.target as HTMLDetailsElement).open">
                         <summary
                             class="text-primary-content cursor-pointer text-sm font-semibold select-none">

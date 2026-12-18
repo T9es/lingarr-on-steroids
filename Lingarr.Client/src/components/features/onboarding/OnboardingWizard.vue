@@ -17,7 +17,7 @@
             class="bg-secondary flex h-[95vh] w-full max-w-6xl flex-col overflow-x-hidden overflow-y-hidden rounded-lg shadow-2xl">
             <!-- Header with language selector, theme selector and skip button -->
             <header
-                class="border-accent flex items-center justify-between gap-4 overflow-visible border-b px-4 py-4 sm:px-6 lg:px-8">
+                class="border-field flex items-center justify-between gap-4 overflow-visible border-b px-4 py-4 sm:px-6 lg:px-8">
                 <div class="relative flex items-center gap-3">
                     <!-- Language Selector -->
                     <LanguageSelect />
@@ -69,7 +69,7 @@
 
             <!-- Progress indicator -->
             <div
-                class="border-accent flex items-center justify-center gap-2 border-b px-4 py-4 sm:px-6 lg:px-8">
+                class="border-field flex items-center justify-center gap-2 border-b px-4 py-4 sm:px-6 lg:px-8">
                 <button
                     v-for="(step, index) in onboardingStore.steps"
                     :key="step.id"
@@ -104,7 +104,7 @@
 
             <!-- Navigation buttons -->
             <footer
-                class="border-accent flex flex-wrap items-center justify-between gap-3 border-t px-4 py-4 sm:px-6 lg:px-8">
+                class="border-field flex flex-wrap items-center justify-between gap-3 border-t px-4 py-4 sm:px-6 lg:px-8">
                 <button
                     type="button"
                     class="border-field text-secondary-content hover:bg-accent/10 cursor-pointer rounded-md border px-4 py-2 text-sm transition-colors"

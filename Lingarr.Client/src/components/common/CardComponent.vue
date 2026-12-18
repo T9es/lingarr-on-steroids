@@ -1,5 +1,5 @@
 ﻿<template>
-    <div class="bg-primary border-secondary relative rounded-md border p-4 shadow-sm">
+    <div class="bg-secondary border-field relative rounded-lg border p-4">
         <div v-if="title || $slots.header" class="mb-4 flex items-center justify-between">
             <div class="flex items-center gap-3">
                 <div v-if="$slots.icon" class="text-accent">

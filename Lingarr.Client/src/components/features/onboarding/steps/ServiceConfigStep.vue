@@ -44,7 +44,7 @@
 
         <div
             v-if="serviceConfigComponent"
-            class="bg-primary/40 border-secondary/30 rounded-2xl border p-4 sm:p-5">
+            class="bg-primary/40 border-field/70 rounded-2xl border p-4 sm:p-5">
             <component :is="serviceConfigComponent" @save="onSave" />
         </div>
     </div>
