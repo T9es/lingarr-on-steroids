@@ -318,6 +318,14 @@ namespace Lingarr.Migrations.PostgreSQL.Migrations
                         .HasColumnType("double precision")
                         .HasColumnName("detected_language_confidence");
 
+                    b.Property<int?>("DialogueEntryCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("dialogue_entry_count");
+
+                    b.Property<int?>("EntryCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("entry_count");
+
                     b.Property<int?>("EpisodeId")
                         .HasColumnType("integer")
                         .HasColumnName("episode_id");
@@ -361,6 +369,10 @@ namespace Lingarr.Migrations.PostgreSQL.Migrations
                     b.Property<int>("LanguageDetectionVersion")
                         .HasColumnType("integer")
                         .HasColumnName("language_detection_version");
+
+                    b.Property<string>("MeasuredMediaFingerprint")
+                        .HasColumnType("text")
+                        .HasColumnName("measured_media_fingerprint");
 
                     b.Property<int?>("MovieId")
                         .HasColumnType("integer")

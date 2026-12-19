@@ -523,6 +523,42 @@ public class SubtitleExtractionServiceTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task CopyCachedMetadataIfSameStream_KeepsMeasurementsOnlyForTheSameMediaFile(bool mediaReplaced)
+    {
+        var fixture = await CreateManagedTextCacheFixtureAsync(usePreparationPath: false);
+        try
+        {
+            var existingSubtitle = CreateTextSubtitle(null);
+            Assert.True(existingSubtitle.TryBindToMediaFile(fixture.MediaPath));
+            existingSubtitle.EntryCount = 900;
+            existingSubtitle.DialogueEntryCount = 240;
+            existingSubtitle.DetectedLanguage = "en";
+            existingSubtitle.DetectedLanguageConfidence = 0.95;
+            if (mediaReplaced)
+            {
+                await File.WriteAllTextAsync(fixture.MediaPath, "replacement media with a different length");
+            }
+
+            var newSubtitle = CreateTextSubtitle(null);
+            InvokeCopyCachedMetadataIfSameStream(
+                CreateService(fixture.CacheService),
+                [existingSubtitle],
+                newSubtitle,
+                fixture.MediaPath);
+
+            Assert.Equal(mediaReplaced ? null : 900, newSubtitle.EntryCount);
+            Assert.Equal(mediaReplaced ? null : 240, newSubtitle.DialogueEntryCount);
+            Assert.Equal(mediaReplaced ? null : "en", newSubtitle.DetectedLanguage);
+        }
+        finally
+        {
+            DeleteDirectory(fixture.MediaDirectory);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task CopyCachedMetadataIfSameStream_PreservesCurrentManagedTextExtraction(bool usePreparationPath)
     {
         var fixture = await CreateManagedTextCacheFixtureAsync(usePreparationPath);

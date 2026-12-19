@@ -303,6 +303,14 @@ namespace Lingarr.Migrations.SQLite.Migrations
                         .HasColumnType("REAL")
                         .HasColumnName("detected_language_confidence");
 
+                    b.Property<int?>("DialogueEntryCount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("dialogue_entry_count");
+
+                    b.Property<int?>("EntryCount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("entry_count");
+
                     b.Property<int?>("EpisodeId")
                         .HasColumnType("INTEGER")
                         .HasColumnName("episode_id");
@@ -346,6 +354,10 @@ namespace Lingarr.Migrations.SQLite.Migrations
                     b.Property<int>("LanguageDetectionVersion")
                         .HasColumnType("INTEGER")
                         .HasColumnName("language_detection_version");
+
+                    b.Property<string>("MeasuredMediaFingerprint")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("measured_media_fingerprint");
 
                     b.Property<int?>("MovieId")
                         .HasColumnType("INTEGER")

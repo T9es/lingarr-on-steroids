@@ -127,7 +127,7 @@ public class SubtitleLanguageContradictionDetector : ISubtitleLanguageContradict
 
             if (sample.Verdict != null)
             {
-                outcomes.Add(PersistOutcome(request.Subtitle, sample.Verdict, now));
+                outcomes.Add(PersistOutcome(request, sample.Verdict, now));
                 continue;
             }
 
@@ -144,7 +144,7 @@ public class SubtitleLanguageContradictionDetector : ISubtitleLanguageContradict
                 continue;
             }
 
-            outcomes.Add(PersistOutcome(request.Subtitle, result, now));
+            outcomes.Add(PersistOutcome(request, result, now));
         }
 
         if (needsLlm.Count > 0)
@@ -157,7 +157,7 @@ public class SubtitleLanguageContradictionDetector : ISubtitleLanguageContradict
                 {
                     var stored = CreateStoredOutcome(request.Subtitle, persisted: false);
                     outcomes[index] = PersistOutcome(
-                        request.Subtitle,
+                        request,
                         new SubtitleLanguageScriptResult(
                             SubtitleLanguageVerdict.AmbiguousScriptMatch,
                             null,
@@ -168,7 +168,7 @@ public class SubtitleLanguageContradictionDetector : ISubtitleLanguageContradict
                     continue;
                 }
 
-                outcomes[index] = PersistOutcome(request.Subtitle, llmResult, now);
+                outcomes[index] = PersistOutcome(request, llmResult, now);
             }
         }
 
@@ -652,10 +652,12 @@ public class SubtitleLanguageContradictionDetector : ISubtitleLanguageContradict
     }
 
     private SubtitleLanguageCheckOutcome PersistOutcome(
-        EmbeddedSubtitle subtitle,
+        SubtitleLanguageCheckRequest request,
         SubtitleLanguageScriptResult result,
         DateTime checkedAt)
     {
+        var subtitle = request.Subtitle;
+        subtitle.TryBindToMediaFile(request.MediaFilePath);
         var detectedLanguage = result.Verdict == SubtitleLanguageVerdict.Contradiction
             ? SubtitleLanguageHelper.NormalizeLanguageCode(result.DetectedLanguage)
             : null;

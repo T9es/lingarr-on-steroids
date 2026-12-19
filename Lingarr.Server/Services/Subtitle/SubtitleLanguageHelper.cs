@@ -72,6 +72,11 @@ public static class SubtitleLanguageHelper
     private static readonly Regex FileNameLanguageTokenRegex = new(
         @"(?<=^|[.\s_\-\[\]\(\)])([a-z]{2,3}(?:-[a-z]{2,4})?)(?=$|[.\s_\-\[\]\(\)])",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    /// <summary>"Non-English Parts", but not "English (Non-SDH)".</summary>
+    private static readonly Regex NonEnglishTitleRegex = new(
+        @"\bnon[\s\-_.]?english\b",
+        RegexOptions.Compiled);
+
     private static readonly Regex TokenSeparatorRegex = new(@"[.\s_\-\[\]\(\)\{\}/\\]+", RegexOptions.Compiled);
 
     private static readonly Dictionary<string, string> Iso639Map = new(StringComparer.OrdinalIgnoreCase)
@@ -395,6 +400,10 @@ public static class SubtitleLanguageHelper
             return titleType;
         }
 
+        // A track that was read before is judged by its dialogue: a karaoke track has thousands of
+        // entries without being dialogue.
+        entryCount = subtitle.DialogueEntryCount ?? entryCount;
+
         // OCR output is not stored in ExtractedPath, so callers that only pass the raw
         // subtitle would otherwise classify a recovered full-dialogue bitmap track as
         // forced signs forever. Use the analyzed cue count when the OCR result is usable.
@@ -639,6 +648,7 @@ public static class SubtitleLanguageHelper
         if (tokens.Contains("forced") ||
             tokens.Contains("force") ||
             tokens.Contains("foreign") ||
+            NonEnglishTitleRegex.IsMatch(normalized) ||
             normalized.Contains("foreign only", StringComparison.OrdinalIgnoreCase))
         {
             return TypeForced;

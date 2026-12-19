@@ -20,6 +20,19 @@ public class SubtitleLanguageHelperTests
             SubtitleLanguageHelper.GetSupplementalOutputCaption(SubtitleLanguageHelper.TypeSignsSongs));
     }
 
+    [Theory]
+    [InlineData("Non English Parts", true)]
+    [InlineData("For non-English dialogues", true)]
+    [InlineData("English (Non-SDH)", false)]
+    public void DetermineSubtitleType_RecognisesTracksForTheForeignLinesOnly(string title, bool isSupplemental)
+    {
+        var track = new EmbeddedSubtitle { Language = "eng", Title = title, CodecName = "subrip", IsTextBased = true };
+
+        Assert.Equal(
+            isSupplemental,
+            SubtitleLanguageHelper.IsSupplementalSubtitleType(SubtitleLanguageHelper.DetermineSubtitleType(track)));
+    }
+
     [Fact]
     public void DetermineSubtitleType_ForcedBitmapWithUsableOcrCueCount_ReturnsForcedDialogue()
     {

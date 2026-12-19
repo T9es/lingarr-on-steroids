@@ -1738,7 +1738,7 @@ public class SubtitleExtractionService : ISubtitleExtractionService
         // Prefer subtitles whose language matches the configured source language.
         // If none match, fall back to all readable streams.
         var languageMatched = readableSubtitles
-            .Where(s => SubtitleLanguageHelper.LanguageMatches(s.Language, sourceLanguage))
+            .Where(s => SubtitleLanguageHelper.LanguageMatchesEffective(s, sourceLanguage))
             .ToList();
 
         var candidates = languageMatched.Count > 0 ? languageMatched : readableSubtitles;
@@ -1781,6 +1781,8 @@ public class SubtitleExtractionService : ISubtitleExtractionService
             newSubtitle.ExtractedPath = existing.ExtractedPath;
         }
 
+        CopyMeasurementsIfSameMedia(existing, newSubtitle, mediaPath);
+
         if (SubtitleOcrStatePolicy.IsStaleTransient(existing, DateTime.UtcNow))
         {
             SubtitleOcrStatePolicy.ResetStaleTransient(newSubtitle);
@@ -1803,6 +1805,32 @@ public class SubtitleExtractionService : ISubtitleExtractionService
         newSubtitle.OcrQualityScore = existing.OcrQualityScore;
         newSubtitle.OcrIssueSummary = existing.OcrIssueSummary;
         newSubtitle.OcrApprovedAt = existing.OcrApprovedAt;
+    }
+
+    /// <summary>
+    /// Keeps what was read from the track. A sync replaces every row, so without this each sync
+    /// would detect the language again and forget which tracks turned out to be signs only.
+    /// </summary>
+    private static void CopyMeasurementsIfSameMedia(
+        EmbeddedSubtitle existing,
+        EmbeddedSubtitle newSubtitle,
+        string mediaPath)
+    {
+        if (existing.MeasuredMediaFingerprint == null ||
+            existing.MeasuredMediaFingerprint != MediaFileFingerprint.Create(mediaPath))
+        {
+            return;
+        }
+
+        newSubtitle.MeasuredMediaFingerprint = existing.MeasuredMediaFingerprint;
+        newSubtitle.EntryCount = existing.EntryCount;
+        newSubtitle.DialogueEntryCount = existing.DialogueEntryCount;
+        newSubtitle.DetectedLanguage = existing.DetectedLanguage;
+        newSubtitle.DetectedLanguageConfidence = existing.DetectedLanguageConfidence;
+        newSubtitle.LanguageDetectionMethod = existing.LanguageDetectionMethod;
+        newSubtitle.LanguageDetectionEvidence = existing.LanguageDetectionEvidence;
+        newSubtitle.LanguageCheckedAt = existing.LanguageCheckedAt;
+        newSubtitle.LanguageDetectionVersion = existing.LanguageDetectionVersion;
     }
 
     private bool InvalidateStaleManagedArtifacts(

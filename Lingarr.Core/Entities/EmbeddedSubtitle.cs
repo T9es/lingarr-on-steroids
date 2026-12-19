@@ -133,6 +133,23 @@ public class EmbeddedSubtitle : BaseEntity
     /// </summary>
     public int LanguageDetectionVersion { get; set; }
 
+    /// <summary>
+    /// Number of entries found the last time this track was read. Kept after the extracted copy
+    /// is cleaned up, so source selection does not forget what it learned. Null until then.
+    /// </summary>
+    public int? EntryCount { get; set; }
+
+    /// <summary>
+    /// How many of those entries are dialogue rather than signs, karaoke or drawings.
+    /// </summary>
+    public int? DialogueEntryCount { get; set; }
+
+    /// <summary>
+    /// The media file the measured and detected values were read from. They are dropped when the
+    /// file is replaced.
+    /// </summary>
+    public string? MeasuredMediaFingerprint { get; set; }
+
     // Foreign key for Episode (nullable - belongs to either Episode or Movie)
     public int? EpisodeId { get; set; }
     [ForeignKey(nameof(EpisodeId))]

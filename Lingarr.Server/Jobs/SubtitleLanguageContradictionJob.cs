@@ -89,7 +89,7 @@ public class SubtitleLanguageContradictionJob
 
                 var readableStreams = candidate.EmbeddedSubtitles
                     .Where(subtitle => subtitle.IsReadableSource())
-                    .Where(subtitle => !string.IsNullOrWhiteSpace(subtitle.Language))
+                    .Where(subtitle => !IsUntagged(subtitle))
                     .ToList();
                 if (readableStreams.Count == 0)
                 {
@@ -403,12 +403,22 @@ public class SubtitleLanguageContradictionJob
     {
         return subtitle =>
             subtitle.IsTextBased &&
+            subtitle.Language != null && subtitle.Language != "" && subtitle.Language != "und" &&
             (subtitle.LanguageCheckedAt == null ||
              subtitle.LanguageDetectionVersion != currentVersion ||
              ((subtitle.DetectedLanguage != null &&
                subtitle.DetectedLanguageConfidence >= SubtitleLanguageHelper.MinimumEffectiveLanguageConfidence)
                  ? subtitle.LanguageCheckedAt < positiveCutoff
                  : subtitle.LanguageCheckedAt < negativeCutoff));
+    }
+
+    /// <summary>
+    /// An untagged track has no tag to contradict. Its language comes from
+    /// <see cref="SubtitleLanguageDetectionService"/>, which this check would overwrite.
+    /// </summary>
+    private static bool IsUntagged(EmbeddedSubtitle subtitle)
+    {
+        return string.IsNullOrWhiteSpace(subtitle.Language) || subtitle.Language == "und";
     }
 
     private sealed record LanguageCheckCandidate(
