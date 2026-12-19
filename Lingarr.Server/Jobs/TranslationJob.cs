@@ -691,15 +691,7 @@ SettingKeys.Translation.BatchContextAfter,
                             fileIdentifier, request.SourceSubtitleType, request.SourceSubtitleEntryCount);
                     }
 
-                    var sourceSnapshot = sourceIsEmbedded && selectedSubtitle != null
-                        ? _sourceSubtitleSnapshotService.CreateEmbeddedSnapshot(
-                            selectedSubtitle,
-                            request.SourceLanguage)
-                        : _sourceSubtitleSnapshotService.CreateExternalSnapshot(
-                            request.SubtitleToTranslate!,
-                            request.SourceLanguage);
-
-                    ApplySourceSnapshot(request, sourceSnapshot);
+                    RecordSourceSnapshot(request, sourceIsEmbedded ? selectedSubtitle : null);
                     await _dbContext.SaveChangesAsync(effectiveCancellationToken);
 
                     var promptContext = await BuildOcrTranslationPromptContextAsync(
@@ -844,17 +836,12 @@ SettingKeys.Translation.BatchContextAfter,
                 if (cleanSourceAssDrawings && removedCount > 0)
                 {
                     await CleanSourceSubtitleFile(request.SubtitleToTranslate!, stripSubtitleFormatting);
-                    if (request.SourceSnapshotType == SourceSubtitleSnapshot.ExternalType)
-                    {
-                        // The file was just rewritten. With the old fingerprint the finished
-                        // translation would count as outdated and be made a second time.
-                        ApplySourceSnapshot(
-                            request,
-                            _sourceSubtitleSnapshotService.CreateExternalSnapshot(
-                                request.SubtitleToTranslate!,
-                                request.SourceLanguage));
-                        await _dbContext.SaveChangesAsync(effectiveCancellationToken);
-                    }
+                    // The file was just rewritten. With the old fingerprint the finished translation
+                    // would count as outdated and be made a second time.
+                    RecordSourceSnapshot(
+                        request,
+                        request.SourceSnapshotType == SourceSubtitleSnapshot.EmbeddedType ? selectedSubtitle : null);
+                    await _dbContext.SaveChangesAsync(effectiveCancellationToken);
 
                     _logger.LogInformation("[{FileId}] Cleaned ASS drawing commands from source file", fileIdentifier);
                     AddRequestLog("Information",
@@ -3495,8 +3482,13 @@ Exception? lastException = null;
         return fileName.Length > 30 ? fileName[..30] + "..." : fileName;
     }
     
-    private static void ApplySourceSnapshot(TranslationRequest request, SourceSubtitleSnapshot snapshot)
+    private void RecordSourceSnapshot(TranslationRequest request, EmbeddedSubtitle? embeddedSource)
     {
+        var snapshot = embeddedSource != null
+            ? _sourceSubtitleSnapshotService.CreateEmbeddedSnapshot(embeddedSource, request.SourceLanguage)
+            : _sourceSubtitleSnapshotService.CreateExternalSnapshot(
+                request.SubtitleToTranslate!,
+                request.SourceLanguage);
         request.SourceSnapshotVersion = snapshot.Version;
         request.SourceSnapshotType = snapshot.SourceType;
         request.SourceSnapshotIdentity = snapshot.Identity;

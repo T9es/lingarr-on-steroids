@@ -3010,8 +3010,10 @@ public class TranslationJobTests : IDisposable
         Assert.Contains(generatedPaths, path => Path.GetExtension(path) == ".srt" && File.Exists(path));
     }
 
-    [Fact]
-    public async Task ExecuteAsync_WhenTheSourceFileIsCleaned_RecordsTheCleanedFile()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAsync_WhenTheSourceFileIsCleaned_RecordsTheCleanedFile(bool isOcrOutput)
     {
         var sourceSubtitlePath = Path.Combine(_tempDirectory, "movie-62.en.srt");
         await File.WriteAllTextAsync(
@@ -3023,6 +3025,19 @@ public class TranslationJobTests : IDisposable
 
         var movie = CreateMovie(62);
         movie.Path = _tempDirectory;
+        if (isOcrOutput)
+        {
+            movie.EmbeddedSubtitles.Add(new EmbeddedSubtitle
+            {
+                MovieId = movie.Id,
+                StreamIndex = 1,
+                Language = "eng",
+                CodecName = "hdmv_pgs_subtitle",
+                OcrStatus = SubtitleOcrStatus.Succeeded,
+                OcrExtractedPath = sourceSubtitlePath
+            });
+        }
+
         var request = new TranslationRequest
         {
             MediaId = movie.Id,
@@ -3139,6 +3154,17 @@ public class TranslationJobTests : IDisposable
                 Fingerprint = $"size:{new FileInfo(path).Length}",
                 FileSizeBytes = 1
             });
+        sourceSnapshotServiceMock
+            .Setup(service => service.CreateEmbeddedSnapshot(It.IsAny<EmbeddedSubtitle>(), It.IsAny<string>()))
+            .Returns((EmbeddedSubtitle track, string _) => new SourceSubtitleSnapshot
+            {
+                Version = SourceSubtitleSnapshot.CurrentVersion,
+                SourceType = SourceSubtitleSnapshot.EmbeddedType,
+                SourceLanguage = "en",
+                Identity = "embedded",
+                Fingerprint = $"size:{new FileInfo(track.OcrExtractedPath!).Length}",
+                StreamIndex = track.StreamIndex
+            });
         var sourceSubtitleResolverMock = new Mock<ISourceSubtitleResolver>();
         SetupPreparedTranslationSource(sourceSubtitleResolverMock);
         sourceSubtitleResolverMock
@@ -3176,6 +3202,9 @@ public class TranslationJobTests : IDisposable
 
         Assert.NotEqual(originalLength, cleanedLength);
         Assert.Equal($"size:{cleanedLength}", updatedRequest.SourceSnapshotFingerprint);
+        Assert.Equal(
+            isOcrOutput ? SourceSubtitleSnapshot.EmbeddedType : SourceSubtitleSnapshot.ExternalType,
+            updatedRequest.SourceSnapshotType);
         Assert.Equal(TranslationStatus.Completed, updatedRequest.Status);
     }
 
