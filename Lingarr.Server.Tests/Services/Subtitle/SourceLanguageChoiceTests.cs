@@ -211,6 +211,20 @@ public sealed class SourceLanguageChoiceTests : IDisposable
         Assert.Equal(expectedOutdated, stale.Count);
     }
 
+    [Theory]
+    [InlineData(".de.srt", SourceSubtitleSnapshot.ExternalType)] // the user labelled it
+    [InlineData(".srt", SourceSubtitleSnapshot.EmbeddedType)]    // only its text says German
+    public async Task ExternalFile_WithoutALabel_LosesToEnglishCaptions(string suffix, string expectedType)
+    {
+        AddTrack(0, "eng", "SDH");
+        var path = WriteSubtitle(suffix, 400);
+        File.WriteAllText(path, string.Join('\n', Enumerable.Range(1, 400).Select(index =>
+            $"{index}\n{TimeSpan.FromSeconds(index * 3):hh\\:mm\\:ss},000 --> " +
+            $"{TimeSpan.FromSeconds(index * 3 + 2):hh\\:mm\\:ss},000\nIch weiß nicht, was das ist und wo wir sind {index}.\n")));
+
+        Assert.Equal(expectedType, (await ResolveAsync())?.SourceType);
+    }
+
     [Fact]
     public async Task ExternalFile_WithGarbledText_IsNotUsedWithoutALabel()
     {
