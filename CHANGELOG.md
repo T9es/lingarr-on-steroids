@@ -118,6 +118,31 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
 ### Fixed
 
+- **Automatic source language picked the wrong track.** Tracks in different languages were decided by
+  their order in the file, so a Danish or Romanian track listed first beat the English one. English
+  now comes first, then the language that translates best. A subtitle file next to the video loses to
+  a complete track inside it when the file is clearly the weaker language or holds only part of the
+  dialogue. Finished translations are not redone because of this.
+- **Files ending in `.en.srt` could be read as another language**, such as Japanese or Hebrew, from a
+  word or tag elsewhere in the name. Only the part after the video's own name counts now, and a file
+  without a language in its name is identified by its text.
+- **Media no longer stays on To translate without being translated**, and no longer fails for the same
+  unusable track every night. The status, the queue and the translation now choose the source by the
+  same rules, and Lingarr remembers which tracks turned out to be signs or songs only.
+- **Dialogue tracks full of karaoke** are recognised as dialogue, and signs tracks with thousands of
+  karaoke lines no longer pass as dialogue.
+- **Tracks without a language** are identified from lines across the whole runtime instead of the
+  first 30 seconds. Most are recognised without asking the translation provider, and the result is
+  kept when the library syncs.
+- **Drawing commands in SRT files.** Translations written as SRT from styled ASS subtitles could
+  contain lines such as `m 0 0 l 100 0`. They are left out.
+- **Text recognition that stopped partway** was accepted as complete, which left a translation that
+  ends after a few minutes. Lingarr compares the result with the length of the track, tries once more,
+  and then reports the failure. If no ordinary track can be read, it tries the forced one.
+- **Retrying a failed translation** uses the source available now when the original one is gone or
+  unusable. A track you picked yourself is never replaced.
+- **Words that mix Latin and Cyrillic letters** in a translation are translated once more.
+- A failed attempt to add a subtitle into a video no longer leaves a full-size copy behind.
 - **Token limits were ignored for batch translation.** The limit was only checked for one-line
   translations, so with batch translation on, a Gemini, OpenAI, Anthropic, DeepSeek or
   LocalAI limit never stopped anything. Every send path is now checked.
