@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.Globalization;
+using System.Text;
 
 namespace Lingarr.Server.Services.Subtitle;
 
@@ -78,6 +79,8 @@ public static class SubtitleScriptAnalyzer
     private const double MinimumSameScriptMargin = 0.25;
     private const double MaximumSameScriptDeclaredScore = 0.10;
     private const double MinimumSameScriptStrongMargin = 0.40;
+    private const double MinimumFunctionWordShare = 0.18;
+    private const double MinimumFunctionWordLead = 1.4;
 
     private sealed record LanguageProfile(
         string Code,
@@ -259,6 +262,62 @@ public static class SubtitleScriptAnalyzer
         }
 
         return resolved;
+    }
+
+    /// <summary>
+    /// Identifies the language of a track without a language tag. Returns null when two languages
+    /// fit about equally well or none of the modeled ones fits, so the caller can ask a provider.
+    /// </summary>
+    public static string? Identify(IReadOnlyList<string> cueSamples)
+    {
+        var profile = CountScripts(cueSamples);
+        if (profile.TotalLetters < MinimumSameScriptLetters ||
+            profile.DominantScript == SubtitleScriptFamily.Unknown ||
+            (double)profile.GroupedLettersByScript[profile.DominantScript] / profile.TotalLetters <
+            MinimumDominantScriptShare)
+        {
+            return null;
+        }
+
+        return profile.DominantScript switch
+        {
+            SubtitleScriptFamily.Latin => IdentifyByFunctionWords(cueSamples, LatinProfiles),
+            SubtitleScriptFamily.Cyrillic => IdentifyByFunctionWords(cueSamples, CyrillicProfiles),
+            SubtitleScriptFamily.Han => profile.LettersByScript[SubtitleScriptFamily.Kana] > 0 ? "ja" : "zh",
+            // Persian and Urdu share the Arabic script and are not modeled.
+            SubtitleScriptFamily.Arabic => cueSamples.Any(cue => cue.IndexOfAny(['پ', 'چ', 'گ', 'ژ', 'ی', 'ک']) >= 0)
+                ? null
+                : "ar",
+            _ => UniqueScriptLanguages.GetValueOrDefault(profile.DominantScript)
+        };
+    }
+
+    private static string? IdentifyByFunctionWords(
+        IReadOnlyList<string> cueSamples,
+        IReadOnlyList<LanguageProfile> profiles)
+    {
+        var tokens = cueSamples.SelectMany(Tokenize).ToList();
+        var ranked = profiles
+            .Select(profile => (
+                profile.Code,
+                Share: (double)tokens.Count(token =>
+                    profile.FunctionWords.Contains(token) ||
+                    profile.FunctionWords.Contains(RemoveDiacritics(token))) / tokens.Count))
+            .OrderByDescending(score => score.Share)
+            .ToList();
+
+        return ranked[0].Share >= MinimumFunctionWordShare &&
+               ranked[0].Share >= ranked[1].Share * MinimumFunctionWordLead
+            ? ranked[0].Code
+            : null;
+    }
+
+    /// <summary>The word lists are written without diacritics ("sie" for "się").</summary>
+    private static string RemoveDiacritics(string token)
+    {
+        return string.Concat(token
+            .Normalize(NormalizationForm.FormD)
+            .Where(character => CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark));
     }
 
     private static bool ScriptMatchesDeclared(SubtitleScriptFamily declared, SubtitleScriptFamily observed)
