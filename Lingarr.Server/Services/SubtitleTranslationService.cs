@@ -27,6 +27,11 @@ public class SubtitleTranslationService
         ProgressService.EmitThrottleWindow + TimeSpan.FromMilliseconds(25);
     private readonly ITranslationService _translationService;
     private readonly IProgressService? _progressService;
+    private const int MixedAlphabetRetryBatchSize = 25;
+
+    /// <summary>More lines than this point at a model problem that a retry does not solve.</summary>
+    private const int MaximumMixedAlphabetRetries = 100;
+
     private readonly IBatchFallbackService? _batchFallbackService;
     private readonly IDeferredRepairService? _deferredRepairService;
     private readonly ITranslationCheckpointService? _checkpointService;
@@ -175,6 +180,15 @@ public class SubtitleTranslationService
                     translationRequest.SourceLanguage,
                     translationRequest.TargetLanguage,
                     entry);
+                if (MixedAlphabetText.IsIntroducedBy(entry.ProviderText, translated))
+                {
+                    var retried = await RetryMixedAlphabetLinesAsync(
+                        [new BatchSubtitleItem { Position = entry.Subtitle.Position, Line = entry.ProviderText }],
+                        translationRequest,
+                        cancellationToken);
+                    translated = retried.GetValueOrDefault(entry.Subtitle.Position, translated);
+                }
+
                 representativeProviderTranslations[entry.Subtitle.Position] = translated;
 
                 await SaveTranslationCheckpointAsync(
@@ -726,6 +740,20 @@ public class SubtitleTranslationService
                 position,
                 ProviderRejectionReason.WrongTargetLanguage);
             representativeProviderTranslations.Remove(position);
+        }
+
+        var mixedAlphabetLines = globalDeduplication.Representatives
+            .Where(item => representativeProviderTranslations.TryGetValue(item.Position, out var translation) &&
+                           MixedAlphabetText.IsIntroducedBy(item.ProviderText, translation))
+            .Select(item => new BatchSubtitleItem { Position = item.Position, Line = item.ProviderText })
+            .ToList();
+        if (mixedAlphabetLines.Count > 0)
+        {
+            var retried = await RetryMixedAlphabetLinesAsync(mixedAlphabetLines, translationRequest, cancellationToken);
+            foreach (var (position, translation) in retried)
+            {
+                representativeProviderTranslations[position] = translation;
+            }
         }
 
         ApplyRepresentativeTranslations(
@@ -1415,6 +1443,72 @@ public class SubtitleTranslationService
                 : new MissingTranslationCue(position, string.Empty, false))
             .ToList();
         return new MissingTranslationException(missingCues, innerException);
+    }
+
+    /// <summary>
+    /// Translates lines with mixed-alphabet words once more and returns the ones that came back
+    /// clean. The first translation is readable, so a failed retry never fails the file.
+    /// </summary>
+    private async Task<Dictionary<int, string>> RetryMixedAlphabetLinesAsync(
+        IReadOnlyCollection<BatchSubtitleItem> lines,
+        TranslationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var accepted = new Dictionary<int, string>();
+        try
+        {
+            foreach (var chunk in lines.Take(MaximumMixedAlphabetRetries).Chunk(MixedAlphabetRetryBatchSize))
+            {
+                var translations = _translationService is IBatchTranslationService batchService
+                    ? await batchService.TranslateBatchAsync(
+                        chunk.ToList(), request.SourceLanguage, request.TargetLanguage, null, null, cancellationToken)
+                    : await TranslateOneByOneAsync(chunk, request, cancellationToken);
+                foreach (var line in chunk)
+                {
+                    if (!translations.TryGetValue(line.Position, out var translated))
+                    {
+                        continue;
+                    }
+
+                    translated = SubtitleTextStructure.NormalizeProviderTranslationText(translated);
+                    var validation = AnalyzeProviderTranslations(
+                        [line],
+                        new Dictionary<int, string> { [line.Position] = translated },
+                        request.SourceLanguage,
+                        request.TargetLanguage);
+                    if (validation.InvalidPositions.Count == 0 &&
+                        !MixedAlphabetText.IsIntroducedBy(line.Line, translated))
+                    {
+                        accepted[line.Position] = translated;
+                    }
+                }
+            }
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Could not translate lines with mixed alphabets again; keeping them as they are.");
+        }
+
+        _logger.LogInformation(
+            "Translated {Count} line(s) with mixed Latin and Cyrillic letters again; {Accepted} came back clean.",
+            lines.Count,
+            accepted.Count);
+        return accepted;
+    }
+
+    private async Task<Dictionary<int, string>> TranslateOneByOneAsync(
+        IEnumerable<BatchSubtitleItem> lines,
+        TranslationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var translations = new Dictionary<int, string>();
+        foreach (var line in lines)
+        {
+            translations[line.Position] = await _translationService.TranslateAsync(
+                line.Line, request.SourceLanguage, request.TargetLanguage, null, null, cancellationToken);
+        }
+
+        return translations;
     }
 
     private static ProviderTranslationValidationResult AnalyzeProviderTranslations(
