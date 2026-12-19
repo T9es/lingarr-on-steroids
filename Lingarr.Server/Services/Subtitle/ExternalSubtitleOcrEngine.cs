@@ -23,6 +23,8 @@ public class ExternalSubtitleOcrEngine : ISubtitleOcrEngine
     /// </summary>
     private static readonly TimeSpan ProbeTimeout = TimeSpan.FromMinutes(2);
 
+    private const int MaximumConversionAttempts = 2;
+
     private readonly ILogger<ExternalSubtitleOcrEngine> _logger;
 
     public ExternalSubtitleOcrEngine(ILogger<ExternalSubtitleOcrEngine> logger)
@@ -37,7 +39,39 @@ public class ExternalSubtitleOcrEngine : ISubtitleOcrEngine
         string tesseractLanguage,
         CancellationToken cancellationToken = default)
     {
-        var trackId = await ResolveMatroskaTrackIdAsync(mediaPath, subtitleStreamIndex, cancellationToken);
+        var (trackId, trackEnd) = await ResolveMatroskaTrackAsync(mediaPath, subtitleStreamIndex, cancellationToken);
+        for (var attempt = 1; ; attempt++)
+        {
+            var result = await RunConversionAsync(
+                mediaPath, subtitleStreamIndex, trackId, outputPath, tesseractLanguage, cancellationToken);
+            if (!result.Success || !SubtitleOcrCoverage.StopsEarly(outputPath, trackEnd, out var lastCueEnd))
+            {
+                return result;
+            }
+
+            // The tool can stop partway and still report success. A second run usually completes.
+            var message = $"OCR stopped at {lastCueEnd:hh\\:mm\\:ss}, but the subtitle track runs until {trackEnd:hh\\:mm\\:ss}.";
+            _logger.LogWarning(
+                "{Message} File: {MediaPath}, attempt {Attempt} of {Attempts}",
+                message,
+                Path.GetFileName(mediaPath),
+                attempt,
+                MaximumConversionAttempts);
+            if (attempt == MaximumConversionAttempts)
+            {
+                return new SubtitleOcrEngineResult { Success = false, Error = message };
+            }
+        }
+    }
+
+    private async Task<SubtitleOcrEngineResult> RunConversionAsync(
+        string mediaPath,
+        int subtitleStreamIndex,
+        int? trackId,
+        string outputPath,
+        string tesseractLanguage,
+        CancellationToken cancellationToken)
+    {
         if (!trackId.HasValue)
         {
             return new SubtitleOcrEngineResult
@@ -160,24 +194,16 @@ public class ExternalSubtitleOcrEngine : ISubtitleOcrEngine
         }
     }
 
-    private async Task<int?> ResolveMatroskaTrackIdAsync(
+    private async Task<(int? Id, TimeSpan? End)> ResolveMatroskaTrackAsync(
         string mediaPath,
         int subtitleStreamIndex,
         CancellationToken cancellationToken)
     {
-        var mkvmergeTrackId = await TryResolveTrackIdWithMkvmergeAsync(
-            mediaPath,
-            subtitleStreamIndex,
-            cancellationToken);
-        if (mkvmergeTrackId.HasValue)
-        {
-            return mkvmergeTrackId;
-        }
-
-        return await TryResolveTrackIdWithFfprobeAsync(mediaPath, subtitleStreamIndex, cancellationToken);
+        return await TryResolveTrackWithMkvmergeAsync(mediaPath, subtitleStreamIndex, cancellationToken) ??
+               (await TryResolveTrackIdWithFfprobeAsync(mediaPath, subtitleStreamIndex, cancellationToken), null);
     }
 
-    private async Task<int?> TryResolveTrackIdWithMkvmergeAsync(
+    private async Task<(int? Id, TimeSpan? End)?> TryResolveTrackWithMkvmergeAsync(
         string mediaPath,
         int subtitleStreamIndex,
         CancellationToken cancellationToken)
@@ -205,7 +231,12 @@ public class ExternalSubtitleOcrEngine : ISubtitleOcrEngine
                 return null;
             }
 
-            return subtitles[subtitleStreamIndex].GetProperty("id").GetInt32();
+            var track = subtitles[subtitleStreamIndex];
+            var end = track.TryGetProperty("properties", out var properties) &&
+                      properties.TryGetProperty("tag_duration", out var duration)
+                ? SubtitleOcrCoverage.ParseTrackEnd(duration.GetString())
+                : null;
+            return (track.GetProperty("id").GetInt32(), end);
         }
         catch (Exception ex)
         {
