@@ -11,6 +11,8 @@ using Lingarr.Core.Enum;
 using Lingarr.Server.Hubs;
 using Lingarr.Server.Interfaces.Services;
 using Lingarr.Server.Interfaces.Services.Translation;
+using Lingarr.Server.Models.Batch;
+using Lingarr.Server.Models.Batch.Request;
 using Lingarr.Server.Models.FileSystem;
 using Lingarr.Server.Models.Translation;
 using Lingarr.Server.Services;
@@ -27,6 +29,62 @@ namespace Lingarr.Server.Tests.Services;
 
 public class TranslationRequestServiceTests
 {
+    [Fact]
+    public async Task TranslateContentAsync_SplitIntoBatches_ReportsOnlyFinishedBatches()
+    {
+        await using var context = BuildContext();
+        var provider = new Mock<ITranslationService>();
+        provider.As<IBatchTranslationService>()
+            .Setup(service => service.TranslateBatchAsync(
+                It.IsAny<List<BatchSubtitleItem>>(), It.IsAny<string>(), It.IsAny<string>(),
+                It.IsAny<List<string>?>(), It.IsAny<List<string>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((List<BatchSubtitleItem> items, string _, string _, List<string>? _, List<string>? _,
+                    CancellationToken _) =>
+                items.ToDictionary(item => item.Position, item => $"To jest przetłumaczona linia numer {item.Position}"));
+        var factory = new Mock<ITranslationServiceFactory>();
+        factory.Setup(f => f.CreateTranslationService("gemini")).Returns(provider.Object);
+        var settings = new Mock<ISettingService>();
+        settings.Setup(s => s.GetSettings(It.IsAny<IEnumerable<string>>()))
+            .ReturnsAsync(new Dictionary<string, string>
+            {
+                [SettingKeys.Translation.UseBatchTranslation] = "true",
+                [SettingKeys.Translation.ServiceType] = "gemini",
+                [SettingKeys.Translation.MaxBatchSize] = "2",
+                [SettingKeys.Translation.StripSubtitleFormatting] = "false",
+                [SettingKeys.Translation.EnableBatchFallback] = "false",
+                [SettingKeys.Translation.MaxBatchSplitAttempts] = "3"
+            });
+        var emitted = new List<int>();
+        var progress = new Mock<IProgressService>();
+        progress.Setup(p => p.Emit(It.IsAny<TranslationRequest>(), It.IsAny<int>()))
+            .Callback((TranslationRequest _, int percent) => emitted.Add(percent))
+            .Returns(Task.CompletedTask);
+        var service = CreateService(
+            context,
+            settingServiceMock: settings,
+            translationServiceFactory: factory.Object,
+            progressService: progress.Object);
+
+        var lines = await service.TranslateContentAsync(new TranslateAbleSubtitleContent
+        {
+            ArrMediaId = 1,
+            Title = "Episode",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Episode,
+            Lines = Enumerable.Range(1, 4)
+                .Select(position => new BatchSubtitleLine
+                {
+                    Position = position,
+                    Line = $"Where is the key number {position}?"
+                })
+                .ToList()
+        }, CancellationToken.None);
+
+        Assert.Equal(4, lines.Length);
+        Assert.Equal([50, 100], emitted);
+    }
+
     [Fact]
     public async Task DedupeQueuedRequests_RemovesDuplicatePendingRequests()
     {
@@ -3306,7 +3364,9 @@ public class TranslationRequestServiceTests
         Mock<IMediaStateService>? mediaStateServiceMock = null,
         Mock<ICustomMediaStateService>? customMediaStateServiceMock = null,
         Mock<ISettingService>? settingServiceMock = null,
-        ITranslationCheckpointService? translationCheckpointService = null)
+        ITranslationCheckpointService? translationCheckpointService = null,
+        ITranslationServiceFactory? translationServiceFactory = null,
+        IProgressService? progressService = null)
     {
         workerServiceMock ??= new Mock<ITranslationWorkerService>();
         cancellationServiceMock ??= new Mock<ITranslationCancellationService>();
@@ -3329,8 +3389,8 @@ public class TranslationRequestServiceTests
             context,
             workerServiceMock.Object,
             hubContextMock.Object,
-            new Mock<ITranslationServiceFactory>().Object,
-            new Mock<IProgressService>().Object,
+            translationServiceFactory ?? new Mock<ITranslationServiceFactory>().Object,
+            progressService ?? new Mock<IProgressService>().Object,
             new Mock<IStatisticsService>().Object,
             new Lazy<IMediaService>(() => new Mock<IMediaService>().Object),
             settingServiceMock.Object,

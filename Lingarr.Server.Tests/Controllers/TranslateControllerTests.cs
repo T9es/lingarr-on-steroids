@@ -24,6 +24,42 @@ namespace Lingarr.Server.Tests.Controllers;
 public class TranslateControllerTests
 {
     [Fact]
+    public async Task TranslateContent_WhenTheTokenLimitIsReached_AsksTheCallerToComeBackAtTheReset()
+    {
+        await using var context = BuildContext();
+        var requests = new Mock<ITranslationRequestService>();
+        requests
+            .Setup(service => service.TranslateContentAsync(
+                It.IsAny<Lingarr.Server.Models.FileSystem.TranslateAbleSubtitleContent>(),
+                It.IsAny<System.Threading.CancellationToken>()))
+            .ThrowsAsync(new Lingarr.Server.Exceptions.TokenLimitReachedException(
+                "gemini", 5_100, 5_000, DateTime.UtcNow.AddHours(2)));
+        var controller = CreateController(
+            context, requests.Object, Mock.Of<ISubtitleExtractionService>(), Mock.Of<ISettingService>());
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext()
+        };
+
+        var response = await controller.TranslateContent(
+            new Lingarr.Server.Models.FileSystem.TranslateAbleSubtitleContent
+            {
+                ArrMediaId = 1,
+                Title = "Episode",
+                SourceLanguage = "en",
+                TargetLanguage = "pl",
+                MediaType = MediaType.Episode,
+                Lines = []
+            },
+            System.Threading.CancellationToken.None);
+
+        var result = Assert.IsType<ObjectResult>(response.Result);
+        Assert.Equal(429, result.StatusCode);
+        Assert.Contains("Daily output token limit reached", result.Value!.ToString());
+        Assert.InRange(int.Parse(controller.Response.Headers.RetryAfter.ToString()), 7_100, 7_200);
+    }
+
+    [Fact]
     public async Task QueueWithSubtitle_SkipsWhenActiveRequestUsesDifferentRequiredOutputFormats()
     {
         await using var context = BuildContext();

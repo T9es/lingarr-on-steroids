@@ -1,9 +1,11 @@
+using System.Globalization;
 using System.Text.Json;
 using Lingarr.Core.Configuration;
 using Lingarr.Core.Data;
 using Lingarr.Core.Enum;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Lingarr.Server.Exceptions;
 using Lingarr.Server.Models.FileSystem;
 using Lingarr.Server.Interfaces.Services;
 using Lingarr.Server.Interfaces.Services.Subtitle;
@@ -76,8 +78,9 @@ public class TranslateController : ControllerBase
     /// This includes the subtitle line, subtitle source language and subtitle target language.</param>
     /// <param name="cancellationToken">Token to cancel the translation operation</param>
     /// <returns>Returns translated string if the translation was successful.</returns>
+    /// <response code="429">The provider is paused, for example by its daily token limit</response>
     [HttpPost("line")]
-    public async Task<string> TranslateLine(
+    public async Task<ActionResult<string>> TranslateLine(
         [FromBody] TranslateAbleSubtitleLine translateAbleSubtitleLine,
         CancellationToken cancellationToken)
     {
@@ -90,7 +93,15 @@ public class TranslateController : ControllerBase
         {
             return translateAbleSubtitleLine.SubtitleLine;
         }
-        return await subtitleTranslator.TranslateSubtitleLine(translateAbleSubtitleLine, cancellationToken);
+
+        try
+        {
+            return await subtitleTranslator.TranslateSubtitleLine(translateAbleSubtitleLine, cancellationToken);
+        }
+        catch (ProviderPauseException ex)
+        {
+            return ProviderPaused(ex);
+        }
     }
 
     /// <summary>
@@ -99,6 +110,7 @@ public class TranslateController : ControllerBase
     /// <param name="translateAbleSubtitleContent">The translation request containing one or more subtitle items</param>
     /// <param name="cancellationToken">Token to cancel the translation operation</param>
     /// <returns>Translated subtitle content</returns>
+    /// <response code="429">The provider is paused, for example by its daily token limit</response>
     [HttpPost("content")]
     public async Task<ActionResult<BatchTranslatedLine[]>> TranslateContent(
         [FromBody] TranslateAbleSubtitleContent translateAbleSubtitleContent,
@@ -109,10 +121,29 @@ public class TranslateController : ControllerBase
             var results = await _translationRequestService.TranslateContentAsync(translateAbleSubtitleContent, cancellationToken);
             return Ok(results);
         }
+        catch (ProviderPauseException ex)
+        {
+            return ProviderPaused(ex);
+        }
         catch (Exception ex)
         {
             return StatusCode(500, new { Error = ex.Message });
         }
+    }
+
+    /// <summary>
+    /// Tells a caller that is waiting for text to come back later: the reason, and when the provider
+    /// is expected to accept requests again if that is known.
+    /// </summary>
+    private ObjectResult ProviderPaused(ProviderPauseException pause)
+    {
+        if (pause.ResumeAt is { } resumeAt)
+        {
+            var secondsLeft = Math.Max(1, (long)Math.Ceiling((resumeAt - DateTime.UtcNow).TotalSeconds));
+            Response.Headers.RetryAfter = secondsLeft.ToString(CultureInfo.InvariantCulture);
+        }
+
+        return StatusCode(StatusCodes.Status429TooManyRequests, new { Error = pause.Reason });
     }
 
     /// <summary>

@@ -100,7 +100,9 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
   waited, kept using the limit it had started with, and could wait for up to a day. The Services
   page shows a live meter, the reset time in your local time, a "paused until" notice, and saves
   explicitly instead of on blur. Gemini thinking tokens now count towards the limit, because
-  Gemini bills them as output.
+  Gemini bills them as output. Tools that call `/api/translate/content` or `/api/translate/line`
+  get a 429 answer with the reason and a `Retry-After` time, and AI language detection leaves
+  tracks untagged until its next scheduled run.
 
 ### Removed
 
@@ -119,6 +121,8 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 - **Token limits were ignored for batch translation.** The limit was only checked for one-line
   translations, so with batch translation on, a Gemini, OpenAI, Anthropic, DeepSeek or
   LocalAI limit never stopped anything. Every send path is now checked.
+- **API translation progress** (`/api/translate/content`) counted one batch too many, so a request
+  split in two showed 100% when only half of it was done.
 - **LibreTranslate** languages are read from your configured server instead of libretranslate.com.
 - **Search on SQLite installs** works again. Searching Movies or TV Shows, or the title search on the
   Services page, failed with an error because it used a PostgreSQL-only comparison. Typing `%` or `_`
