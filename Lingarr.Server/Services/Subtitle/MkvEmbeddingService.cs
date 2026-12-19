@@ -171,6 +171,8 @@ public class MkvEmbeddingService : IMkvEmbeddingService
                 var swapResult = await SwapWithOriginalAsync(mkvPath, tempOutputPath, ct);
                 if (!swapResult.Success)
                 {
+                    // The merged copy is as large as the video itself.
+                    CleanupTempFile(tempOutputPath);
                     return swapResult;
                 }
 
