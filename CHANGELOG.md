@@ -126,6 +126,8 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 - **Files ending in `.en.srt` could be read as another language**, such as Japanese or Hebrew, from a
   word or tag elsewhere in the name. Only the part after the video's own name counts now, and a file
   without a language in its name is identified by its text.
+- **A finished translation was sometimes made twice.** With "clean source" on, Lingarr removes drawing
+  code from the source file while translating, and then took its own edit for a new source.
 - **Media no longer stays on To translate without being translated**, and no longer fails for the same
   unusable track every night. The status, the queue and the translation now choose the source by the
   same rules, and Lingarr remembers which tracks turned out to be signs or songs only.

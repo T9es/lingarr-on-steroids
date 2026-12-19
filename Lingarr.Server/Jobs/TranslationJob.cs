@@ -699,13 +699,7 @@ SettingKeys.Translation.BatchContextAfter,
                             request.SubtitleToTranslate!,
                             request.SourceLanguage);
 
-                    request.SourceSnapshotVersion = sourceSnapshot.Version;
-                    request.SourceSnapshotType = sourceSnapshot.SourceType;
-                    request.SourceSnapshotIdentity = sourceSnapshot.Identity;
-                    request.SourceSnapshotFingerprint = sourceSnapshot.Fingerprint;
-                    request.SourceSnapshotFileSizeBytes = sourceSnapshot.FileSizeBytes;
-                    request.SourceSnapshotLastWriteUtc = sourceSnapshot.LastWriteUtc;
-                    request.SourceSnapshotStreamIndex = sourceSnapshot.StreamIndex;
+                    ApplySourceSnapshot(request, sourceSnapshot);
                     await _dbContext.SaveChangesAsync(effectiveCancellationToken);
 
                     var promptContext = await BuildOcrTranslationPromptContextAsync(
@@ -850,6 +844,18 @@ SettingKeys.Translation.BatchContextAfter,
                 if (cleanSourceAssDrawings && removedCount > 0)
                 {
                     await CleanSourceSubtitleFile(request.SubtitleToTranslate!, stripSubtitleFormatting);
+                    if (request.SourceSnapshotType == SourceSubtitleSnapshot.ExternalType)
+                    {
+                        // The file was just rewritten. With the old fingerprint the finished
+                        // translation would count as outdated and be made a second time.
+                        ApplySourceSnapshot(
+                            request,
+                            _sourceSubtitleSnapshotService.CreateExternalSnapshot(
+                                request.SubtitleToTranslate!,
+                                request.SourceLanguage));
+                        await _dbContext.SaveChangesAsync(effectiveCancellationToken);
+                    }
+
                     _logger.LogInformation("[{FileId}] Cleaned ASS drawing commands from source file", fileIdentifier);
                     AddRequestLog("Information",
                         $"[{fileIdentifier}] Cleaned ASS drawing commands from source subtitle file");
@@ -3489,6 +3495,17 @@ Exception? lastException = null;
         return fileName.Length > 30 ? fileName[..30] + "..." : fileName;
     }
     
+    private static void ApplySourceSnapshot(TranslationRequest request, SourceSubtitleSnapshot snapshot)
+    {
+        request.SourceSnapshotVersion = snapshot.Version;
+        request.SourceSnapshotType = snapshot.SourceType;
+        request.SourceSnapshotIdentity = snapshot.Identity;
+        request.SourceSnapshotFingerprint = snapshot.Fingerprint;
+        request.SourceSnapshotFileSizeBytes = snapshot.FileSizeBytes;
+        request.SourceSnapshotLastWriteUtc = snapshot.LastWriteUtc;
+        request.SourceSnapshotStreamIndex = snapshot.StreamIndex;
+    }
+
     /// <summary>
     /// Cleans ASS drawing commands from the source subtitle file by reading, filtering, and rewriting it.
     /// </summary>
