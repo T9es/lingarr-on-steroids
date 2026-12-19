@@ -3162,6 +3162,52 @@ public sealed class SourceSubtitleResolverTests : IDisposable
         };
     }
 
+    [Theory]
+    [InlineData(false, TranslationWorkloadKind.Library, true)]
+    [InlineData(true, TranslationWorkloadKind.Library, false)]       // the user picked this track
+    [InlineData(false, TranslationWorkloadKind.CustomSource, false)]
+    public async Task PrepareTranslationSourceAsync_LooksForAnotherSourceOnlyForAutomaticLibraryRequests(
+        bool manualSelection, TranslationWorkloadKind workloadKind, bool expectsSwitch)
+    {
+        var availablePath = Path.Combine(_tempDirectory, "available.en.srt");
+        await File.WriteAllTextAsync(availablePath, CreateSrt(120));
+        var request = new TranslationRequest
+        {
+            MediaId = 987_654,
+            MediaType = MediaType.Movie,
+            WorkloadKind = workloadKind,
+            Title = "Example",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            Status = TranslationStatus.InProgress,
+            SourceSnapshotType = SourceSubtitleSnapshot.ExternalType,
+            SubtitleToTranslate = Path.Combine(_tempDirectory, "gone.en.srt")
+        };
+        var snapshots = new Mock<ISourceSubtitleSnapshotService>();
+        snapshots
+            .Setup(service => service.TrySwitchToCurrentSourceAsync(request, It.IsAny<CancellationToken>()))
+            .Callback(() => request.SubtitleToTranslate = availablePath)
+            .ReturnsAsync(true);
+        var resolver = CreateResolver(
+            Mock.Of<ISubtitleExtractionService>(), CreateCacheService(), snapshots.Object);
+
+        PreparedTranslationSource? prepared = null;
+        var failure = await Record.ExceptionAsync(async () => prepared =
+            await resolver.PrepareTranslationSourceAsync(
+                request,
+                new TranslationSourcePreparationOptions(
+                    HasManualStreamSelection: manualSelection,
+                    AllowCaptionFallback: true,
+                    IsSupplementalRequest: false,
+                    SupplementalTranslationEnabled: false)));
+
+        Assert.Equal(expectsSwitch ? availablePath : null, prepared?.Path);
+        Assert.True(expectsSwitch ? failure == null : failure is null or InvalidOperationException);
+        snapshots.Verify(
+            service => service.TrySwitchToCurrentSourceAsync(request, It.IsAny<CancellationToken>()),
+            expectsSwitch ? Times.Once() : Times.Never());
+    }
+
     private EmbeddedSubtitleCacheService CreateCacheService()
     {
         return new EmbeddedSubtitleCacheService(

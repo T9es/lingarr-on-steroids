@@ -59,6 +59,49 @@ public class MediaStateServiceTests : IDisposable
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync((SourceSubtitleSnapshot?)null);
 
+        // External files are picked by the real rules; tests that care about snapshots override them.
+        var pickExternalSource = new SourceSubtitleSnapshotService(
+            _context,
+            _settingServiceMock.Object,
+            _subtitleServiceMock.Object,
+            NullLogger<SourceSubtitleSnapshotService>.Instance);
+        _sourceSubtitleSnapshotServiceMock
+            .Setup(s => s.ResolveExternalSourceWithAutoAsync(
+                It.IsAny<Lingarr.Core.Interfaces.IMedia>(),
+                It.IsAny<IReadOnlyCollection<Models.FileSystem.Subtitles>?>(),
+                true,
+                It.IsAny<IReadOnlyList<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns((Lingarr.Core.Interfaces.IMedia media,
+                    IReadOnlyCollection<Models.FileSystem.Subtitles>? files,
+                    bool auto,
+                    IReadOnlyList<string>? targets,
+                    CancellationToken token) =>
+                pickExternalSource.ResolveExternalSourceWithAutoAsync(media, files, auto, targets, token));
+        _sourceSubtitleSnapshotServiceMock
+            .Setup(s => s.ResolveExternalSourceWithAutoAsync(
+                It.IsAny<Lingarr.Core.Interfaces.IMedia>(),
+                It.IsAny<IReadOnlyCollection<Models.FileSystem.Subtitles>?>(),
+                false,
+                It.IsAny<IReadOnlyList<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Lingarr.Core.Interfaces.IMedia _,
+                IReadOnlyCollection<Models.FileSystem.Subtitles>? files,
+                bool _,
+                IReadOnlyList<string>? _,
+                CancellationToken _) =>
+            {
+                var english = ExternalSubtitleCandidateHelper.SelectPrimarySourceCandidate(files!, ["en"], false);
+                return english == null
+                    ? null
+                    : new ResolvedExternalSourceSubtitle
+                    {
+                        Subtitle = english.Subtitle,
+                        SourceLanguage = "en",
+                        Snapshot = pickExternalSource.CreateExternalSnapshot(english.Subtitle.Path, "en")
+                    };
+            });
+
         _sourceSubtitleSnapshotServiceMock
             .Setup(s => s.GetStaleTargetLanguagesAsync(
                 It.IsAny<int>(),
@@ -403,28 +446,17 @@ public class MediaStateServiceTests : IDisposable
                 }
             ]);
 
-        var qualityScorerMock = new Mock<ITranslationQualityScorer>();
-        qualityScorerMock
-            .SetupGet(scorer => scorer.MinimumAcceptableScore)
-            .Returns(50);
-        qualityScorerMock
-            .Setup(scorer => scorer.ScoreDirection("pl", "de"))
-            .Returns(85);
         var service = new MediaStateService(
             _context,
             _settingServiceMock.Object,
             _subtitleServiceMock.Object,
             _sourceSubtitleSnapshotServiceMock.Object,
             _cacheServiceMock.Object,
-            NullLogger<MediaStateService>.Instance,
-            qualityScorer: qualityScorerMock.Object);
+            NullLogger<MediaStateService>.Instance);
 
         var state = await service.UpdateStateAsync(movie, MediaType.Movie);
 
         Assert.Equal(TranslationState.AwaitingSource, state);
-        qualityScorerMock.Verify(
-            scorer => scorer.ScoreDirection("pl", "de"),
-            Times.Never);
     }
 
     [Theory]
@@ -483,28 +515,17 @@ public class MediaStateServiceTests : IDisposable
                 }
             ]);
 
-        var qualityScorerMock = new Mock<ITranslationQualityScorer>();
-        qualityScorerMock
-            .SetupGet(scorer => scorer.MinimumAcceptableScore)
-            .Returns(50);
-        qualityScorerMock
-            .Setup(scorer => scorer.ScoreDirection("pl", "de"))
-            .Returns(85);
         var service = new MediaStateService(
             _context,
             _settingServiceMock.Object,
             _subtitleServiceMock.Object,
             _sourceSubtitleSnapshotServiceMock.Object,
             _cacheServiceMock.Object,
-            NullLogger<MediaStateService>.Instance,
-            qualityScorer: qualityScorerMock.Object);
+            NullLogger<MediaStateService>.Instance);
 
         var state = await service.UpdateStateAsync(movie, MediaType.Movie);
 
         Assert.Equal(TranslationState.Pending, state);
-        qualityScorerMock.Verify(
-            scorer => scorer.ScoreDirection("pl", "de"),
-            Times.Once);
     }
 
     [Fact]
@@ -604,43 +625,18 @@ public class MediaStateServiceTests : IDisposable
                     StringComparer.OrdinalIgnoreCase));
             });
 
-        var qualityScorerMock = new Mock<ITranslationQualityScorer>();
-        qualityScorerMock
-            .SetupGet(scorer => scorer.MinimumAcceptableScore)
-            .Returns(50);
-        qualityScorerMock
-            .Setup(scorer => scorer.ScoreDirection(It.IsAny<string>(), It.IsAny<string>()))
-            .Returns((string source, string target) =>
-                SubtitleLanguageHelper.LanguageMatches(source, "en") &&
-                SubtitleLanguageHelper.LanguageMatches(target, "en")
-                    ? 100
-                    : SubtitleLanguageHelper.LanguageMatches(source, "en") &&
-                      SubtitleLanguageHelper.LanguageMatches(target, "pl")
-                        ? 85
-                        : SubtitleLanguageHelper.LanguageMatches(source, "pl") &&
-                          SubtitleLanguageHelper.LanguageMatches(target, "pl")
-                            ? 100
-                            : null);
         var service = new MediaStateService(
             _context,
             _settingServiceMock.Object,
             _subtitleServiceMock.Object,
             _sourceSubtitleSnapshotServiceMock.Object,
             _cacheServiceMock.Object,
-            NullLogger<MediaStateService>.Instance,
-            qualityScorer: qualityScorerMock.Object);
+            NullLogger<MediaStateService>.Instance);
 
         var state = await service.UpdateStateAsync(movie, MediaType.Movie);
 
         Assert.Equal(TranslationState.Complete, state);
         Assert.Equal(new[] { "pl" }, staleCheckTargets);
-        qualityScorerMock.Verify(
-            scorer => scorer.ScoreDirection(It.IsAny<string>(), It.Is<string>(target =>
-                SubtitleLanguageHelper.LanguageMatches(target, "en"))),
-            Times.Never);
-        qualityScorerMock.Verify(
-            scorer => scorer.ScoreDirection("en", "pl"),
-            Times.AtLeastOnce);
     }
 
     [Fact]
@@ -683,30 +679,21 @@ public class MediaStateServiceTests : IDisposable
                 }
             ]);
 
-        var qualityScorerMock = new Mock<ITranslationQualityScorer>();
-        qualityScorerMock
-            .SetupGet(scorer => scorer.MinimumAcceptableScore)
-            .Returns(50);
-        qualityScorerMock
-            .Setup(scorer => scorer.ScoreDirection("en", "de"))
-            .Returns(85);
         var service = new MediaStateService(
             _context,
             _settingServiceMock.Object,
             _subtitleServiceMock.Object,
             _sourceSubtitleSnapshotServiceMock.Object,
             _cacheServiceMock.Object,
-            NullLogger<MediaStateService>.Instance,
-            qualityScorer: qualityScorerMock.Object);
+            NullLogger<MediaStateService>.Instance);
 
         var state = await service.UpdateStateAsync(movie, MediaType.Movie);
 
         Assert.Equal(TranslationState.Pending, state);
-        qualityScorerMock.Verify(scorer => scorer.ScoreDirection("en", "de"), Times.Once);
     }
 
     [Fact]
-    public async Task ComputeStateAsync_AutoModeDoesNotTreatScoredSourceAsValidatedWhenSnapshotIsUnavailable()
+    public async Task ComputeStateAsync_AutoModeAwaitsSourceWhenOnlyForcedOrGeneratedFilesExist()
     {
         const int movieId = 54;
         var movie = new Movie
@@ -778,34 +765,17 @@ public class MediaStateServiceTests : IDisposable
                 }
             ]);
 
-        var qualityScorerMock = new Mock<ITranslationQualityScorer>();
-        qualityScorerMock
-            .SetupGet(scorer => scorer.MinimumAcceptableScore)
-            .Returns(50);
-        qualityScorerMock
-            .Setup(scorer => scorer.ScoreDirection("pl", "de"))
-            .Returns(85);
-        qualityScorerMock
-            .Setup(scorer => scorer.ScoreDirection("de", "pl"))
-            .Returns(85);
         var service = new MediaStateService(
             _context,
             _settingServiceMock.Object,
             _subtitleServiceMock.Object,
             _sourceSubtitleSnapshotServiceMock.Object,
             _cacheServiceMock.Object,
-            NullLogger<MediaStateService>.Instance,
-            qualityScorer: qualityScorerMock.Object);
+            NullLogger<MediaStateService>.Instance);
 
         var state = await service.UpdateStateAsync(movie, MediaType.Movie);
 
-        Assert.Equal(TranslationState.Pending, state);
-        qualityScorerMock.Verify(
-            scorer => scorer.ScoreDirection("pl", "de"),
-            Times.Once);
-        qualityScorerMock.Verify(
-            scorer => scorer.ScoreDirection("de", "pl"),
-            Times.Never);
+        Assert.Equal(TranslationState.AwaitingSource, state);
     }
 
     [Fact]
@@ -1948,8 +1918,7 @@ public class MediaStateServiceTests : IDisposable
     [InlineData(46, false, null, true, TranslationState.AwaitingSource)]   // unknown runtime keeps the fixed check
     [InlineData(46, false, 210.0, false, TranslationState.AwaitingSource)] // no duration provider keeps the fixed check
     [InlineData(46, false, 1500.0, true, TranslationState.AwaitingSource)] // 25 minute media is judged as before
-    [InlineData(55, true, 1500.0, true, TranslationState.Pending)]         // a signs track makes the runtime get read, and the
-                                                                           // longer runtime-aware check must not reject the dialogue track
+    [InlineData(55, true, 1500.0, true, TranslationState.AwaitingSource)]  // 25 minutes need 63 entries; the job refuses this track
     public async Task ComputeStateAsync_JudgesAnExtractedEmbeddedSourceByTheRuntimeOfTheMedia(
         int extractedEntries,
         bool withSignsTrack,

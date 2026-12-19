@@ -9,6 +9,7 @@ public enum SubtitleSourceCandidateRole
     CaptionFallback,
     SupplementalForcedSigns,
     RejectedSparse,
+    RejectedPartial,
     RejectedPathological,
     RejectedCorrupt,
     RejectedCommentary,
@@ -22,7 +23,8 @@ public sealed record SubtitleSourceCandidateAssessment(
     string? MatchedLanguage,
     int Score,
     int? EntryCount,
-    string Reason);
+    string Reason,
+    int? DialogueEntryCount = null);
 
 public sealed class SubtitleSourceSelectionResult
 {

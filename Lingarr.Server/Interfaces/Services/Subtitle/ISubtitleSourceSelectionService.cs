@@ -21,4 +21,10 @@ public interface ISubtitleSourceSelectionService
         IReadOnlyList<string>? targetLanguages = null,
         CancellationToken cancellationToken = default,
         double? contentDurationSeconds = null);
+
+    /// <summary>
+    /// How good a source the language is for the best matching target; higher is better. Auto mode
+    /// uses it to compare sources in different languages.
+    /// </summary>
+    double RankLanguage(string language, IReadOnlyList<string> targetLanguages);
 }

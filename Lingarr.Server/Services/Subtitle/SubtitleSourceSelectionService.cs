@@ -2,13 +2,33 @@ using Lingarr.Core.Entities;
 using Lingarr.Server.Interfaces.Services;
 using Lingarr.Server.Interfaces.Services.Subtitle;
 using Lingarr.Server.Interfaces.Services.Translation;
+using Lingarr.Server.Models.FileSystem;
 
 namespace Lingarr.Server.Services.Subtitle;
 
 public class SubtitleSourceSelectionService : ISubtitleSourceSelectionService
 {
     private const int LanguagePriorityBonus = 20;
+
+    /// <summary>
+    /// Score lead from which a language counts as the better source in auto mode. Closer languages
+    /// are compared by the quality of their tracks instead.
+    /// </summary>
+    internal const double ClearlyBetterLanguageLead = 3;
+
+    /// <summary>
+    /// Added to English. The other tracks of a release are mostly translations of the English one,
+    /// so even a closely related language carries its mistakes over.
+    /// </summary>
+    private const double EnglishPreference = 6;
     private const double MinimumAutoFallbackScore = 50.0;
+
+    /// <summary>
+    /// A track with at least this many times fewer dialogue entries than another track in the same
+    /// language only holds part of the dialogue, whatever its title or flags say.
+    /// </summary>
+    private const int PartialTrackRatio = 3;
+
     private readonly ISubtitleService _subtitleService;
     private readonly ITranslationQualityScorer? _qualityScorer;
     private readonly ILogger<SubtitleSourceSelectionService> _logger;
@@ -66,6 +86,30 @@ public class SubtitleSourceSelectionService : ISubtitleSourceSelectionService
                 contentDurationSeconds));
         }
 
+        RejectPartialTracks(assessments, allowCaptionFallback);
+
+        // Auto mode compares tracks in different languages. Without this, equal tracks are decided by
+        // their order in the file, and a Danish track listed first beats an English one.
+        var languageScores = assessments
+            .Where(assessment => isAutoMode && IsSelectable(assessment))
+            .Select(assessment => assessment.MatchedLanguage!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                language => language,
+                language => RankLanguage(language, targetLanguages!),
+                StringComparer.OrdinalIgnoreCase);
+        var bestLanguageByRole = assessments
+            .Where(assessment => isAutoMode && IsSelectable(assessment))
+            .GroupBy(assessment => assessment.Role)
+            .ToDictionary(
+                group => group.Key,
+                group => group.Max(assessment => languageScores[assessment.MatchedLanguage!]));
+
+        bool IsInBestLanguageGroup(SubtitleSourceCandidateAssessment assessment) =>
+            isAutoMode &&
+            languageScores[assessment.MatchedLanguage!] >
+            bestLanguageByRole[assessment.Role] - ClearlyBetterLanguageLead;
+
         var primaryCandidates = assessments
             .Where(assessment => assessment.Role == SubtitleSourceCandidateRole.PrimaryFullDialogue);
         // The sparse gate already removed candidates below the duration-aware floor, so this
@@ -73,7 +117,8 @@ public class SubtitleSourceSelectionService : ISubtitleSourceSelectionService
         // the same computed floor keeps the ordering consistent with the gate; with an unknown
         // duration the floor is the legacy constant, so behaviour is unchanged.
         var primary = primaryCandidates
-            .OrderByDescending(assessment =>
+            .OrderByDescending(IsInBestLanguageGroup)
+            .ThenByDescending(assessment =>
                 isAutoMode &&
                 assessment.EntryCount.HasValue &&
                 assessment.EntryCount.Value >= minimumDialogueEntries)
@@ -91,7 +136,8 @@ public class SubtitleSourceSelectionService : ISubtitleSourceSelectionService
         // when no pathological candidate exists.
         var pathologicalFallback = assessments
             .Where(assessment => assessment.Role == SubtitleSourceCandidateRole.PathologicalAssFallback)
-            .OrderByDescending(assessment => assessment.Score)
+            .OrderByDescending(IsInBestLanguageGroup)
+            .ThenByDescending(assessment => assessment.Score)
             .ThenBy(assessment => assessment.Subtitle.StreamIndex)
             .FirstOrDefault();
 
@@ -104,7 +150,8 @@ public class SubtitleSourceSelectionService : ISubtitleSourceSelectionService
         {
             var captionFallback = assessments
                 .Where(assessment => assessment.Role == SubtitleSourceCandidateRole.CaptionFallback)
-                .OrderByDescending(assessment => assessment.Score)
+                .OrderByDescending(IsInBestLanguageGroup)
+                .ThenByDescending(assessment => assessment.Score)
                 .ThenBy(assessment => assessment.Subtitle.StreamIndex)
                 .FirstOrDefault();
 
@@ -115,6 +162,40 @@ public class SubtitleSourceSelectionService : ISubtitleSourceSelectionService
         }
 
         return new SubtitleSourceSelectionResult { Assessments = assessments };
+    }
+
+    /// <summary>
+    /// Rejects tracks that only hold part of the dialogue (the lines spoken in another language,
+    /// for example) when a much longer track exists in the same language. Only compares tracks
+    /// that were read before, so an unread track is never judged.
+    /// </summary>
+    private static void RejectPartialTracks(
+        List<SubtitleSourceCandidateAssessment> assessments,
+        bool allowCaptionFallback)
+    {
+        var usable = assessments
+            .Where(assessment => assessment.DialogueEntryCount > 0)
+            .Where(assessment =>
+                assessment.Role == SubtitleSourceCandidateRole.PrimaryFullDialogue ||
+                (allowCaptionFallback && assessment.Role == SubtitleSourceCandidateRole.CaptionFallback))
+            .ToList();
+
+        foreach (var sameLanguage in usable.GroupBy(
+                     assessment => assessment.MatchedLanguage,
+                     StringComparer.OrdinalIgnoreCase))
+        {
+            var longest = sameLanguage.Max(assessment => assessment.DialogueEntryCount!.Value);
+            foreach (var partial in sameLanguage.Where(assessment =>
+                         assessment.DialogueEntryCount!.Value * PartialTrackRatio <= longest))
+            {
+                assessments[assessments.IndexOf(partial)] = partial with
+                {
+                    Role = SubtitleSourceCandidateRole.RejectedPartial,
+                    Reason = $"Only {partial.DialogueEntryCount} dialogue entries, while another " +
+                             $"'{partial.MatchedLanguage}' track has {longest}."
+                };
+            }
+        }
     }
 
     private async Task<SubtitleSourceCandidateAssessment> AssessCandidateAsync(
@@ -167,7 +248,7 @@ public class SubtitleSourceSelectionService : ISubtitleSourceSelectionService
         // In auto mode, check translation quality score against target languages
         if (isAutoMode && targetLanguages != null && targetLanguages.Count > 0)
         {
-            var bestScore = ScoreAgainstTargets(matchedLanguage, targetLanguages);
+            var bestScore = ScoreLanguage(matchedLanguage, targetLanguages);
             if (bestScore < MinimumAutoFallbackScore)
             {
                 return new SubtitleSourceCandidateAssessment(
@@ -191,7 +272,7 @@ public class SubtitleSourceSelectionService : ISubtitleSourceSelectionService
                 "Subtitle stream is not text-based and has no usable OCR output.");
         }
 
-        var entryCount = GetExtractedEntryCount(candidate);
+        var entryCount = GetKnownEntryCount(candidate);
         var subtitleType = SubtitleLanguageHelper.DetermineSubtitleType(candidate, entryCount);
 
         if (entryCount.HasValue &&
@@ -207,7 +288,10 @@ public class SubtitleSourceSelectionService : ISubtitleSourceSelectionService
                 $"Extracted source has only {entryCount.Value} dialogue entries.");
         }
 
-        var health = await GetSourceHealthAsync(candidate, cancellationToken);
+        var subtitles = await ReadSourceAsync(candidate, cancellationToken);
+        var health = subtitles == null ? null : SubtitleSourceHealthAnalyzer.Analyze(subtitles);
+        var dialogueEntryCount = candidate.DialogueEntryCount ??
+                                 (subtitles == null ? null : SubtitleDialogueMeter.CountDialogue(subtitles));
         if (health?.Status == SubtitleSourceHealthStatus.CorruptText)
         {
             return new SubtitleSourceCandidateAssessment(
@@ -270,7 +354,8 @@ public class SubtitleSourceSelectionService : ISubtitleSourceSelectionService
                 matchedLanguage,
                 forcedDialogueScore,
                 entryCount,
-                "Forced-disposition track reclassified as full-dialogue based on entry count and title.");
+                "Forced-disposition track reclassified as full-dialogue based on entry count and title.",
+                dialogueEntryCount);
         }
 
         var score = BuildScore(
@@ -288,7 +373,8 @@ public class SubtitleSourceSelectionService : ISubtitleSourceSelectionService
                 matchedLanguage,
                 score - 50,
                 entryCount,
-                "Caption/SDH source is available only as a fallback.");
+                "Caption/SDH source is available only as a fallback.",
+                dialogueEntryCount);
         }
 
         return new SubtitleSourceCandidateAssessment(
@@ -297,7 +383,8 @@ public class SubtitleSourceSelectionService : ISubtitleSourceSelectionService
             matchedLanguage,
             score,
             entryCount,
-            "Clean full-dialogue source candidate.");
+            "Clean full-dialogue source candidate.",
+            dialogueEntryCount);
     }
 
     private string? MatchConfiguredLanguage(
@@ -374,11 +461,26 @@ public class SubtitleSourceSelectionService : ISubtitleSourceSelectionService
         return SubtitleLanguageHelper.NormalizeLanguageCode(effectiveLanguage);
     }
 
+    private static bool IsSelectable(SubtitleSourceCandidateAssessment assessment)
+    {
+        return assessment.MatchedLanguage != null &&
+               assessment.Role is SubtitleSourceCandidateRole.PrimaryFullDialogue
+                   or SubtitleSourceCandidateRole.PathologicalAssFallback
+                   or SubtitleSourceCandidateRole.CaptionFallback;
+    }
+
+    /// <inheritdoc />
+    public double RankLanguage(string language, IReadOnlyList<string> targetLanguages)
+    {
+        var score = ScoreLanguage(language, targetLanguages);
+        return SubtitleLanguageHelper.LanguageMatches(language, "en") ? score + EnglishPreference : score;
+    }
+
     /// <summary>
     /// Scores a language against all target languages using the translation quality scorer.
     /// Returns the best (highest) score found, or 0 if scoring is unavailable.
     /// </summary>
-    private double ScoreAgainstTargets(string language, IReadOnlyList<string> targetLanguages)
+    private double ScoreLanguage(string language, IReadOnlyList<string> targetLanguages)
     {
         if (_qualityScorer == null)
         {
@@ -402,30 +504,23 @@ public class SubtitleSourceSelectionService : ISubtitleSourceSelectionService
         return bestScore;
     }
 
-    private int? GetExtractedEntryCount(EmbeddedSubtitle candidate)
+    private int? GetKnownEntryCount(EmbeddedSubtitle candidate)
     {
-        var readablePath = candidate.GetReadableSourcePath();
-        if (string.IsNullOrWhiteSpace(readablePath) || !File.Exists(readablePath))
-        {
-            return null;
-        }
-
         try
         {
-            return SubtitleExtractionService.CountSubtitleEntries(readablePath);
+            return candidate.GetKnownEntryCount();
         }
         catch (Exception ex)
         {
             _logger.LogDebug(
                 ex,
-                "Failed to count extracted subtitle entries for stream {StreamIndex} at {Path}",
-                candidate.StreamIndex,
-                readablePath);
+                "Failed to count subtitle entries for stream {StreamIndex}",
+                candidate.StreamIndex);
             return null;
         }
     }
 
-    private async Task<SubtitleSourceHealthAnalysis?> GetSourceHealthAsync(
+    private async Task<IReadOnlyList<SubtitleItem>?> ReadSourceAsync(
         EmbeddedSubtitle candidate,
         CancellationToken cancellationToken)
     {
@@ -439,7 +534,7 @@ public class SubtitleSourceSelectionService : ISubtitleSourceSelectionService
         {
             var subtitles = await _subtitleService.ReadSubtitles(readablePath);
             cancellationToken.ThrowIfCancellationRequested();
-            return SubtitleSourceHealthAnalyzer.Analyze(subtitles);
+            return subtitles;
         }
         catch (OperationCanceledException)
         {
@@ -449,7 +544,7 @@ public class SubtitleSourceSelectionService : ISubtitleSourceSelectionService
         {
             _logger.LogDebug(
                 ex,
-                "Failed to analyze subtitle source health for stream {StreamIndex} at {Path}. Continuing with metadata heuristics.",
+                "Failed to read subtitle source for stream {StreamIndex} at {Path}. Continuing with metadata heuristics.",
                 candidate.StreamIndex,
                 readablePath);
             return null;

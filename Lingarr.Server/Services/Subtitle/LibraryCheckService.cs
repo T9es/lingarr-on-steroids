@@ -30,6 +30,7 @@ public class LibraryCheckService : ILibraryCheckService
     private readonly ISubtitleExtractionService _extractionService;
     private readonly ISubtitleQualityValidatorService _qualityValidator;
     private readonly IMediaSubtitleProcessor _mediaSubtitleProcessor;
+    private readonly IMediaDurationProvider? _mediaDurationProvider;
     private readonly ILogger<LibraryCheckService> _logger;
 
     public LibraryCheckService(
@@ -41,8 +42,10 @@ public class LibraryCheckService : ILibraryCheckService
         ISubtitleExtractionService extractionService,
         ISubtitleQualityValidatorService qualityValidator,
         IMediaSubtitleProcessor mediaSubtitleProcessor,
-        ILogger<LibraryCheckService> logger)
+        ILogger<LibraryCheckService> logger,
+        IMediaDurationProvider? mediaDurationProvider = null)
     {
+        _mediaDurationProvider = mediaDurationProvider;
         _dbContext = dbContext;
         _settingService = settingService;
         _subtitleService = subtitleService;
@@ -474,12 +477,15 @@ public class LibraryCheckService : ILibraryCheckService
                 IsTemporary: false);
         }
 
+        var readable = item.Embedded.Where(track => track.IsReadableSource()).ToList();
         var selection = await _sourceSelectionService.SelectPrimaryAsync(
-            item.Embedded.Where(track => track.IsReadableSource()).ToList(),
+            readable,
             options.SourceLanguages,
             allowCaptionFallback: !options.IgnoreCaptions,
             targetLanguages: options.AutoSource ? options.TargetLanguages : null,
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken,
+            contentDurationSeconds: await SourceSelectionRuntime.ResolveAsync(
+                _mediaDurationProvider, item.Media, readable, cancellationToken));
         var track = selection.SelectedSubtitle ??
                     item.Embedded.FirstOrDefault(candidate => candidate.HasUsableOcr());
         if (track == null)

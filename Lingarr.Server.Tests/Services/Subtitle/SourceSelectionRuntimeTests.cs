@@ -10,12 +10,12 @@ using Xunit;
 
 namespace Lingarr.Server.Tests.Services.Subtitle;
 
-public class ShortFormSourceRuntimeTests : IDisposable
+public class SourceSelectionRuntimeTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
     private readonly Mock<IMediaDurationProvider> _durationProvider = new();
 
-    public ShortFormSourceRuntimeTests()
+    public SourceSelectionRuntimeTests()
     {
         Directory.CreateDirectory(_directory);
         File.WriteAllText(Path.Combine(_directory, "episode.mkv"), string.Empty);
@@ -32,7 +32,7 @@ public class ShortFormSourceRuntimeTests : IDisposable
     {
         var sparseTrack = ExtractedTrack(entries: 46);
 
-        var runtime = await ShortFormSourceRuntime.ResolveAsync(null, Media(), [sparseTrack]);
+        var runtime = await SourceSelectionRuntime.ResolveAsync(null, Media(), [sparseTrack]);
 
         Assert.Null(runtime);
     }
@@ -43,7 +43,7 @@ public class ShortFormSourceRuntimeTests : IDisposable
         var sparseTrack = ExtractedTrack(entries: 46);
         SetRuntime(210);
 
-        var runtime = await ShortFormSourceRuntime.ResolveAsync(_durationProvider.Object, Media(), [sparseTrack]);
+        var runtime = await SourceSelectionRuntime.ResolveAsync(_durationProvider.Object, Media(), [sparseTrack]);
 
         Assert.Equal(210, runtime);
     }
@@ -52,16 +52,28 @@ public class ShortFormSourceRuntimeTests : IDisposable
     [InlineData(1200.0)]
     [InlineData(1500.0)]
     [InlineData(7200.0)]
-    public async Task ResolveAsync_ForMediaWhereTheRuntimeCheckIsNotLower_KeepsTheFixedCheck(double durationSeconds)
+    public async Task ResolveAsync_ForLongMediaWithAShortTrack_ReturnsTheRuntime(double durationSeconds)
     {
-        // The runtime-aware check is 50 at 20 minutes and climbs to 100. Passing it on would reject
-        // sources that are accepted today.
-        var sparseTrack = ExtractedTrack(entries: 46);
+        // The translation job refuses tracks by runtime. Without the runtime here, selection accepts
+        // a track the job refuses, and the media is queued again every night.
+        var sparseTrack = ExtractedTrack(entries: 60);
         SetRuntime(durationSeconds);
 
-        var runtime = await ShortFormSourceRuntime.ResolveAsync(_durationProvider.Object, Media(), [sparseTrack]);
+        var runtime = await SourceSelectionRuntime.ResolveAsync(_durationProvider.Object, Media(), [sparseTrack]);
 
-        Assert.Null(runtime);
+        Assert.Equal(durationSeconds, runtime);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_UsesTheStoredCountAfterTheExtractedCopyIsGone()
+    {
+        var measuredTrack = new EmbeddedSubtitle
+        {
+            Language = "eng", CodecName = "subrip", IsTextBased = true, EntryCount = 46
+        };
+        SetRuntime(210);
+
+        Assert.Equal(210, await SourceSelectionRuntime.ResolveAsync(_durationProvider.Object, Media(), [measuredTrack]));
     }
 
     [Fact]
@@ -70,18 +82,18 @@ public class ShortFormSourceRuntimeTests : IDisposable
         var sparseTrack = ExtractedTrack(entries: 46);
         SetRuntime(null);
 
-        var runtime = await ShortFormSourceRuntime.ResolveAsync(_durationProvider.Object, Media(), [sparseTrack]);
+        var runtime = await SourceSelectionRuntime.ResolveAsync(_durationProvider.Object, Media(), [sparseTrack]);
 
         Assert.Null(runtime);
     }
 
     [Fact]
-    public async Task ResolveAsync_WhenNoCandidateIsExtractedAndSparse_DoesNotProbeTheMedia()
+    public async Task ResolveAsync_WhenNoCandidateIsKnownToBeShort_DoesNotProbeTheMedia()
     {
-        var fullTrack = ExtractedTrack(entries: 60);
+        var fullTrack = ExtractedTrack(entries: 100);
         var notExtractedTrack = new EmbeddedSubtitle { StreamIndex = 1, Language = "eng", CodecName = "subrip", IsTextBased = true };
 
-        var runtime = await ShortFormSourceRuntime.ResolveAsync(
+        var runtime = await SourceSelectionRuntime.ResolveAsync(
             _durationProvider.Object,
             Media(),
             [fullTrack, notExtractedTrack]);
@@ -106,7 +118,7 @@ public class ShortFormSourceRuntimeTests : IDisposable
             DateAdded = DateTime.UtcNow
         };
 
-        var runtime = await ShortFormSourceRuntime.ResolveAsync(_durationProvider.Object, missingMedia, [sparseTrack]);
+        var runtime = await SourceSelectionRuntime.ResolveAsync(_durationProvider.Object, missingMedia, [sparseTrack]);
 
         Assert.Null(runtime);
         _durationProvider.Verify(

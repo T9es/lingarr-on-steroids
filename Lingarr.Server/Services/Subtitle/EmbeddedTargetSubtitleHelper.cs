@@ -41,14 +41,14 @@ internal static class EmbeddedTargetSubtitleHelper
     {
         normalizedTargetLanguage = string.Empty;
 
-        if (!embeddedSubtitle.IsTextBased || string.IsNullOrWhiteSpace(embeddedSubtitle.Language))
+        if (!embeddedSubtitle.IsTextBased || SubtitleLanguageHelper.GetEffectiveLanguage(embeddedSubtitle) == null)
         {
             return false;
         }
 
         foreach (var targetLanguage in targetLanguages)
         {
-            if (!SubtitleLanguageHelper.LanguageMatches(embeddedSubtitle.Language, targetLanguage))
+            if (!SubtitleLanguageHelper.LanguageMatchesEffective(embeddedSubtitle, targetLanguage))
             {
                 continue;
             }

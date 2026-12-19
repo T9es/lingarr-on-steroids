@@ -3,6 +3,7 @@ using Lingarr.Core.Entities;
 using Lingarr.Core.Enum;
 using Lingarr.Server.Interfaces.Services;
 using Lingarr.Server.Interfaces.Services.Subtitle;
+using Lingarr.Server.Models.FileSystem;
 using Lingarr.Server.Models.Subtitle;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -56,6 +57,39 @@ public class SourceSubtitleResolver : ISourceSubtitleResolver
         TranslationRequest request,
         TranslationSourcePreparationOptions options,
         CancellationToken cancellationToken = default)
+    {
+        // A retry repeats the source chosen when the request was made. That source may be gone or
+        // unusable while a good one exists, so look again before failing. A track picked by the user
+        // and a supplemental track are never replaced.
+        var mayUseAnotherSource = request.MediaId.HasValue &&
+                                  request.WorkloadKind == TranslationWorkloadKind.Library &&
+                                  !options.HasManualStreamSelection &&
+                                  !options.IsSupplementalRequest;
+        try
+        {
+            var prepared = await PrepareRequestedSourceAsync(request, options, cancellationToken);
+            if (prepared != null ||
+                !mayUseAnotherSource ||
+                !await _sourceSubtitleSnapshotService.TrySwitchToCurrentSourceAsync(request, cancellationToken))
+            {
+                return prepared;
+            }
+        }
+        catch (InvalidOperationException) when (mayUseAnotherSource)
+        {
+            if (!await _sourceSubtitleSnapshotService.TrySwitchToCurrentSourceAsync(request, cancellationToken))
+            {
+                throw;
+            }
+        }
+
+        return await PrepareRequestedSourceAsync(request, options, cancellationToken);
+    }
+
+    private async Task<PreparedTranslationSource?> PrepareRequestedSourceAsync(
+        TranslationRequest request,
+        TranslationSourcePreparationOptions options,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -310,7 +344,8 @@ public class SourceSubtitleResolver : ISourceSubtitleResolver
 
                 var manualCount = await CountEntriesForCandidate(
                     manualPath,
-                    manualSubtitle.StreamIndex,
+                    manualSubtitle,
+                    mediaFile.Path,
                     cancellationToken);
                 if (!manualCount.HasValue)
                 {
@@ -323,6 +358,10 @@ public class SourceSubtitleResolver : ISourceSubtitleResolver
                     throw new InvalidOperationException(
                         $"Manual subtitle stream {manualSubtitle.StreamIndex} was rejected because its extracted subtitle could not be parsed or contains no entries.");
                 }
+
+                // The user picked this track, so its entry count decides and not the estimate of how
+                // much of it is dialogue.
+                manualSubtitle.DialogueEntryCount = null;
 
                 if (IsSupplementalRequestAllowed(options) &&
                     !SubtitleLanguageHelper.IsSupplementalSubtitleType(
@@ -426,7 +465,8 @@ public class SourceSubtitleResolver : ISourceSubtitleResolver
                 {
                     var currentEntryCount = await CountEntriesForCandidate(
                         currentCandidatePath!,
-                        currentSubtitle.StreamIndex,
+                        currentSubtitle,
+                        mediaFile.Path,
                         cancellationToken);
                     if (currentEntryCount >= minimumDialogueEntries)
                     {
@@ -510,7 +550,8 @@ public class SourceSubtitleResolver : ISourceSubtitleResolver
 
                 var entryCount = await CountEntriesForCandidate(
                     candidatePath,
-                    subtitle.StreamIndex,
+                    subtitle,
+                    mediaFile.Path,
                     cancellationToken);
                 if (!entryCount.HasValue)
                 {
@@ -694,6 +735,20 @@ public class SourceSubtitleResolver : ISourceSubtitleResolver
                     TryDeletePreparationFile(extractedPath);
                 }
             }
+
+            await SaveMeasurementsAsync(candidateOrder);
+        }
+    }
+
+    /// <summary>
+    /// Stores the line counts read while preparing, also when no track was good enough. Otherwise
+    /// the media is queued for the same unusable tracks again.
+    /// </summary>
+    private async Task SaveMeasurementsAsync(IReadOnlyCollection<EmbeddedSubtitle> tracks)
+    {
+        if (tracks.Any(track => _dbContext.Entry(track).State == EntityState.Modified))
+        {
+            await _dbContext.SaveTrackMeasurementsAsync(_logger);
         }
     }
 
@@ -708,7 +763,7 @@ public class SourceSubtitleResolver : ISourceSubtitleResolver
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var entryCount = await ReadEntryCountStrictlyAsync(path, cancellationToken);
+        var entryCount = (await ReadEntriesStrictlyAsync(path, cancellationToken)).Count;
         cancellationToken.ThrowIfCancellationRequested();
         return new PreparedTranslationSource(
             path,
@@ -1176,7 +1231,8 @@ public class SourceSubtitleResolver : ISourceSubtitleResolver
 
             var entryCount = await CountEntriesForCandidate(
                 candidatePath,
-                subtitle.StreamIndex,
+                subtitle,
+                mediaPath,
                 cancellationToken);
             if (!entryCount.HasValue || entryCount.Value < minimumDialogueEntries)
             {
@@ -1312,30 +1368,38 @@ public class SourceSubtitleResolver : ISourceSubtitleResolver
 
     private async Task<int?> CountEntriesForCandidate(
         string path,
-        int streamIndex,
+        EmbeddedSubtitle track,
+        string mediaPath,
         CancellationToken cancellationToken)
     {
         try
         {
-            return await ReadEntryCountStrictlyAsync(path, cancellationToken);
+            var entries = await ReadEntriesStrictlyAsync(path, cancellationToken);
+            if (track.IsTextBased)
+            {
+                SubtitleDialogueMeter.Record(track, entries, mediaPath);
+            }
+
+            return entries.Count;
         }
         catch (Exception ex) when (IsSubtitleDataFormatException(ex))
         {
             _logger.LogDebug(
                 ex,
                 "Could not parse source subtitle stream {StreamIndex} at {Path}",
-                streamIndex,
+                track.StreamIndex,
                 path);
+            SubtitleDialogueMeter.Record(track, [], mediaPath);
             return null;
         }
     }
 
-    private async Task<int> ReadEntryCountStrictlyAsync(string path, CancellationToken cancellationToken)
+    private async Task<List<SubtitleItem>> ReadEntriesStrictlyAsync(string path, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var parsedSubtitles = await _subtitleService.ReadSubtitles(path);
         cancellationToken.ThrowIfCancellationRequested();
-        return parsedSubtitles.Count;
+        return parsedSubtitles;
     }
 
     private static bool IsSubtitleDataFormatException(Exception exception)

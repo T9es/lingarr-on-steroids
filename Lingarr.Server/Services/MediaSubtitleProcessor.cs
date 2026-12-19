@@ -36,14 +36,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
     private readonly IMediaDurationProvider? _mediaDurationProvider;
     private const int MaxForcedDialoguePromotionCandidates = 2;
     private const int ForcedDialoguePromotionSampleCues = 80;
-
-    /// <summary>
-    /// Minimum share of distinct cue texts required before a forced track is promoted to a
-    /// dialogue source. Typesetting, karaoke and drawing-only tracks emit the same handful of
-    /// fragments thousands of times, so their distinct ratio is far below this floor even when
-    /// they contain enough readable entries to pass the health check.
-    /// </summary>
-    private const double MinimumForcedDialogueDistinctTextRatio = 0.5;
     private string _hash = string.Empty;
     private IMedia _media = null!;
     private MediaType _mediaType;
@@ -217,7 +209,7 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                 if (embeddedSubtitles != null && embeddedSubtitles.Any())
                 {
                  var textBasedSubs = embeddedSubtitles.Where(s => s.IsTextBased).ToList();
-                     var sourceRuntimeSeconds = await ShortFormSourceRuntime.ResolveAsync(
+                     var sourceRuntimeSeconds = await SourceSelectionRuntime.ResolveAsync(
                          _mediaDurationProvider, _media, textBasedSubs);
                      var bestMatch = await _subtitleSourceSelectionService.SelectPrimaryAsync(
                          textBasedSubs,
@@ -1257,7 +1249,7 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
 
         var ignoreCaptionsSetting = await _settingService.GetSetting(SettingKeys.Translation.IgnoreCaptions);
 
-        var sourceRuntimeSeconds = await ShortFormSourceRuntime.ResolveAsync(
+        var sourceRuntimeSeconds = await SourceSelectionRuntime.ResolveAsync(
             _mediaDurationProvider, media, readableEmbeddedSubs);
         var sourceSelection = await _subtitleSourceSelectionService.SelectPrimaryAsync(
             readableEmbeddedSubs,
@@ -1474,7 +1466,7 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
         {
             foreach (var subtitle in readableEmbeddedSubs.Where(subtitle => subtitle.IsTextBased))
             {
-                if (string.IsNullOrWhiteSpace(subtitle.Language))
+                if (SubtitleLanguageHelper.GetEffectiveLanguage(subtitle) == null)
                 {
                     continue;
                 }
@@ -1482,7 +1474,7 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                 // Check if this embedded subtitle matches any target language
                 foreach (var targetLanguage in targetLanguages)
                 {
-                    if (SubtitleLanguageHelper.LanguageMatches(subtitle.Language, targetLanguage))
+                    if (SubtitleLanguageHelper.LanguageMatchesEffective(subtitle, targetLanguage))
                     {
                         // Use score-based quality check: score >= 30 means it's likely a full dialogue track
                         // Lower scores indicate sparse/signs-only tracks (heuristic from title, forced flag, etc.)
@@ -1873,63 +1865,9 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
             return false;
         }
 
-        var bitmapCandidates = embeddedSubtitles
-            .Where(subtitle => !subtitle.IsTextBased)
-            .Where(subtitle => _subtitleOcrService.IsSupportedCodec(subtitle.CodecName))
-            .Where(IsQueueableOcrCandidate)
-            .Where(subtitle => !ignoreCaptions ||
-                               !SubtitleLanguageHelper.IsCaptionSubtitleType(
-                                   SubtitleLanguageHelper.DetermineSubtitleType(subtitle)))
-            .ToList();
-
-        var ocrCandidates = bitmapCandidates
-            .Where(subtitle => !IsSupplementalOcrCandidate(subtitle))
-            .ToList();
-
-        if (ocrCandidates.Count == 0)
-        {
-            // Some releases only ship full dialogue as a forced or foreign-titled PGS stream.
-            // Fall back to those supplemental tracks when no ordinary track exists.
-            ocrCandidates = bitmapCandidates
-                .Where(IsSupplementalOcrCandidate)
-                .ToList();
-        }
-
-        EmbeddedSubtitle? candidate;
-        if (isAutoMode)
-        {
-            candidate = ocrCandidates
-                .OrderBy(subtitle => subtitle.OcrStatus == SubtitleOcrStatus.BlockedLowQuality)
-                .ThenByDescending(subtitle =>
-                    SubtitleLanguageHelper.ScoreSubtitleCandidate(subtitle, subtitle.Language))
-                .ThenBy(subtitle => subtitle.StreamIndex)
-                .FirstOrDefault();
-        }
-        else
-        {
-            // Tagged streams matching a configured source language take precedence.
-            // Untagged (empty/"und") bitmap streams are accepted too: a PGS track without a
-            // language tag is often the sole full-dialogue track (e.g. an untagged English
-            // PGS on a release), and queuing OCR is about detecting that OCR is needed, not
-            // proving the stream's language. The lowest-index untagged stream wins.
-            var languageMatched = ocrCandidates
-                .Where(subtitle => configuredSourceLanguages.Any(language =>
-                    SubtitleLanguageHelper.LanguageMatches(subtitle.Language, language)))
-                .ToList();
-            candidate = languageMatched.Count > 0
-                ? languageMatched
-                    .OrderBy(subtitle => subtitle.OcrStatus == SubtitleOcrStatus.BlockedLowQuality)
-                    .ThenByDescending(subtitle => configuredSourceLanguages.Max(language =>
-                        SubtitleLanguageHelper.ScoreSubtitleCandidate(subtitle, language)))
-                    .ThenBy(subtitle => subtitle.StreamIndex)
-                    .FirstOrDefault()
-                : ocrCandidates
-                    .Where(IsUntaggedOcrLanguage)
-                    .OrderBy(subtitle => subtitle.OcrStatus == SubtitleOcrStatus.BlockedLowQuality)
-                    .ThenBy(subtitle => subtitle.StreamIndex)
-                    .FirstOrDefault();
-        }
-
+        var candidate = OcrSourceCandidates
+            .Order(embeddedSubtitles, isAutoMode ? [] : configuredSourceLanguages, ignoreCaptions)
+            .FirstOrDefault(IsQueueableOcrCandidate);
         if (candidate == null)
         {
             return false;
@@ -2018,12 +1956,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
         return true;
     }
 
-    private static bool IsUntaggedOcrLanguage(EmbeddedSubtitle subtitle)
-    {
-        return string.IsNullOrWhiteSpace(subtitle.Language) ||
-               string.Equals(subtitle.Language, "und", StringComparison.OrdinalIgnoreCase);
-    }
-
     private static bool IsQueueableOcrCandidate(EmbeddedSubtitle subtitle)
     {
         if (subtitle.OcrStatus is SubtitleOcrStatus.NotStarted
@@ -2037,12 +1969,6 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                subtitle.OcrQualityScore.HasValue &&
                !string.IsNullOrWhiteSpace(subtitle.OcrExtractedPath) &&
                File.Exists(subtitle.OcrExtractedPath);
-    }
-
-    private static bool IsSupplementalOcrCandidate(EmbeddedSubtitle subtitle)
-    {
-        return SubtitleLanguageHelper.IsSupplementalSubtitleType(
-            SubtitleLanguageHelper.DetermineSubtitleType(subtitle));
     }
 
 	    /// <summary>
@@ -2368,14 +2294,8 @@ query = isSupplemental
         }
 
         var candidates = failedSelection.SupplementalCandidates
-            .Where(assessment => assessment.Subtitle.IsTextBased)
-            .Where(assessment => assessment.Subtitle.IsForced)
             .Where(assessment => !string.IsNullOrWhiteSpace(assessment.MatchedLanguage))
-            .Where(assessment =>
-            {
-                var readablePath = assessment.Subtitle.GetReadableSourcePath();
-                return string.IsNullOrWhiteSpace(readablePath) || !File.Exists(readablePath);
-            })
+            .Where(assessment => assessment.Subtitle.IsUnverifiedForcedDialogue())
             .Take(MaxForcedDialoguePromotionCandidates)
             .ToList();
 
@@ -2384,7 +2304,8 @@ query = isSupplemental
             return null;
         }
 
-        var mediaFilePath = Path.Combine(media.Path, media.FileName);
+        var mediaFilePath = SourceSubtitleResolver.ResolveMediaFilePath(media.Path, media.FileName) ??
+                            Path.Combine(media.Path, media.FileName);
         var tempDirectory = Path.Combine(Path.GetTempPath(), "lingarr-forced-dialogue-promotion");
 
         foreach (var assessment in candidates)
@@ -2402,10 +2323,12 @@ query = isSupplemental
 
                 if (string.IsNullOrWhiteSpace(extractedPath) || !File.Exists(extractedPath))
                 {
+                    RecordUnreadable(subtitle, mediaFilePath);
                     continue;
                 }
 
                 var subtitles = await _subtitleService.ReadSubtitles(extractedPath);
+                SubtitleDialogueMeter.Record(subtitle, subtitles, mediaFilePath);
                 var health = SubtitleSourceHealthAnalyzer.Analyze(subtitles);
                 if (!health.IsUsable)
                 {
@@ -2417,38 +2340,24 @@ query = isSupplemental
                     continue;
                 }
 
-                var cueTexts = subtitles
-                    .Select(cue => string.Join(' ', cue.PlaintextLines.Count > 0 ? cue.PlaintextLines : cue.Lines))
-                    .Select(text => text.Trim())
-                    .Where(text => text.Length > 0)
-                    .ToList();
-
-                var distinctTextRatio = cueTexts.Count == 0
-                    ? 0
-                    : (double)cueTexts.Distinct(StringComparer.Ordinal).Count() / cueTexts.Count;
-                if (distinctTextRatio < MinimumForcedDialogueDistinctTextRatio)
-                {
-                    _logger.LogInformation(
-                        "Forced-dialogue promotion rejected stream {StreamIndex} for {FileName}: only {DistinctRatio:P0} of the extracted entries are unique, which indicates a typesetting or karaoke track rather than dialogue.",
-                        subtitle.StreamIndex,
-                        media.FileName,
-                        distinctTextRatio);
-                    continue;
-                }
-
-                var entryCount = SubtitleExtractionService.CountSubtitleEntries(extractedPath);
+                var entryCount = SubtitleDialogueMeter.CountDialogue(subtitles);
                 var detectedType = SubtitleLanguageHelper.DetermineSubtitleType(subtitle, entryCount);
                 if (!SubtitleLanguageHelper.IsForcedDialogueType(detectedType))
                 {
-                    _logger.LogDebug(
-                        "Forced-dialogue promotion rejected stream {StreamIndex} for {FileName}: classified as {Type}.",
+                    _logger.LogInformation(
+                        "Forced-dialogue promotion rejected stream {StreamIndex} for {FileName}: {DialogueCount} of {EntryCount} entries are dialogue, classified as {Type}.",
                         subtitle.StreamIndex,
                         media.FileName,
+                        entryCount,
+                        subtitles.Count,
                         detectedType);
                     continue;
                 }
 
-                var cueSamples = cueTexts
+                var cueSamples = subtitles
+                    .Select(cue => string.Join(' ', cue.PlaintextLines.Count > 0 ? cue.PlaintextLines : cue.Lines).Trim())
+                    .Where(text => text.Length > 0)
+                    .Distinct(StringComparer.Ordinal)
                     .Take(ForcedDialoguePromotionSampleCues)
                     .ToList();
 
@@ -2461,6 +2370,7 @@ query = isSupplemental
                         media.FileName,
                         subtitle.Language ?? "unknown",
                         scriptResult.Evidence);
+                    subtitle.DialogueEntryCount = 0;
                     continue;
                 }
 
@@ -2483,9 +2393,13 @@ query = isSupplemental
                     "Forced-dialogue promotion failed for stream {StreamIndex} of {FileName}.",
                     subtitle.StreamIndex,
                     media.FileName);
+                RecordUnreadable(subtitle, mediaFilePath);
             }
             finally
             {
+                // Saved for rejected tracks too, or the same track is read again every night.
+                await _dbContext.SaveTrackMeasurementsAsync(_logger);
+
                 if (!string.IsNullOrWhiteSpace(extractedPath) && File.Exists(extractedPath))
                 {
                     try
@@ -2504,6 +2418,18 @@ query = isSupplemental
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Settles that a damaged track is no source until the media file changes. Nothing is stored
+    /// while the media file itself is out of reach.
+    /// </summary>
+    private static void RecordUnreadable(EmbeddedSubtitle subtitle, string mediaFilePath)
+    {
+        if (subtitle.TryBindToMediaFile(mediaFilePath))
+        {
+            subtitle.DialogueEntryCount = 0;
+        }
     }
 
     private static List<string> LimitQueuedLanguages(

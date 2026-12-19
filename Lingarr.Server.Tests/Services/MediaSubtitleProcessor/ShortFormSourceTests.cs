@@ -98,11 +98,10 @@ public class ShortFormSourceTests : MediaSubtitleProcessorTestBase, IAsyncLifeti
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ProcessMediaForceAsync_ForLongMediaWithASignsTrack_KeepsTheFixedCheck(bool autoMode)
+    public async Task ProcessMediaForceAsync_DoesNotQueueATrackTheJobWouldRefuse(bool autoMode)
     {
-        // A 25 minute episode with a sparse signs track beside its 55 entry dialogue track. The signs
-        // track makes the processor look up the runtime, and the runtime-aware check for 25 minutes is
-        // 63, which would reject the dialogue track that the fixed check of 50 accepts today.
+        // 25 minutes need 63 entries. The job refuses the 55 entry track, so queueing it only creates
+        // a request that fails every night.
         var movie = await CreateMovieWithExtractedSourceAsync(
             autoMode,
             extractedEntries: 55,
@@ -115,7 +114,7 @@ public class ShortFormSourceTests : MediaSubtitleProcessorTestBase, IAsyncLifeti
             forceProcess: true,
             forceTranslation: false);
 
-        Assert.Equal(1, queued);
+        Assert.Equal(0, queued);
     }
 
     [Theory]
