@@ -12,7 +12,8 @@ namespace Lingarr.Server.Services.Subtitle;
 /// </summary>
 public class MediaDurationProvider : IMediaDurationProvider
 {
-    private const int CacheCapacity = 2048;
+    /// <summary>Holds a large library, so a full pass over it does not probe every file again.</summary>
+    private const int CacheCapacity = 20_000;
     private static readonly TimeSpan FfprobeTimeout = TimeSpan.FromSeconds(10);
 
     private readonly ILogger<MediaDurationProvider> _logger;

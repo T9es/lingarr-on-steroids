@@ -25,6 +25,12 @@ public class SourceSubtitleSnapshotService : ISourceSubtitleSnapshotService
     /// <summary>A file with more than one garbled line in this many is not used without a label.</summary>
     private const int MaximumGarbledShare = 20;
 
+    /// <summary>
+    /// A file whose last line comes before this share of the runtime is cut off, or timed for
+    /// another edit. Credits and previews take less.
+    /// </summary>
+    private const double EarlyEndingShare = 0.8;
+
     private readonly ILogger<SourceSubtitleSnapshotService> _logger;
 
     public SourceSubtitleSnapshotService(
@@ -233,9 +239,9 @@ public class SourceSubtitleSnapshotService : ISourceSubtitleSnapshotService
     }
 
     /// <summary>
-    /// Whether a subtitle file is too short for the runtime while the media file holds an ordinary
-    /// track in the same language. External files normally win, but a file with only the lines
-    /// spoken in another language must not hide the complete track.
+    /// Whether a subtitle file has too few lines for the runtime, or ends long before it, while the
+    /// media file holds an ordinary track in the same language. External files normally win, but one
+    /// that covers only part of the dialogue must not hide the complete track.
     /// </summary>
     private async Task<bool> IsPartialNextToEmbeddedAsync(
         IMedia media,
@@ -249,7 +255,7 @@ public class SourceSubtitleSnapshotService : ISourceSubtitleSnapshotService
         }
 
         var entryCount = SubtitleExtractionService.CountSubtitleEntries(external.Path);
-        if (entryCount < 0 || entryCount >= SourceSelectionRuntime.HighestMinimum)
+        if (entryCount < 0)
         {
             return false;
         }
@@ -270,7 +276,8 @@ public class SourceSubtitleSnapshotService : ISourceSubtitleSnapshotService
 
         var durationSeconds = await _mediaDurationProvider.GetDurationSecondsAsync(mediaFilePath, cancellationToken);
         if (!durationSeconds.HasValue ||
-            entryCount >= SubtitleExtractionService.GetMinimumDialogueEntries(durationSeconds))
+            (entryCount >= SubtitleExtractionService.GetMinimumDialogueEntries(durationSeconds) &&
+             !EndsEarly(external.Path, durationSeconds.Value)))
         {
             return false;
         }
@@ -283,6 +290,10 @@ public class SourceSubtitleSnapshotService : ISourceSubtitleSnapshotService
             contentDurationSeconds: durationSeconds);
         return selection.SelectedSubtitle != null;
     }
+
+    private static bool EndsEarly(string subtitlePath, double durationSeconds) =>
+        SubtitleExtractionService.GetLastEntryEndSeconds(subtitlePath) is { } lastEntryEnd &&
+        lastEntryEnd < durationSeconds * EarlyEndingShare;
 
     /// <summary>
     /// Selects the best external subtitle candidate without filtering by configured source languages.

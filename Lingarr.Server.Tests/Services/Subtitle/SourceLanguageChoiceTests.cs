@@ -141,6 +141,37 @@ public sealed class SourceLanguageChoiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ExternalFile_ThatEndsLongBeforeTheVideo_LosesToTheEmbeddedTrackInItsLanguage()
+    {
+        WriteSubtitle(".en.srt", 400, lastSecond: 1_000);
+        AddTrack(0, "eng");
+
+        Assert.Equal(("en", SourceSubtitleSnapshot.EmbeddedType), Describe(await ResolveAsync()));
+    }
+
+    [Fact]
+    public async Task ExternalFile_ThatEndsLongBeforeTheVideo_IsUsedWhenThereIsNoTrackInItsLanguage()
+    {
+        WriteSubtitle(".en.srt", 400, lastSecond: 1_000);
+        AddTrack(0, "fre");
+
+        Assert.Equal(("en", SourceSubtitleSnapshot.ExternalType), Describe(await ResolveAsync()));
+    }
+
+    [Theory]
+    [InlineData("1\n00:01:02,000 --> 01:02:03,900\nText\n\n2\n00:00:01,000 --> 00:00:02,000\nText\n", 3723)]
+    [InlineData("WEBVTT\n\n00:01.000 --> 02:03.900 align:start\nText\n", 123)]
+    [InlineData("[Events]\nComment: 0,0:00:00.00,9:00:00.00,A,,0,0,0,,x\nDialogue: 0,0:00:01.00,0:20:03.50,A,,0,0,0,,x\n", 1203)]
+    [InlineData("no timing at all", null)]
+    public void LastEntryEnd_IsReadFromEveryFormat(string content, int? expectedSeconds)
+    {
+        var path = Path.Combine(_directory, "timing.txt");
+        File.WriteAllText(path, content);
+
+        Assert.Equal(expectedSeconds, SubtitleExtractionService.GetLastEntryEndSeconds(path));
+    }
+
+    [Fact]
     public async Task ExternalFiles_TheBetterLanguageWins()
     {
         WriteSubtitle(".ar.srt", 900);
@@ -347,12 +378,16 @@ public sealed class SourceLanguageChoiceTests : IDisposable
         return track;
     }
 
-    private string WriteSubtitle(string suffix, int entries)
+    /// <summary>Writes entries spread evenly up to <paramref name="lastSecond"/> of the 1400 second episode.</summary>
+    private string WriteSubtitle(string suffix, int entries, int lastSecond = 1_350)
     {
         var path = Path.Combine(_directory, MediaName + suffix);
         File.WriteAllText(path, string.Join('\n', Enumerable.Range(1, entries).Select(index =>
-            $"{index}\n00:{index / 60 % 60:00}:{index % 60:00},000 --> 00:{index / 60 % 60:00}:{index % 60:00},900\n" +
-            $"I think that you and I will have to do this for number {index}.\n")));
+        {
+            var second = TimeSpan.FromSeconds(index * lastSecond / entries);
+            return $"{index}\n{second:hh\\:mm\\:ss},000 --> {second:hh\\:mm\\:ss},900\n" +
+                   $"I think that you and I will have to do this for number {index}.\n";
+        })));
         return path;
     }
 

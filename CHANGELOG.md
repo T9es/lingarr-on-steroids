@@ -147,6 +147,11 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 - **Gemini overloads in the middle of an answer** no longer make a translation fail. Lingarr keeps the
   lines that arrived, waits, and asks only for the rest. If a provider stays unavailable while Lingarr
   repairs missing lines, the request is paused and resumes later instead of being marked as failed.
+- **Subtitle files that end early** no longer win over a complete track inside the video. A file whose
+  last line comes well before the end of the episode is cut off or timed for another edit.
+- **New installs could stop translating.** When the first translations finished at the same moment, the
+  totals for the dashboard were stored more than once, and every later translation failed. Affected
+  installs work again after updating.
 - **Romanised lyrics in ending songs** may stay as they are, as those in opening songs already could.
   An episode no longer fails because its ending song came back unchanged.
 - A failed attempt to add a subtitle into a video no longer leaves a full-size copy behind.

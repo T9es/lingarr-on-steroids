@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -19,7 +20,7 @@ namespace Lingarr.Server.Services.Subtitle;
 /// <summary>
 /// Service for detecting and extracting embedded subtitles from media files using FFmpeg/FFprobe.
 /// </summary>
-public class SubtitleExtractionService : ISubtitleExtractionService
+public partial class SubtitleExtractionService : ISubtitleExtractionService
 {
     private readonly ILogger<SubtitleExtractionService> _logger;
     private readonly LingarrDbContext _dbContext;
@@ -939,6 +940,36 @@ public class SubtitleExtractionService : ISubtitleExtractionService
             return -1;
         }
     }
+
+    /// <summary>
+    /// When the last entry of a subtitle file ends, in seconds. Null when the file cannot be read or
+    /// holds no timed entry.
+    /// </summary>
+    public static double? GetLastEntryEndSeconds(string filePath)
+    {
+        try
+        {
+            return File.ReadLines(filePath)
+                .Select(line => EntryEndRegex().Match(line))
+                .Where(match => match.Success)
+                .Select(match => (double?)(
+                    ParseTimePart(match.Groups["hours"]) * 3600 +
+                    ParseTimePart(match.Groups["minutes"]) * 60 +
+                    ParseTimePart(match.Groups["seconds"])))
+                .Max();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static int ParseTimePart(Group part) =>
+        part.Success ? int.Parse(part.Value, CultureInfo.InvariantCulture) : 0;
+
+    /// <summary>The end time of an SRT or WebVTT timing line, or of an ASS dialogue line.</summary>
+    [GeneratedRegex(@"(?:-->|^\s*Dialogue:[^,]*,[^,]*,)\s*(?:(?<hours>\d{1,3}):)?(?<minutes>\d{1,2}):(?<seconds>\d{2})[.,]")]
+    private static partial Regex EntryEndRegex();
 
     private static int CountTextCueEntries(string filePath, bool isWebVtt)
     {
