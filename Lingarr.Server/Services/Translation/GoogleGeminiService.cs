@@ -435,14 +435,38 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
         using var retry = new CancellationTokenSource();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, retry.Token);
         
+        var translations = new Dictionary<int, string>();
+        var remainingLines = subtitleBatch;
         var delay = _retryDelay;
         for (var attempt = 1; attempt <= _maxRetries; attempt++)
         {
+            var receivedLines = false;
             try
             {
-                var result = await TranslateBatchWithGeminiApi(subtitleBatch, preContext, postContext, targetLanguage, linked.Token);
+                var reply = await TranslateBatchWithGeminiApi(
+                    remainingLines,
+                    BuildRemainingPreContext(subtitleBatch, remainingLines, preContext),
+                    postContext,
+                    linked.Token);
+                foreach (var (position, translation) in reply.Translations)
+                {
+                    translations[position] = translation;
+                }
+
+                receivedLines = reply.Translations.Count > 0;
+                remainingLines = remainingLines
+                    .Where(line => !translations.ContainsKey(line.Position))
+                    .ToList();
+                if (reply.InterruptedBy is { } interruptedBy && remainingLines.Count > 0)
+                {
+                    throw new HttpRequestException(
+                        $"Gemini stopped partway through the batch reply with status {(int)interruptedBy} ({interruptedBy}).",
+                        null,
+                        interruptedBy);
+                }
+
                 _circuitBreaker?.RecordSuccess(ServiceName);
-                return result;
+                return translations;
             }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.TooManyRequests)
             {
@@ -474,7 +498,12 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.ServiceUnavailable || 
                 ex.StatusCode == HttpStatusCode.GatewayTimeout || ex.StatusCode == HttpStatusCode.BadGateway)
             {
-                await RecordProviderFailureAsync(ex, cancellationToken);
+                // A reply that delivered lines before stopping shows that Gemini still answers, and
+                // pausing now would throw those lines away. Only empty-handed attempts count.
+                if (!receivedLines)
+                {
+                    await RecordProviderFailureAsync(ex, cancellationToken);
+                }
 
                 if (attempt == _maxRetries)
                 {
@@ -508,6 +537,15 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
                 delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
             }
+            catch (TranslationException ex) when (translations.Count > 0)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Gemini failed after an interrupted batch reply. Keeping the {ReceivedLines} line(s) it had already translated; {RemainingLines} remain.",
+                    translations.Count,
+                    remainingLines.Count);
+                return translations;
+            }
             catch (TranslationException)
             {
                 throw;
@@ -522,11 +560,34 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
         throw new TranslationException("Batch translation failed after maximum retry attempts.");
     }
 
-    private async Task<Dictionary<int, string>> TranslateBatchWithGeminiApi(
+    /// <summary>
+    /// The context before the lines still to translate. Lines finished before an interruption move
+    /// into it, so the rest is still translated with the dialogue right before it. Keeps the size of
+    /// the requested context, and adds none when none was requested.
+    /// </summary>
+    private static List<string>? BuildRemainingPreContext(
+        List<BatchSubtitleItem> subtitleBatch,
+        List<BatchSubtitleItem> remainingLines,
+        List<string>? preContext)
+    {
+        if (preContext is not { Count: > 0 } || remainingLines.Count == subtitleBatch.Count)
+        {
+            return preContext;
+        }
+
+        var firstRemainingPosition = remainingLines[0].Position;
+        return preContext
+            .Concat(subtitleBatch
+                .TakeWhile(line => line.Position != firstRemainingPosition)
+                .Select(line => line.Line))
+            .TakeLast(preContext.Count)
+            .ToList();
+    }
+
+    private async Task<GeminiBatchReply> TranslateBatchWithGeminiApi(
         List<BatchSubtitleItem> subtitleBatch,
         List<string>? preContext,
         List<string>? postContext,
-        string targetLanguage,
         CancellationToken cancellationToken)
     {
         // Build user content with context wrapper
@@ -643,15 +704,9 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
 
         var streamResult = await GeminiStreamAccumulator.AccumulateAsync(response, cancellationToken);
         LogAbnormalStreamEnd(streamResult, subtitleBatch.Count);
-        var translatedJson = streamResult.Content;
 
-        if (string.IsNullOrEmpty(translatedJson))
-        {
-            throw new TranslationException("Empty response received from streaming Gemini API");
-        }
-
-        // Log token usage from streaming accumulator
-        if (_dashboardService != null)
+        // Whatever Gemini reported is billed, including for a reply it broke off.
+        if (_dashboardService != null && (streamResult.Content.Length > 0 || streamResult.TotalTokens != null))
         {
             await _dashboardService.LogApiUsage(
                 ServiceName,
@@ -662,6 +717,35 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
                 streamResult.PromptTokens,
                 streamResult.CompletionTokens);
         }
+
+        if (streamResult.StreamErrorStatus is not { } errorStatus || !IsTemporaryInterruption(errorStatus))
+        {
+            return new GeminiBatchReply(ParseBatchReply(streamResult.Content, subtitleBatch), null);
+        }
+
+        try
+        {
+            return new GeminiBatchReply(ParseBatchReply(streamResult.Content, subtitleBatch), errorStatus);
+        }
+        catch (TranslationException)
+        {
+            // The reply broke off before its first complete line.
+            return new GeminiBatchReply([], errorStatus);
+        }
+    }
+
+    /// <summary>
+    /// Reads the translated lines out of a batch reply, keeping the complete lines of a truncated one.
+    /// </summary>
+    private Dictionary<int, string> ParseBatchReply(
+        string translatedJson,
+        List<BatchSubtitleItem> subtitleBatch)
+    {
+        if (string.IsNullOrEmpty(translatedJson))
+        {
+            throw new TranslationException("Empty response received from streaming Gemini API");
+        }
+
         try
         {
             translatedJson = StructuredJsonResponseSanitizer.SanitizeInvalidEscapes(
@@ -837,6 +921,11 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
         await _circuitBreaker.EnsureAllowedAsync(ServiceName, cancellationToken);
     }
 
+    private static bool IsTemporaryInterruption(HttpStatusCode statusCode)
+    {
+        return statusCode == HttpStatusCode.TooManyRequests || IsRetryableStatus(statusCode);
+    }
+
     private static bool IsRetryableStatus(HttpStatusCode statusCode)
     {
         return statusCode == HttpStatusCode.ServiceUnavailable ||
@@ -864,4 +953,11 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
             ? trimmed
             : trimmed[..maxLength] + "...";
     }
+
+    /// <summary>
+    /// The lines one batch request returned, and the temporary error that broke the reply off, if any.
+    /// </summary>
+    private sealed record GeminiBatchReply(
+        Dictionary<int, string> Translations,
+        HttpStatusCode? InterruptedBy);
 }

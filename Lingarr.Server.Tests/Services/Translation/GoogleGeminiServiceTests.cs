@@ -8,9 +8,13 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Lingarr.Core.Configuration;
+using Lingarr.Core.Entities;
+using Lingarr.Core.Enum;
+using Lingarr.Server.Exceptions;
 using Lingarr.Server.Interfaces.Services;
 using Lingarr.Server.Interfaces.Services.Translation;
 using Lingarr.Server.Models.Batch;
+using Lingarr.Server.Models.FileSystem;
 using Lingarr.Server.Tests.Data;
 using Lingarr.Server.Services;
 using Lingarr.Server.Services.Translation;
@@ -586,7 +590,7 @@ public class GoogleGeminiServiceTests
     }
 
     [Fact]
-    public async Task TranslateBatchAsync_WhenGeminiSendsAnErrorInsideTheStream_LogsItAndKeepsReturnedLines()
+    public async Task TranslateBatchAsync_WhenGeminiSendsAPermanentErrorInsideTheStream_LogsItAndKeepsReturnedLines()
     {
         UseBatchSettings();
         var batch = new List<BatchSubtitleItem>
@@ -597,7 +601,7 @@ public class GoogleGeminiServiceTests
         var replyJson = $"[{{\"position\":1,\"sourceKey\":\"{SourceKey(1, "Hello")}\",\"line\":\"Hola\"}}]";
         RespondWith(
             SseTestHelper.CreateGeminiSseResponse(replyJson, finishReason: null) +
-            "data: {\"error\":{\"code\":503,\"message\":\"The model is overloaded.\",\"status\":\"UNAVAILABLE\"}}\n\n");
+            "data: {\"error\":{\"code\":400,\"message\":\"Bad request.\",\"status\":\"INVALID_ARGUMENT\"}}\n\n");
 
         var result = await _service.TranslateBatchAsync(batch, "en", "es", null, null, CancellationToken.None);
 
@@ -609,7 +613,7 @@ public class GoogleGeminiServiceTests
                 It.Is<It.IsAnyType>((state, _) =>
                     state.ToString()!.Contains("sent an error inside the batch reply") &&
                     state.ToString()!.Contains("finishReason=<none>") &&
-                    state.ToString()!.Contains("code=503 status=UNAVAILABLE")),
+                    state.ToString()!.Contains("code=400 status=INVALID_ARGUMENT")),
                 It.IsAny<Exception>(),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Once);
@@ -621,6 +625,120 @@ public class GoogleGeminiServiceTests
                 It.IsAny<Exception>(),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Never);
+    }
+
+    [Fact]
+    public async Task TranslateBatchAsync_WhenAnOverloadBreaksOffTheReply_AsksOnlyForTheRemainingLines()
+    {
+        UseBatchSettings(retryDelay: "0");
+        var batch = Batch("Hello", "World", "Goodbye");
+        var requests = RespondInOrder(
+            Reply(batch, OverloadedStream, (1, "Hola")),
+            Reply(batch, "", (2, "Mundo"), (3, "Adiós")));
+
+        var result = await _service.TranslateBatchAsync(
+            batch, "en", "es", ["Earlier line"], null, CancellationToken.None);
+
+        Assert.Equal(new Dictionary<int, string> { [1] = "Hola", [2] = "Mundo", [3] = "Adiós" }, result);
+        Assert.Equal(2, requests.Count);
+        Assert.DoesNotContain(SourceKey(1, "Hello"), requests[1]);
+        Assert.Contains(SourceKey(2, "World"), requests[1]);
+        Assert.Contains(SourceKey(3, "Goodbye"), requests[1]);
+        Assert.Contains("Hello", requests[1]);
+        Assert.DoesNotContain("Earlier line", requests[1]);
+        _dashboardServiceMock.Verify(
+            dashboard => dashboard.LogApiUsage(
+                It.IsAny<string>(), 20, It.IsAny<long>(), true, null, 12, 8),
+            Times.Exactly(2));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("[{\"position\":1,\"sourceKey\":\"abc")]
+    [InlineData("[{\"position\":1,\"line\":\"half } a line")]
+    public async Task TranslateBatchAsync_WhenAnOverloadBreaksOffBeforeTheFirstLine_TriesAgain(string received)
+    {
+        UseBatchSettings(retryDelay: "0");
+        var batch = Batch("Hello");
+        var requests = RespondInOrder(
+            SseTestHelper.CreateGeminiSseResponse(received, finishReason: null) + OverloadedStream,
+            Reply(batch, "", (1, "Hola")));
+
+        var result = await _service.TranslateBatchAsync(batch, "en", "es", null, null, CancellationToken.None);
+
+        Assert.Equal("Hola", Assert.Single(result).Value);
+        Assert.Equal(2, requests.Count);
+    }
+
+    [Fact]
+    public async Task TranslateBatchAsync_WhenTheRequestAfterAnOverloadFails_KeepsTheLinesAlreadyReceived()
+    {
+        UseBatchSettings(retryDelay: "0");
+        var batch = Batch("Hello", "World");
+        RespondInOrder(
+            Reply(batch, OverloadedStream, (1, "Hola")),
+            SseTestHelper.CreateGeminiSseResponse("not json"));
+
+        var result = await _service.TranslateBatchAsync(batch, "en", "es", null, null, CancellationToken.None);
+
+        Assert.Equal("Hola", Assert.Single(result).Value);
+    }
+
+    [Fact]
+    public async Task TranslateBatchAsync_WhenOverloadedRepliesStillDeliverLines_DoesNotTripTheCircuitBreaker()
+    {
+        UseBatchSettings(retryDelay: "0", maxRetries: "10");
+        var batch = Batch("One", "Two", "Three", "Four");
+        RespondInOrder(
+            Reply(batch, OverloadedStream, (1, "Uno")),
+            Reply(batch, OverloadedStream, (2, "Dos")),
+            Reply(batch, OverloadedStream, (3, "Tres")),
+            Reply(batch, "", (4, "Cuatro")));
+
+        var result = await ServiceWithCircuitBreaker()
+            .TranslateBatchAsync(batch, "en", "es", null, null, CancellationToken.None);
+
+        Assert.Equal(4, result.Count);
+    }
+
+    [Fact]
+    public async Task TranslateSubtitlesBatch_WhenGeminiStaysOverloaded_EndsAsAnOutageSoTheRequestPauses()
+    {
+        UseBatchSettings(retryDelay: "0", maxRetries: "9999");
+        RespondWith(SseTestHelper.CreateGeminiSseResponse("", finishReason: null) + OverloadedStream);
+        var service = new SubtitleTranslationService(
+            ServiceWithCircuitBreaker(),
+            Mock.Of<ILogger>(),
+            Mock.Of<IProgressService>(),
+            new BatchFallbackService(Mock.Of<ILogger<BatchFallbackService>>()),
+            new DeferredRepairService(Mock.Of<ILogger<DeferredRepairService>>()));
+        var subtitles = Enumerable.Range(1, 3)
+            .Select(position => new SubtitleItem
+            {
+                Position = position,
+                Lines = [$"Subtitle line number {position}"],
+                PlaintextLines = [$"Subtitle line number {position}"]
+            })
+            .ToList();
+
+        var failure = await Assert.ThrowsAnyAsync<Exception>(() => service.TranslateSubtitlesBatch(
+            subtitles,
+            new TranslationRequest
+            {
+                Id = 1,
+                Title = "Episode",
+                SourceLanguage = "en",
+                TargetLanguage = "pl",
+                MediaType = MediaType.Show,
+                Status = TranslationStatus.InProgress
+            },
+            stripSubtitleFormatting: false,
+            preserveAssFormatting: false,
+            batchSize: 3,
+            batchRetryMode: "deferred",
+            cancellationToken: CancellationToken.None));
+
+        Assert.True(TranslationFailureClassifier.IsProviderUnavailable(failure), failure.ToString());
     }
 
     [Fact]
@@ -650,7 +768,62 @@ public class GoogleGeminiServiceTests
             Times.Never);
     }
 
-    private void UseBatchSettings()
+    private const string OverloadedStream =
+        "data: {\"error\":{\"code\":503,\"message\":\"The model is overloaded.\",\"status\":\"UNAVAILABLE\"}}\n\n";
+
+    private GoogleGeminiService ServiceWithCircuitBreaker() => new(
+        _settingsMock.Object,
+        _httpClient,
+        _loggerMock.Object,
+        _dashboardServiceMock.Object,
+        circuitBreaker: new ProviderCircuitBreaker(Mock.Of<ILogger<ProviderCircuitBreaker>>()));
+
+    private static List<BatchSubtitleItem> Batch(params string[] lines) => lines
+        .Select((line, index) => new BatchSubtitleItem { Position = index + 1, Line = line })
+        .ToList();
+
+    /// <summary>
+    /// A streamed reply with the given translations, followed by <paramref name="ending"/>.
+    /// </summary>
+    private static string Reply(
+        List<BatchSubtitleItem> batch,
+        string ending,
+        params (int Position, string Line)[] translations)
+    {
+        var json = JsonSerializer.Serialize(translations.Select(translation => new
+        {
+            position = translation.Position,
+            sourceKey = SourceKey(translation.Position, batch[translation.Position - 1].Line),
+            line = translation.Line
+        }));
+        return SseTestHelper.CreateGeminiSseResponse(json, finishReason: ending == "" ? "STOP" : null) + ending;
+    }
+
+    /// <summary>
+    /// Answers each request with the next reply and returns the list the request bodies are recorded in.
+    /// </summary>
+    private List<string> RespondInOrder(params string[] replies)
+    {
+        var requests = new List<string>();
+        _httpMessageHandlerMock
+            .Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>())
+            .Returns(async (HttpRequestMessage request, CancellationToken cancellationToken) =>
+            {
+                requests.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
+                return new HttpResponseMessage
+                {
+                    StatusCode = HttpStatusCode.OK,
+                    Content = new StringContent(replies[requests.Count - 1], Encoding.UTF8, "text/event-stream")
+                };
+            });
+        return requests;
+    }
+
+    private void UseBatchSettings(string retryDelay = "1000", string maxRetries = "3")
     {
         _settingsMock.Setup(s => s.GetSettings(It.IsAny<IEnumerable<string>>()))
             .ReturnsAsync(new Dictionary<string, string>
@@ -662,8 +835,8 @@ public class GoogleGeminiServiceTests
                 { SettingKeys.Translation.AiContextPromptEnabled, "false" },
                 { SettingKeys.Translation.CustomAiParameters, "[]" },
                 { SettingKeys.Translation.RequestTimeout, "30" },
-                { SettingKeys.Translation.MaxRetries, "3" },
-                { SettingKeys.Translation.RetryDelay, "1000" },
+                { SettingKeys.Translation.MaxRetries, maxRetries },
+                { SettingKeys.Translation.RetryDelay, retryDelay },
                 { SettingKeys.Translation.RetryDelayMultiplier, "2" }
             });
     }

@@ -61,7 +61,7 @@ public class BatchFallbackService : IBatchFallbackService
         var results = new Dictionary<int, string>();
         var failedItems = new List<BatchSubtitleItem>(batch);
         string? lastFailureSummary = null;
-        var sawProviderUnavailableFailure = false;
+        Exception? providerOutage = null;
         var sawNonProviderFailure = false;
         
         // Log with batch progress context
@@ -76,7 +76,6 @@ public class BatchFallbackService : IBatchFallbackService
 
             var chunks = SplitIntoChunks(failedItems, splitLevel);
             var stillFailed = new List<BatchSubtitleItem>();
-            var providerUnavailableAbort = false;
 
             _logger.LogInformation(
                 "{BatchProgress}[{FileId}] Split level {Level}/{Max}: processing {ChunkCount} chunk(s), {ItemCount} items",
@@ -160,8 +159,7 @@ public class BatchFallbackService : IBatchFallbackService
 
                     if (TranslationFailureClassifier.IsProviderUnavailable(ex))
                     {
-                        sawProviderUnavailableFailure = true;
-                        providerUnavailableAbort = true;
+                        providerOutage = ex;
                         lastFailureSummary = TranslationFailureClassifier.GetFailureSummary(ex);
                         _logger.LogWarning(ex,
                             "{BatchProgress}[{FileId}] Provider unavailable at split level {Level}: {Count} items. Aborting split retry — provider outage will not be resolved by splitting.",
@@ -193,8 +191,7 @@ public class BatchFallbackService : IBatchFallbackService
 
                     if (TranslationFailureClassifier.IsProviderUnavailable(ex))
                     {
-                        sawProviderUnavailableFailure = true;
-                        providerUnavailableAbort = true;
+                        providerOutage = ex;
                         lastFailureSummary = TranslationFailureClassifier.GetFailureSummary(ex);
                         _logger.LogWarning(ex,
                             "{BatchProgress}[{FileId}] Provider unavailable at split level {Level}: {Count} items. Aborting split retry — provider outage will not be resolved by splitting.",
@@ -215,7 +212,7 @@ public class BatchFallbackService : IBatchFallbackService
 
             failedItems = stillFailed;
 
-            if (providerUnavailableAbort)
+            if (providerOutage != null)
             {
                 break;
             }
@@ -242,7 +239,7 @@ public class BatchFallbackService : IBatchFallbackService
                 "{BatchProgress}[{FileId}] Sample of failed items: {SampleItems}",
                 batchProgress, fileIdentifier, sampleFailed);
 
-            var allFailuresWereProviderUnavailable = sawProviderUnavailableFailure && !sawNonProviderFailure;
+            var allFailuresWereProviderUnavailable = providerOutage != null && !sawNonProviderFailure;
             var failureMessage = allFailuresWereProviderUnavailable
                 ? $"Translation failed after {maxSplitAttempts} fallback attempts because the translation provider was unavailable. {failedItems.Count} items could not be translated."
                 : $"Translation failed after {maxSplitAttempts} fallback attempts. {failedItems.Count} items could not be translated.";
@@ -256,7 +253,8 @@ public class BatchFallbackService : IBatchFallbackService
                 failureMessage,
                 results
                     .Where(result => !string.IsNullOrWhiteSpace(result.Value))
-                    .ToDictionary(result => result.Key, result => result.Value));
+                    .ToDictionary(result => result.Key, result => result.Value),
+                providerOutage);
         }
         
         _logger.LogInformation("{BatchProgress}[{FileId}] Completed successfully: all {Count} items translated", 

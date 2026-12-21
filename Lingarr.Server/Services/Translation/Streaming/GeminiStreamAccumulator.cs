@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using System.Text.Json;
 
@@ -15,6 +16,8 @@ namespace Lingarr.Server.Services.Translation.Streaming;
 /// <param name="BlockReason">promptFeedback.blockReason when Gemini refused the prompt, otherwise null.</param>
 /// <param name="StreamError">The last error Gemini sent inside the stream, described as
 /// "code=… status=… message=…", or null when it sent none.</param>
+/// <param name="StreamErrorStatus">The HTTP status that last error stands for, or null when it sent none or
+/// the error names no known status.</param>
 public sealed record GeminiStreamResult(
     string Content,
     int? PromptTokens,
@@ -22,7 +25,8 @@ public sealed record GeminiStreamResult(
     int? TotalTokens,
     string? FinishReason,
     string? BlockReason,
-    string? StreamError)
+    string? StreamError,
+    HttpStatusCode? StreamErrorStatus = null)
 {
     /// <summary>
     /// True when Gemini reported that generation ended normally.
@@ -68,6 +72,7 @@ public static class GeminiStreamAccumulator
         string? finishReason = null;
         string? blockReason = null;
         string? streamError = null;
+        HttpStatusCode? streamErrorStatus = null;
 
         await foreach (var sseEvent in reader.ReadAsync(cancellationToken))
         {
@@ -110,9 +115,11 @@ public static class GeminiStreamAccumulator
                 blockReason = ReadString(promptFeedback, "blockReason") ?? blockReason;
             }
 
-            if (root.TryGetProperty("error", out var error))
+            if (root.TryGetProperty("error", out var error) &&
+                DescribeStreamError(error) is { } errorDescription)
             {
-                streamError = DescribeStreamError(error) ?? streamError;
+                streamError = errorDescription;
+                streamErrorStatus = ReadStreamErrorStatus(error);
             }
 
             // Extract text content
@@ -148,7 +155,35 @@ public static class GeminiStreamAccumulator
             totalTokens,
             finishReason,
             blockReason,
-            streamError);
+            streamError,
+            streamErrorStatus);
+    }
+
+    /// <summary>
+    /// The HTTP status a Gemini error object stands for: its numeric code, or the status name when
+    /// it carries no code.
+    /// </summary>
+    private static HttpStatusCode? ReadStreamErrorStatus(JsonElement error)
+    {
+        if (error.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        if (error.TryGetProperty("code", out var code) &&
+            code.ValueKind == JsonValueKind.Number &&
+            code.TryGetInt32(out var statusCode))
+        {
+            return (HttpStatusCode)statusCode;
+        }
+
+        return ReadString(error, "status") switch
+        {
+            "UNAVAILABLE" => HttpStatusCode.ServiceUnavailable,
+            "DEADLINE_EXCEEDED" => HttpStatusCode.GatewayTimeout,
+            "RESOURCE_EXHAUSTED" => HttpStatusCode.TooManyRequests,
+            _ => null
+        };
     }
 
     /// <summary>

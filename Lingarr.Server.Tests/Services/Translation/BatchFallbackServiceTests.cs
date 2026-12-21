@@ -250,6 +250,7 @@ public class BatchFallbackServiceTests
 
         Assert.Contains("provider was unavailable", exception.Message);
         Assert.Contains("Gemini is temporarily unavailable", exception.Message);
+        Assert.True(TranslationFailureClassifier.IsProviderUnavailable(exception));
     }
 
     [Fact]

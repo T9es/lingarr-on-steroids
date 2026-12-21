@@ -144,6 +144,9 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 - **Retrying a failed translation** uses the source available now when the original one is gone or
   unusable. A track you picked yourself is never replaced.
 - **Words that mix Latin and Cyrillic letters** in a translation are translated once more.
+- **Gemini overloads in the middle of an answer** no longer make a translation fail. Lingarr keeps the
+  lines that arrived, waits, and asks only for the rest. If a provider stays unavailable while Lingarr
+  repairs missing lines, the request is paused and resumes later instead of being marked as failed.
 - A failed attempt to add a subtitle into a video no longer leaves a full-size copy behind.
 - **Token limits were ignored for batch translation.** The limit was only checked for one-line
   translations, so with batch translation on, a Gemini, OpenAI, Anthropic, DeepSeek or

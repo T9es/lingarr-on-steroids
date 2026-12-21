@@ -12,10 +12,13 @@ public class BatchFallbackExhaustedException : TranslationException
     /// </summary>
     /// <param name="message">The message that describes the failure.</param>
     /// <param name="translatedBeforeExhaustion">Non-empty translations received before giving up, keyed by position.</param>
+    /// <param name="providerOutage">The outage that ended the attempts, when that is why the splitter gave up. It lets
+    /// callers pause the request instead of failing it.</param>
     public BatchFallbackExhaustedException(
         string message,
-        IReadOnlyDictionary<int, string> translatedBeforeExhaustion)
-        : base(message)
+        IReadOnlyDictionary<int, string> translatedBeforeExhaustion,
+        Exception? providerOutage = null)
+        : base(message, providerOutage)
     {
         TranslatedBeforeExhaustion = translatedBeforeExhaustion;
     }
