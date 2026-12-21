@@ -288,7 +288,10 @@ public class SourceSubtitleSnapshotService : ISourceSubtitleSnapshotService
             allowCaptionFallback: !await ShouldIgnoreCaptionsAsync(cancellationToken),
             cancellationToken: cancellationToken,
             contentDurationSeconds: durationSeconds);
-        return selection.SelectedSubtitle != null;
+
+        // Full dialogue is sometimes flagged as forced. It counts until the processor has read it.
+        return selection.SelectedSubtitle != null ||
+               selection.SupplementalCandidates.Any(candidate => candidate.Subtitle.IsUnverifiedForcedDialogue());
     }
 
     private static bool EndsEarly(string subtitlePath, double durationSeconds) =>

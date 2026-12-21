@@ -149,6 +149,22 @@ public sealed class SourceLanguageChoiceTests : IDisposable
         Assert.Equal(("en", SourceSubtitleSnapshot.EmbeddedType), Describe(await ResolveAsync()));
     }
 
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(30, true)]
+    public async Task ExternalFile_ThatEndsLongBeforeTheVideo_LosesToAForcedTrackUntilThatIsKnownToBeShort(
+        int? forcedEntries, bool usesFile)
+    {
+        WriteSubtitle(".en.srt", 400, lastSecond: 1_000);
+        var forced = AddTrack(0, "eng", "Example_English", forcedEntries, forcedEntries);
+        forced.IsForced = true;
+        await _dbContext.SaveChangesAsync();
+
+        var external = await _service.ResolveExternalSourceWithAutoAsync(_episode, null, true, ["pl"]);
+
+        Assert.Equal(usesFile, external != null);
+    }
+
     [Fact]
     public async Task ExternalFile_ThatEndsLongBeforeTheVideo_IsUsedWhenThereIsNoTrackInItsLanguage()
     {
