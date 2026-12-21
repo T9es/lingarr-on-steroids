@@ -73,7 +73,7 @@ internal static class SubtitleSemanticClassifier
 
     private static readonly HashSet<string> LyricStyleTerms = new(StringComparer.OrdinalIgnoreCase)
     {
-        "karaoke", "kfx", "lyric", "lyrics", "op", "ed", "rom", "song"
+        "karaoke", "kfx", "lyric", "lyrics", "op", "ed", "ending", "rom", "song"
     };
 
     public static SubtitleSemanticClassification Classify(

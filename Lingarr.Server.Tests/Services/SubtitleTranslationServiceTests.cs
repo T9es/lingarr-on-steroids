@@ -3300,6 +3300,60 @@ public class SubtitleTranslationServiceTests
         Assert.Same(failure, exception.InnerException);
     }
 
+    [Theory]
+    [InlineData("EndingJP", true)]
+    [InlineData("Default", false)]
+    public async Task TranslateSubtitlesBatch_WhenLinesComeBackUnchanged_AcceptsThemOnlyFromASong(
+        string style,
+        bool accepted)
+    {
+        var translationServiceMock = new Mock<ITranslationService>();
+        translationServiceMock.As<IBatchTranslationService>()
+            .Setup(service => service.TranslateBatchAsync(
+                It.IsAny<List<BatchSubtitleItem>>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((List<BatchSubtitleItem> batch, string _, string _, List<string>? _, List<string>? _, CancellationToken _) =>
+                batch.ToDictionary(item => item.Position, item => item.Line));
+        var service = new SubtitleTranslationService(
+            translationServiceMock.Object,
+            NullLogger.Instance,
+            Mock.Of<IProgressService>(),
+            new BatchFallbackService(NullLogger<BatchFallbackService>.Instance),
+            new DeferredRepairService(NullLogger<DeferredRepairService>.Instance));
+        var subtitles = Enumerable.Range(1, 4)
+            .Select(position =>
+            {
+                var item = Item(position, $"hoshi wo mitsumete aruku yo {position}");
+                item.SsaDialogue = new SsaDialogue { Style = style };
+                return item;
+            })
+            .ToList();
+
+        var translate = () => service.TranslateSubtitlesBatch(
+            subtitles,
+            Request(128),
+            stripSubtitleFormatting: false,
+            preserveAssFormatting: false,
+            batchSize: 4,
+            batchRetryMode: "deferred",
+            cancellationToken: CancellationToken.None);
+
+        if (!accepted)
+        {
+            await Assert.ThrowsAsync<MissingTranslationException>(translate);
+            return;
+        }
+
+        var translated = await translate();
+        Assert.Equal(
+            subtitles.Select(item => item.PlaintextLines[0]),
+            translated.Select(item => string.Join(' ', item.TranslatedLines)));
+    }
+
     private static Task<List<SubtitleItem>> TranslateThreeLinesAsync(
         SubtitleTranslationService service,
         int requestId)

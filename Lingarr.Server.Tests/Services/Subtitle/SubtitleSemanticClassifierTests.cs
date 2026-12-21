@@ -28,6 +28,23 @@ public class SubtitleSemanticClassifierTests
         Assert.True(SubtitleSemanticClassifier.IsSafeSourceEcho(karaoke, "La la", "La la"));
     }
 
+    [Theory]
+    [InlineData("OpeningJP")]
+    [InlineData("EndingJP")]
+    [InlineData("Ending")]
+    public void IsSafeSourceEcho_WhenStyleNamesAnOpeningOrEndingSong_ReturnsTrue(string style)
+    {
+        const string lyric = "hoshi wo mitsumete aruku yo";
+        var song = new SubtitleItem
+        {
+            Lines = [lyric],
+            PlaintextLines = [lyric],
+            SsaDialogue = new SsaDialogue { Style = style }
+        };
+
+        Assert.True(SubtitleSemanticClassifier.IsSafeSourceEcho(song, lyric, lyric));
+    }
+
     [Fact]
     public void IsSafeSourceEcho_WhenCueIsOrdinaryDialogue_ReturnsFalse()
     {
