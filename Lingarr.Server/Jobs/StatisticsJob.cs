@@ -4,6 +4,7 @@ using Lingarr.Core.Entities;
 using Lingarr.Core.Enum;
 using Lingarr.Server.Filters;
 using Lingarr.Server.Interfaces.Services;
+using Lingarr.Server.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Extensions;
 
@@ -109,12 +110,7 @@ public class StatisticsJob
         }
         
         // Update statistics
-        var stats = await _dbContext.Statistics.SingleOrDefaultAsync();
-        if (stats == null)
-        {
-            stats = new Statistics();
-            _dbContext.Statistics.Add(stats);
-        }
+        var stats = await StatisticsService.GetOrCreateStatistics(_dbContext);
         stats.TotalEpisodes = await _dbContext.Episodes.CountAsync();
         stats.TotalMovies = movies.Count;
         stats.TotalSubtitles = movieSubtitles + episodeSubtitles;

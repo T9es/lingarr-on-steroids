@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Lingarr.Core.Data;
 using Lingarr.Core.Entities;
@@ -47,6 +48,50 @@ public class StatisticsServiceTests : IDisposable
     {
         _connection.Close();
         _serviceProvider.Dispose();
+    }
+
+    [Fact]
+    public async Task UpdateTranslationStatistics_WhenTheDatabaseHoldsSeveralTotals_StillCounts()
+    {
+        // Installs whose first translations finished together hold more than one row.
+        using (var scope = _scopeFactory.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<LingarrDbContext>();
+            dbContext.Statistics.AddRange(new Statistics(), new Statistics());
+            await dbContext.SaveChangesAsync();
+        }
+
+        var service = new StatisticsService(_scopeFactory, _cache);
+        await service.UpdateTranslationStatisticsFromSubtitles(
+            new TranslationRequest
+            {
+                Title = "Example",
+                SourceLanguage = "en",
+                TargetLanguage = "pl",
+                MediaType = MediaType.Movie,
+                Status = TranslationStatus.InProgress
+            },
+            "gemini",
+            [new SubtitleItem { Lines = ["one", "two"] }]);
+
+        Assert.Equal(2, (await service.GetStatistics()).TotalLinesTranslated);
+    }
+
+    [Fact]
+    public async Task GetOrCreateStatistics_WhenCalledTogether_CreatesOneRow()
+    {
+        var databaseName = Guid.NewGuid().ToString("N");
+        LingarrDbContext Open() => new(new DbContextOptionsBuilder<LingarrDbContext>()
+            .UseInMemoryDatabase(databaseName).Options);
+
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(async () =>
+        {
+            await using var dbContext = Open();
+            await StatisticsService.GetOrCreateStatistics(dbContext);
+        })));
+
+        await using var check = Open();
+        Assert.Equal(1, await check.Statistics.CountAsync());
     }
 
     [Fact]
