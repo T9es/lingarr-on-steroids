@@ -339,6 +339,7 @@ _translationPromptContextAccessor = translationPromptContextAccessor ??
                 SettingKeys.Translation.UseBatchTranslation,
                 SettingKeys.Translation.MaxBatchSize,
                 SettingKeys.Translation.RemoveLanguageTag,
+                SettingKeys.Translation.TargetLanguages,
                 SettingKeys.Translation.UseSubtitleTagging,
                 SettingKeys.Translation.SubtitleTag,
                 SettingKeys.Translation.SubtitleTagShort,
@@ -363,7 +364,9 @@ SettingKeys.Translation.BatchContextAfter,
             var stripSubtitleFormatting = settings[SettingKeys.Translation.StripSubtitleFormatting] == "true";
             var addTranslatorInfo = settings[SettingKeys.Translation.AddTranslatorInfo] == "true";
             var validateSubtitles = settings[SettingKeys.SubtitleValidation.ValidateSubtitles] != "false";
-            var removeLanguageTag = settings[SettingKeys.Translation.RemoveLanguageTag] != "false";
+            // Without the language, translations into several languages would share one file name.
+            var removeLanguageTag = settings[SettingKeys.Translation.RemoveLanguageTag] != "false" &&
+                                    !HasSeveralEntries(settings.GetValueOrDefault(SettingKeys.Translation.TargetLanguages));
 
             AddRequestLog(
                 "Information",
@@ -925,14 +928,25 @@ SettingKeys.Translation.BatchContextAfter,
                 );
             }
 
-            if (settings[SettingKeys.Translation.FixOverlappingSubtitles] == "true" && !writesPreservedAssOutput)
+            List<SubtitleItem> FinishPlainText(List<SubtitleItem> subtitlesToFinish)
             {
-                translatedSubtitles = _subtitleService.FixOverlappingSubtitles(translatedSubtitles);
+                if (settings[SettingKeys.Translation.FixOverlappingSubtitles] == "true")
+                {
+                    subtitlesToFinish = _subtitleService.FixOverlappingSubtitles(subtitlesToFinish);
+                }
+
+                if (addTranslatorInfo)
+                {
+                    _subtitleService.AddTranslatorInfo(serviceType, subtitlesToFinish, translationService);
+                }
+
+                return subtitlesToFinish;
             }
 
-            if (addTranslatorInfo && !writesPreservedAssOutput)
+            // An ASS output keeps its own timing and styling; its plain SRT copy is finished when written.
+            if (!writesPreservedAssOutput)
             {
-                _subtitleService.AddTranslatorInfo(serviceType, translatedSubtitles, translationService);
+                translatedSubtitles = FinishPlainText(translatedSubtitles);
             }
 
             if (translationStripSubtitleFormatting && translatedSubtitles.Count > 0)
@@ -965,6 +979,7 @@ SettingKeys.Translation.BatchContextAfter,
                 subtitleTagShort ?? "",
                 removeLanguageTag,
                 writesPreservedAssOutput,
+                FinishPlainText,
                 settings,
                 embedInContainer,
                 effectiveCancellationToken);
@@ -1279,6 +1294,7 @@ SettingKeys.Translation.BatchContextAfter,
         string subtitleTagShort,
         bool removeLanguageTag,
         bool writesPreservedAssOutput,
+        Func<List<SubtitleItem>, List<SubtitleItem>> finishPlainText,
         IReadOnlyDictionary<string, string> settings,
         bool embedInContainer,
         CancellationToken cancellationToken)
@@ -1304,7 +1320,14 @@ SettingKeys.Translation.BatchContextAfter,
                 var renderSubtitles = BuildOutputSubtitles(
                     translatedSubtitles,
                     outputFormat,
-                    writesPreservedAssOutput);
+                    writesPreservedAssOutput,
+                    stripSubtitleFormatting);
+                if (writesPreservedAssOutput && !SubtitleOutputModeHelper.IsAssFormat(outputFormat))
+                {
+                    renderSubtitles = finishPlainText(
+                        renderSubtitles.OrderBy(subtitle => subtitle.StartTime).ToList());
+                }
+
                 var outputStripFormatting = stripSubtitleFormatting
                                             && !(writesPreservedAssOutput
                                                 && SubtitleOutputModeHelper.IsAssFormat(outputFormat));
@@ -1326,6 +1349,13 @@ SettingKeys.Translation.BatchContextAfter,
                             translationRequest.SourceSubtitleType)))
                     .Where(path => !IsSamePath(path, translationRequest.SubtitleToTranslate))
                     .ToList();
+                paths = await AvoidUserFilesAsync(
+                    translationRequest,
+                    paths,
+                    targetLanguage,
+                    [subtitleTag, subtitleTagShort],
+                    outputFormat,
+                    cancellationToken);
 
 Exception? lastException = null;
                 bool success = false;
@@ -1351,6 +1381,11 @@ Exception? lastException = null;
                         allPathsTooLong = false;
                         writtenOutputs.Add((outputFormat, embeddedOutput.OutputPath));
                         stagedEmbeddedOutputs.Add(embeddedOutput);
+                        await CheckEmbeddedOutputQualityAsync(
+                            translationRequest,
+                            embeddedOutput,
+                            outputFormat,
+                            cancellationToken);
                     }
                     else
                     {
@@ -1397,40 +1432,16 @@ Exception? lastException = null;
                                 renderSubtitles,
                                 outputStripFormatting);
 
-                            var validationResult = await _subtitleQualityValidatorService.ValidateAsync(
-                                new SubtitleQualityValidationRequest
-                                {
-                                    SourcePath = translationRequest.SubtitleToTranslate!,
-                                    TargetPath = stagingPath,
-                                    SourceLanguage = translationRequest.SourceLanguage,
-                                    TargetLanguage = translationRequest.TargetLanguage,
-                                    OutputFormat = outputFormat
-                                },
+                            var rejection = await CheckOutputQualityAsync(
+                                translationRequest,
+                                path,
+                                stagingPath,
+                                outputFormat,
                                 cancellationToken);
-
-                            if (!validationResult.IsValid)
+                            if (rejection != null)
                             {
-                                await RecordOutputValidationFailureAsync(
-                                    translationRequest,
-                                    path,
-                                    stagingPath,
-                                    outputFormat,
-                                    validationResult,
-                                    cancellationToken);
-
-                                var qualityGateSetting = await _settings.GetSetting(SettingKeys.Translation.EnablePostTranslationQualityGate);
-                                var qualityGateEnabled = string.Equals(qualityGateSetting, "true", StringComparison.OrdinalIgnoreCase);
-
-                                if (qualityGateEnabled)
-                                {
-                                    preserveStagingArtifact = true;
-                                    throw new TranslationException(
-                                        $"Generated subtitle failed quality validation before publishing: {validationResult.Summary}");
-                                }
-
-                                _logger.LogWarning(
-                                    "Post-translation quality gate is disabled. Publishing subtitle despite validation failure: {Summary}",
-                                    validationResult.Summary);
+                                preserveStagingArtifact = true;
+                                throw rejection;
                             }
 
                             EnsureParentDirectory(path);
@@ -1494,6 +1505,11 @@ Exception? lastException = null;
                         success = true;
                         writtenOutputs.Add((outputFormat, embeddedOutput.OutputPath));
                         stagedEmbeddedOutputs.Add(embeddedOutput);
+                        await CheckEmbeddedOutputQualityAsync(
+                            translationRequest,
+                            embeddedOutput,
+                            outputFormat,
+                            cancellationToken);
                     }
                     else
                     {
@@ -1552,6 +1568,158 @@ Exception? lastException = null;
         }
     }
 
+    /// <summary>
+    /// Checks a written subtitle before it is published. Returns the failure when the quality gate
+    /// rejects it, and null when it may be published.
+    /// </summary>
+    private async Task<TranslationException?> CheckOutputQualityAsync(
+        TranslationRequest translationRequest,
+        string finalPath,
+        string writtenPath,
+        string outputFormat,
+        CancellationToken cancellationToken)
+    {
+        var validationResult = await _subtitleQualityValidatorService.ValidateAsync(
+            new SubtitleQualityValidationRequest
+            {
+                SourcePath = translationRequest.SubtitleToTranslate!,
+                TargetPath = writtenPath,
+                SourceLanguage = translationRequest.SourceLanguage,
+                TargetLanguage = translationRequest.TargetLanguage,
+                OutputFormat = outputFormat
+            },
+            cancellationToken);
+        if (validationResult.IsValid)
+        {
+            return null;
+        }
+
+        await RecordOutputValidationFailureAsync(
+            translationRequest,
+            finalPath,
+            writtenPath,
+            outputFormat,
+            validationResult,
+            cancellationToken);
+
+        var qualityGateSetting = await _settings.GetSetting(SettingKeys.Translation.EnablePostTranslationQualityGate);
+        if (string.Equals(qualityGateSetting, "true", StringComparison.OrdinalIgnoreCase))
+        {
+            return new TranslationException(
+                $"Generated subtitle failed quality validation before publishing: {validationResult.Summary}");
+        }
+
+        _logger.LogWarning(
+            "Post-translation quality gate is disabled. Publishing subtitle despite validation failure: {Summary}",
+            validationResult.Summary);
+        return null;
+    }
+
+    /// <summary>
+    /// The same check for a subtitle that goes into the video. It runs on a copy, which stays behind
+    /// for review when the subtitle is rejected.
+    /// </summary>
+    private async Task CheckEmbeddedOutputQualityAsync(
+        TranslationRequest translationRequest,
+        StagedEmbeddedSubtitleOutput embeddedOutput,
+        string outputFormat,
+        CancellationToken cancellationToken)
+    {
+        var reviewPath = _translationDiagnosticsService.CreateQuarantinePath(
+            translationRequest.Id,
+            Path.ChangeExtension(embeddedOutput.MediaPath, outputFormat));
+        EnsureParentDirectory(reviewPath);
+        File.Copy(embeddedOutput.SubtitlePath, reviewPath, true);
+
+        var rejection = await CheckOutputQualityAsync(
+            translationRequest,
+            embeddedOutput.OutputPath,
+            reviewPath,
+            outputFormat,
+            cancellationToken);
+        if (rejection != null)
+        {
+            throw rejection;
+        }
+
+        DeleteFileIfExists(reviewPath);
+    }
+
+    /// <summary>
+    /// Drops output paths where a subtitle already exists that Lingarr did not write. When that
+    /// leaves none, because tagging is off, the translation gets a tagged name beside the user's file.
+    /// </summary>
+    private async Task<List<string>> AvoidUserFilesAsync(
+        TranslationRequest translationRequest,
+        List<string> paths,
+        string targetLanguage,
+        IReadOnlyCollection<string> subtitleTags,
+        string outputFormat,
+        CancellationToken cancellationToken)
+    {
+        const string distinguishingTag = "-ai-";
+
+        if (translationRequest.WorkloadKind == TranslationWorkloadKind.Upload || !paths.Any(File.Exists))
+        {
+            return paths;
+        }
+
+        var requests = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .Where(request => request.WorkloadKind == translationRequest.WorkloadKind &&
+                              request.MediaType == translationRequest.MediaType &&
+                              request.MediaId == translationRequest.MediaId &&
+                              request.CustomMediaItemId == translationRequest.CustomMediaItemId)
+            .ToListAsync(cancellationToken);
+        var writtenByLingarr = MediaSubtitleMatcher.ExtractGeneratedPaths(requests)
+            .Concat(requests.Select(request => request.TranslatedSubtitle).OfType<string>())
+            .Select(MediaSubtitleMatcher.NormalizePath)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var knownTags = NormalizeSubtitleTags([.. subtitleTags, distinguishingTag]);
+
+        bool IsAvailable(string path) =>
+            !File.Exists(path) ||
+            writtenByLingarr.Contains(MediaSubtitleMatcher.NormalizePath(path)) ||
+            HasConfiguredSubtitleTag(path, knownTags);
+
+        var availablePaths = paths.Where(IsAvailable).ToList();
+        if (availablePaths.Count > 0)
+        {
+            return availablePaths;
+        }
+
+        _logger.LogInformation(
+            "Keeping the existing subtitle {Path}, which Lingarr did not write. The translation gets a tagged file name.",
+            paths[0]);
+        return _subtitleService.CreateFallbackPaths(
+                await ResolveOutputBasePathAsync(translationRequest, cancellationToken),
+                targetLanguage,
+                distinguishingTag,
+                string.Empty,
+                outputFormat,
+                SubtitleLanguageHelper.GetSupplementalOutputCaption(translationRequest.SourceSubtitleType))
+            .Where(IsAvailable)
+            .ToList();
+    }
+
+    private static bool HasSeveralEntries(string? jsonArray)
+    {
+        if (string.IsNullOrWhiteSpace(jsonArray))
+        {
+            return false;
+        }
+
+        using var document = JsonDocument.Parse(jsonArray);
+        return document.RootElement.ValueKind == JsonValueKind.Array && document.RootElement.GetArrayLength() > 1;
+    }
+
+    private static List<string> NormalizeSubtitleTags(IEnumerable<string> tags) =>
+        tags
+            .Where(tag => !string.IsNullOrWhiteSpace(tag))
+            .Select(tag => tag.Trim().Trim('.').ToLowerInvariant())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
     private void DeleteStaleTaggedFallbackSiblings(
         IEnumerable<string> fallbackPaths,
         string publishedPath,
@@ -1559,11 +1727,7 @@ Exception? lastException = null;
         string subtitleTag,
         string subtitleTagShort)
     {
-        var configuredTags = new[] { subtitleTag, subtitleTagShort }
-            .Where(tag => !string.IsNullOrWhiteSpace(tag))
-            .Select(tag => tag.Trim().Trim('.').ToLowerInvariant())
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var configuredTags = NormalizeSubtitleTags([subtitleTag, subtitleTagShort]);
 
         if (configuredTags.Count == 0)
         {
@@ -1684,7 +1848,9 @@ Exception? lastException = null;
             EnsureParentDirectory(tempSubtitlePath);
             await _subtitleService.WriteSubtitles(tempSubtitlePath, renderSubtitles, outputStripFormatting);
 
-            var trackName = $"{normalizedLanguage} (Lingarr)";
+            var trackName = LingarrTrackName.Create(
+                normalizedLanguage,
+                SubtitleLanguageHelper.GetSupplementalOutputCaption(translationRequest.SourceSubtitleType));
             var embeddedMarker = $"mkv-embedded:stream0";
             return new StagedEmbeddedSubtitleOutput(
                 $"{embeddedMarker}|{basePath}",
@@ -1883,7 +2049,8 @@ Exception? lastException = null;
     private static List<SubtitleItem> BuildOutputSubtitles(
         List<SubtitleItem> translatedSubtitles,
         string outputFormat,
-        bool writesPreservedAssOutput)
+        bool writesPreservedAssOutput,
+        bool stripSubtitleFormatting)
     {
         if (writesPreservedAssOutput && SubtitleOutputModeHelper.IsAssFormat(outputFormat))
         {
@@ -1904,6 +2071,11 @@ Exception? lastException = null;
                 continue;
             }
 
+            // Only styling from SRT and WebVTT sources is kept: ASS tags mean nothing in those files.
+            var keepsStyling = !stripSubtitleFormatting &&
+                               subtitle.SsaDialogue == null &&
+                               SimpleStyling.IsUsedIn(translatedText);
+
             renderedSubtitles.Add(new SubtitleItem
             {
                 Position = subtitle.Position,
@@ -1911,7 +2083,9 @@ Exception? lastException = null;
                 EndTime = subtitle.EndTime,
                 Lines = [.. subtitle.Lines],
                 PlaintextLines = [.. subtitle.PlaintextLines],
-                TranslatedLines = plainTextLines,
+                TranslatedLines = keepsStyling
+                    ? translatedText.Split("\\N").SelectMany(line => SimpleStyling.Keep(line).SplitIntoLines(42)).ToList()
+                    : plainTextLines,
                 SsaDialogue = subtitle.SsaDialogue,
                 SsaFormat = subtitle.SsaFormat
             });

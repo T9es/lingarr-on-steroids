@@ -678,7 +678,20 @@ public class TranslationRequestService : ITranslationRequestService
 
         if (!ignoreBackoff)
         {
-            failedQuery = failedQuery.Where(tr => tr.NextRetryAt == null || tr.NextRetryAt <= now);
+            // The scheduled retry is automation, and automation leaves excluded media alone.
+            failedQuery = failedQuery
+                .Where(tr => tr.NextRetryAt == null || tr.NextRetryAt <= now)
+                .Where(tr => tr.WorkloadKind != TranslationWorkloadKind.Library ||
+                             (!_dbContext.Movies.Any(movie =>
+                                  tr.MediaType == MediaType.Movie &&
+                                  movie.Id == tr.MediaId &&
+                                  movie.ExcludeFromTranslation) &&
+                              !_dbContext.Episodes.Any(episode =>
+                                  tr.MediaType == MediaType.Episode &&
+                                  episode.Id == tr.MediaId &&
+                                  (episode.ExcludeFromTranslation ||
+                                   episode.Season.ExcludeFromTranslation ||
+                                   episode.Season.Show.ExcludeFromTranslation))));
         }
 
         var totalFailed = await failedQuery.CountAsync();
@@ -1356,7 +1369,6 @@ public class TranslationRequestService : ITranslationRequestService
         existing.SubtitleOutputMode = source.SubtitleOutputMode;
         existing.RequiredOutputFormats = source.RequiredOutputFormats;
         existing.GeneratedOutputFormats = null;
-        existing.GeneratedSubtitlePaths = null;
         existing.MediaType = source.MediaType;
         existing.Status = TranslationStatus.Pending;
         existing.IsActive = true;

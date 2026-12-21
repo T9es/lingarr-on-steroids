@@ -1045,6 +1045,10 @@ public class UploadWorkspaceService : IUploadWorkspaceService, IUploadWorkspaceC
                     isDownloadable: true,
                     cancellationToken: cancellationToken);
             }
+            else
+            {
+                file.LastError = "The subtitle could not be added to this video. Download it as a separate file.";
+            }
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -1999,8 +2003,9 @@ public class UploadWorkspaceService : IUploadWorkspaceService, IUploadWorkspaceC
         var existingSubtitleCount = (await _subtitleExtractionService.ProbeEmbeddedSubtitles(file.StoredPath)).Count;
         var subtitleCodec = extension.ToLowerInvariant() switch
         {
-            ".mp4" or ".m4v" => "mov_text",
-            _ => "srt"
+            ".mp4" or ".m4v" or ".mov" => "mov_text",
+            ".webm" => "webvtt",
+            _ => "copy"
         };
 
         var startInfo = new ProcessStartInfo
@@ -2023,7 +2028,9 @@ public class UploadWorkspaceService : IUploadWorkspaceService, IUploadWorkspaceC
         startInfo.ArgumentList.Add("1:0");
         startInfo.ArgumentList.Add("-c");
         startInfo.ArgumentList.Add("copy");
-        startInfo.ArgumentList.Add("-c:s");
+        // Only the added track may need converting. Applied to every track, it would drop the styling of
+        // the existing ones and fail on image-based ones.
+        startInfo.ArgumentList.Add($"-c:s:{existingSubtitleCount}");
         startInfo.ArgumentList.Add(subtitleCodec);
         startInfo.ArgumentList.Add($"-metadata:s:s:{existingSubtitleCount}");
         startInfo.ArgumentList.Add($"language={NormalizeLanguage(targetLanguage) ?? targetLanguage}");

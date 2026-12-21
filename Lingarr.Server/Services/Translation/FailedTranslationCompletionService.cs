@@ -1315,7 +1315,9 @@ public class FailedTranslationCompletionService : IFailedTranslationCompletionSe
                 mediaPath,
                 subtitlePath,
                 normalizedLanguage,
-                $"{normalizedLanguage} (Lingarr)");
+                LingarrTrackName.Create(
+                    normalizedLanguage,
+                    SubtitleLanguageHelper.GetSupplementalOutputCaption(request.SourceSubtitleType)));
         }
         catch (OperationCanceledException)
         {

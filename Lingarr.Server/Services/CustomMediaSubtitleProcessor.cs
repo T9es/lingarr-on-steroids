@@ -82,6 +82,9 @@ public class CustomMediaSubtitleProcessor : ICustomMediaSubtitleProcessor
         }
 
         var externalSubtitles = await LoadMatchingExternalSubtitlesAsync(mediaDirectory, trackedItem.FileName);
+        MediaSubtitleMatcher.FillMissingLanguages(
+            externalSubtitles,
+            await MediaSubtitleMatcher.GetGeneratedLanguagesForFolderItemAsync(_dbContext, trackedItem.Id));
         var embeddedSubtitles = await _subtitleExtractionService.ProbeEmbeddedSubtitles(trackedItem.Path);
         var mediaHash = CreateHash(externalSubtitles, embeddedSubtitles, sourceLanguages, targetLanguages, ignoreCaptions);
 
@@ -203,6 +206,13 @@ public class CustomMediaSubtitleProcessor : ICustomMediaSubtitleProcessor
                 continue;
             }
 
+            // This target is missing or outdated, so an earlier finished request has to run again.
+            // Without restarting it, the request would be skipped as a duplicate.
+            var restartsFinishedRequest = await _dbContext.TranslationRequests.AnyAsync(request =>
+                request.CustomMediaItemId == trackedItem.Id &&
+                request.TargetLanguage == targetLanguage &&
+                request.Status == TranslationStatus.Completed);
+
             await _translationRequestService.CreateRequest(new TranslateAbleSubtitle
             {
                 MediaId = 0,
@@ -213,7 +223,7 @@ public class CustomMediaSubtitleProcessor : ICustomMediaSubtitleProcessor
                 SubtitleFormat = selectedSourceFormat,
                 SourceLanguage = selectedSourceLanguage,
                 TargetLanguage = targetLanguage
-            }, forcePriority);
+            }, forcePriority || restartsFinishedRequest);
 
             translationsQueued++;
         }

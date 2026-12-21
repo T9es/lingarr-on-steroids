@@ -778,7 +778,10 @@ public partial class SubtitleExtractionService : ISubtitleExtractionService
                 var combinedText = string.Join(" ", item.Lines); // Check original for drawings
                 if (SubtitleFormatterService.IsAssDrawingCommand(combinedText)) continue;
 
-                item.Lines = cleanedLines; // Update to cleaned lines
+                item.Lines = item.Lines
+                    .Where(line => !string.IsNullOrWhiteSpace(SubtitleFormatterService.RemoveMarkup(line)))
+                    .Select(SimpleStyling.Keep)
+                    .ToList();
                 item.PlaintextLines = cleanedLines; // Consistent
                 filteredItems.Add(item);
             }

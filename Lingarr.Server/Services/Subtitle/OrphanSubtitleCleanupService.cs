@@ -16,7 +16,7 @@ public class OrphanSubtitleCleanupService : IOrphanSubtitleCleanupService
     private readonly ISettingService _settingService;
     private readonly ILogger<OrphanSubtitleCleanupService> _logger;
 
-    private static readonly string[] SubtitleExtensions = { ".srt", ".ass", ".ssa", ".sub" };
+    private static readonly string[] SubtitleExtensions = { ".srt", ".ass", ".ssa", ".sub", ".vtt" };
 
     public OrphanSubtitleCleanupService(
         LingarrDbContext dbContext,
@@ -82,8 +82,8 @@ public class OrphanSubtitleCleanupService : IOrphanSubtitleCleanupService
                     var fileName = Path.GetFileName(file);
                     
                     // Check if this file has a Lingarr tag
-                    var hasTag = (!string.IsNullOrEmpty(subtitleTag) && fileName.Contains(subtitleTag)) ||
-                                 (!string.IsNullOrEmpty(shortTag) && fileName.Contains(shortTag));
+                    var hasTag = (!string.IsNullOrEmpty(subtitleTag) && fileName.Contains(subtitleTag, StringComparison.OrdinalIgnoreCase)) ||
+                                 (!string.IsNullOrEmpty(shortTag) && fileName.Contains(shortTag, StringComparison.OrdinalIgnoreCase));
                     
                     if (!hasTag)
                     {

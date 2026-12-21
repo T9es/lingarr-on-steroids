@@ -152,8 +152,30 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 - **New installs could stop translating.** When the first translations finished at the same moment, the
   totals for the dashboard were stored more than once, and every later translation failed. Affected
   installs work again after updating.
-- **Romanised lyrics in ending songs** may stay as they are, as those in opening songs already could.
-  An episode no longer fails because its ending song came back unchanged.
+- **Romanised lyrics** may stay as they are. An episode no longer fails because the words of a Japanese
+  song came back unchanged.
+- **Your own subtitles are never overwritten.** With file tagging off, a translation could replace a
+  subtitle file you made yourself. It now gets its own name beside yours.
+- **Leave the language out of file names** no longer translates the same item again on every run. With
+  several target languages the language stays in the name, because the files would replace each other.
+- **Embedding into the video:** signs and dialogue no longer replace each other, a signs track is never
+  the default, the quality check runs before the video is changed, and a video Lingarr already
+  embedded into is not translated again when "skip if already inside" is off.
+- **Adding the subtitle into an uploaded video** keeps the existing tracks and their styling, works
+  with image-based tracks, and says so when it fails.
+- **Styling in SRT files:** italics, bold and underline are kept unless you choose to remove them.
+- **ASS only** no longer leaves finished items on To translate.
+- **Fix overlapping lines** and the **credit line** also apply to the SRT copy of an ASS translation,
+  and two lines that start together are no longer cut to nothing.
+- **Maintenance tasks** follow their switch and schedule at once instead of after a restart. Tasks that
+  need automatic translation say so, and a task that is off no longer offers **Run**.
+- **Skip if a captioned one exists** skips only the language that has it, not every target language.
+- **Excluded media** is left alone by the nightly retry.
+- **Translation delays** can be cleared again, and an empty field no longer shows 172800 hours.
+- **API retries set to 0** means one attempt instead of none.
+- **Old translations** with a tag in capital letters are cleaned up after an upgrade, as are WebVTT files.
+- **Folder sources** translate an item again when its source changed or another format is needed.
+- **NanoGPT weekly allowance** counts the last seven days instead of today.
 - A failed attempt to add a subtitle into a video no longer leaves a full-size copy behind.
 - **Token limits were ignored for batch translation.** The limit was only checked for one-line
   translations, so with batch translation on, a Gemini, OpenAI, Anthropic, DeepSeek or

@@ -173,13 +173,13 @@ public class MediaStateService : IMediaStateService
             try
             {
                 var allSubs = await _subtitleService.GetAllSubtitles(media.Path);
-                var knownGeneratedPaths = await GetKnownGeneratedSubtitlePathsAsync(media.Id, mediaType);
+                var knownGeneratedLanguages = await GetKnownGeneratedLanguagesAsync(media.Id, mediaType);
                 knownForcedDialogueGeneratedPaths =
                     await GetKnownForcedDialogueGeneratedSubtitlePathsAsync(media.Id, mediaType);
                 externalSubtitles = MediaSubtitleMatcher.FilterMatchingSubtitles(
                     media.FileName,
                     allSubs,
-                    knownGeneratedPaths);
+                    knownGeneratedLanguages);
             }
             catch (Exception ex)
             {
@@ -218,7 +218,7 @@ public class MediaStateService : IMediaStateService
         // Resolve target format requirements before source check
         // so we can short-circuit if targets are already satisfied
         var formatSourceLanguages = isAutoMode ? [] : sourceLanguages;
-        var requiredOutputFormats = subtitleOutputMode == SubtitleOutputMode.MatchSource
+        var requiredOutputFormats = subtitleOutputMode is SubtitleOutputMode.MatchSource or SubtitleOutputMode.AssOnly
             ? SubtitleOutputModeHelper.GetRequiredOutputFormats(
                 externalSource != null
                     ? ResolveSubtitleFormat(externalSource.Subtitle)
@@ -232,16 +232,18 @@ public class MediaStateService : IMediaStateService
                 subtitleOutputMode,
                 sourceRuntimeSeconds);
 
+        var embeddedTargetCandidates = EmbeddedTargetSubtitleHelper.SelectTargetCandidates(
+            embeddedSubtitles,
+            skipWhenTargetEmbedded);
         var existingTargetFormats = BuildExistingTargetFormats(
             externalSubtitles,
-            embeddedSubtitles,
+            embeddedTargetCandidates,
             targetLanguages,
-            skipWhenTargetEmbedded,
             targetDialogueFloor,
             knownForcedDialogueGeneratedPaths);
-        var embeddedSatisfiedTargetLanguages = skipWhenTargetEmbedded
-            ? EmbeddedTargetSubtitleHelper.GetSatisfiedTargetLanguages(embeddedSubtitles, targetLanguages)
-            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var embeddedSatisfiedTargetLanguages = EmbeddedTargetSubtitleHelper.GetSatisfiedTargetLanguages(
+            embeddedTargetCandidates,
+            targetLanguages);
 
         var missingTargets = targetLanguages
             .Where(targetLanguage => !EmbeddedTargetSubtitleHelper.IsSatisfiedTargetLanguage(
@@ -635,7 +637,6 @@ public class MediaStateService : IMediaStateService
         IReadOnlyCollection<Subtitles> externalSubtitles,
         IReadOnlyCollection<EmbeddedSubtitle> embeddedSubtitles,
         IReadOnlyCollection<string> targetLanguages,
-        bool includeEmbeddedTargets,
         int minimumTargetDialogueEntries,
         IReadOnlySet<string>? knownGeneratedPrimaryTargetPaths = null)
     {
@@ -670,11 +671,6 @@ public class MediaStateService : IMediaStateService
             formats.Add(normalizedFormat);
         }
 
-        if (!includeEmbeddedTargets)
-        {
-            return existingTargetFormats;
-        }
-
         foreach (var embedded in embeddedSubtitles)
         {
             if (!embedded.IsTextBased || SubtitleLanguageHelper.GetEffectiveLanguage(embedded) == null)
@@ -689,8 +685,7 @@ public class MediaStateService : IMediaStateService
                     continue;
                 }
 
-                var isLingarrGeneratedTarget = IsLingarrGeneratedEmbeddedTarget(embedded);
-                if (!isLingarrGeneratedTarget &&
+                if (!LingarrTrackName.IsLingarrTrack(embedded.Title) &&
                     SubtitleLanguageHelper.ScoreSubtitleCandidate(embedded, targetLanguage) < 30)
                 {
                     break;
@@ -716,11 +711,6 @@ public class MediaStateService : IMediaStateService
         return existingTargetFormats;
     }
 
-    private static bool IsLingarrGeneratedEmbeddedTarget(EmbeddedSubtitle embedded)
-    {
-        return embedded.Title?.Contains("(Lingarr)", StringComparison.OrdinalIgnoreCase) == true;
-    }
-
     private static bool ShouldSkipAsMainTarget(
         Subtitles subtitle,
         int minimumTargetDialogueEntries,
@@ -739,7 +729,7 @@ public class MediaStateService : IMediaStateService
                    MediaSubtitleMatcher.NormalizePath(subtitle.Path)) == true;
     }
 
-    private async Task<HashSet<string>> GetKnownGeneratedSubtitlePathsAsync(
+    private async Task<Dictionary<string, string>> GetKnownGeneratedLanguagesAsync(
         int mediaId,
         MediaType mediaType)
     {
@@ -751,7 +741,7 @@ public class MediaStateService : IMediaStateService
             .Where(request => request.GeneratedSubtitlePaths != null && request.GeneratedSubtitlePaths != string.Empty)
             .ToListAsync();
 
-        return MediaSubtitleMatcher.ExtractGeneratedPaths(requests);
+        return MediaSubtitleMatcher.ExtractGeneratedLanguages(requests);
     }
 
     private async Task<HashSet<string>> GetKnownForcedDialogueGeneratedSubtitlePathsAsync(

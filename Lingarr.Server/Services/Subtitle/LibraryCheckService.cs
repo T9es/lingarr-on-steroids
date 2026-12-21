@@ -222,15 +222,13 @@ public class LibraryCheckService : ILibraryCheckService
         var external = MediaSubtitleMatcher.FilterMatchingSubtitles(
             media.FileName,
             await _subtitleService.GetAllSubtitles(media.Path),
-            await MediaSubtitleProcessor.GetKnownGeneratedSubtitlePathsAsync(_dbContext, media.Id, type));
+            await MediaSubtitleProcessor.GetKnownGeneratedLanguagesAsync(_dbContext, media.Id, type));
         var forcedDialogueOutputs =
             await MediaSubtitleProcessor.GetKnownForcedDialogueGeneratedSubtitlePathsAsync(
                 _dbContext, media.Id, type);
         // Tracks Lingarr muxed in itself always count; other tracks only if the setting says so.
         var inContainer = EmbeddedTargetSubtitleHelper.GetSatisfiedTargetLanguages(
-            options.SkipWhenTargetEmbedded
-                ? embedded
-                : embedded.Where(track => track.Title?.Contains("(Lingarr)") == true).ToList(),
+            EmbeddedTargetSubtitleHelper.SelectTargetCandidates(embedded, options.SkipWhenTargetEmbedded),
             options.TargetLanguages);
 
         var targets = options.TargetLanguages

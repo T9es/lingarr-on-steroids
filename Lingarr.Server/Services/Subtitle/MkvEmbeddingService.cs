@@ -393,7 +393,7 @@ public class MkvEmbeddingService : IMkvEmbeddingService
             args.Add($"0:{trackName}");
         }
 
-        if (isAss)
+        if (isAss || LingarrTrackName.IsSupplemental(trackName))
         {
             args.Add("--default-track-flag");
             args.Add("0:no");
@@ -435,7 +435,7 @@ public class MkvEmbeddingService : IMkvEmbeddingService
                 args.Add($"0:{subtitle.TrackName}");
             }
 
-            if (extension is ".ass" or ".ssa")
+            if (extension is ".ass" or ".ssa" || LingarrTrackName.IsSupplemental(subtitle.TrackName))
             {
                 args.Add("--default-track-flag");
                 args.Add("0:no");
@@ -464,7 +464,9 @@ public class MkvEmbeddingService : IMkvEmbeddingService
         var ids = new List<int>();
         foreach (var track in ParseSubtitleTracks(identifyJson))
         {
-            if (!IsLingarrOwnedTrack(track) ||
+            if (!LingarrTrackName.IsLingarrTrack(track.Title) ||
+                LingarrTrackName.GetSupplementalCaption(track.Title) !=
+                LingarrTrackName.GetSupplementalCaption(trackName) ||
                 !TrackLanguageMatches(track, targetLanguage) ||
                 !string.Equals(MapMkvSubtitleFormat(track), normalizedFormat, StringComparison.OrdinalIgnoreCase))
             {
@@ -527,16 +529,6 @@ public class MkvEmbeddingService : IMkvEmbeddingService
         }
 
         return tracks;
-    }
-
-    private static bool IsLingarrOwnedTrack(MkvSubtitleTrack track)
-    {
-        return ContainsLingarrMarker(track.Title);
-    }
-
-    private static bool ContainsLingarrMarker(string? value)
-    {
-        return value?.Contains("(Lingarr)", StringComparison.OrdinalIgnoreCase) == true;
     }
 
     private static bool TrackLanguageMatches(MkvSubtitleTrack track, string targetLanguage)

@@ -85,11 +85,11 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
             return false;
         }
         var allSubtitles = await _subtitleService.GetAllSubtitles(media.Path);
-        var knownGeneratedPaths = await GetKnownGeneratedSubtitlePathsAsync(_dbContext, media.Id, mediaType);
+        var knownGeneratedLanguages = await GetKnownGeneratedLanguagesAsync(_dbContext, media.Id, mediaType);
         var matchingSubtitles = MediaSubtitleMatcher.FilterMatchingSubtitles(
             media.FileName,
             allSubtitles,
-            knownGeneratedPaths);
+            knownGeneratedLanguages);
 
         if (!matchingSubtitles.Any())
         {
@@ -148,6 +148,8 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
         string? tempSourcePath = null;
         try
         {
+            await EnsureEmbeddedTracksAreKnownAsync(_media, _mediaType, subtitles);
+
             ResolvedExternalSourceSubtitle? resolvedExternalSource;
             if (isAutoMode)
             {
@@ -607,7 +609,7 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
         var matchingSubtitles = MediaSubtitleMatcher.FilterMatchingSubtitles(
             media.FileName,
             allSubtitles,
-            await GetKnownGeneratedSubtitlePathsAsync(_dbContext, media.Id, mediaType));
+            await GetKnownGeneratedLanguagesAsync(_dbContext, media.Id, mediaType));
 
         _logger.LogDebug(
             "ProcessMediaForceAsync for {FileName}: Found {AllCount} subtitles in directory, {MatchCount} matching media file",
@@ -723,6 +725,8 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
         }
 
         var targetDialogueFloor = await ResolveTargetDialogueFloorAsync(media, subtitles, targetLanguages);
+
+        await EnsureEmbeddedTracksAreKnownAsync(media, mediaType, subtitles);
 
         ResolvedExternalSourceSubtitle? resolvedExternalSource;
         if (isAutoMode)
@@ -862,16 +866,14 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
                         .Distinct()
                         .ToList();
 
-                    if (targetLanguagesWithCaptions.Any())
+                    if (targetLanguagesWithCaptions.Count > 0)
                     {
                         _logger.LogInformation(
                             "Translation skipped because captions exist for target languages: |Green|{CaptionLanguages}|/Green|",
                             string.Join(", ", targetLanguagesWithCaptions));
-                        if (!foundCorruption)
-                        {
-                            await UpdateHash();
-                        }
-                        return 0;
+                        languagesToTranslate = languagesToTranslate
+                            .Except(targetLanguagesWithCaptions, StringComparer.OrdinalIgnoreCase)
+                            .ToList();
                     }
                 }
 
@@ -1437,13 +1439,13 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
 
         // Get external subtitles to check which target languages already exist and validate them
         var allExternalSubtitles = await _subtitleService.GetAllSubtitles(media.Path!);
-        var knownGeneratedPaths = await GetKnownGeneratedSubtitlePathsAsync(_dbContext, media.Id, mediaType);
+        var knownGeneratedLanguages = await GetKnownGeneratedLanguagesAsync(_dbContext, media.Id, mediaType);
         var knownForcedDialogueGeneratedPaths =
             await GetKnownForcedDialogueGeneratedSubtitlePathsAsync(_dbContext, media.Id, mediaType);
         var matchingExternalSubtitles = MediaSubtitleMatcher.FilterMatchingSubtitles(
             media.FileName,
             allExternalSubtitles,
-            knownGeneratedPaths);
+            knownGeneratedLanguages);
         var targetDialogueFloor = await ResolveTargetDialogueFloorAsync(
             media,
             matchingExternalSubtitles,
@@ -1462,9 +1464,12 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
         var qualifyingEmbeddedTargets = new List<Subtitles>();
         var embeddedSatisfiedTargetLanguages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         
-        if (skipWhenTargetEmbedded.Equals("true", StringComparison.OrdinalIgnoreCase) && !forceTranslation)
+        if (!forceTranslation)
         {
-            foreach (var subtitle in readableEmbeddedSubs.Where(subtitle => subtitle.IsTextBased))
+            var targetCandidates = EmbeddedTargetSubtitleHelper.SelectTargetCandidates(
+                readableEmbeddedSubs,
+                skipWhenTargetEmbedded.Equals("true", StringComparison.OrdinalIgnoreCase));
+            foreach (var subtitle in targetCandidates.Where(subtitle => subtitle.IsTextBased))
             {
                 if (SubtitleLanguageHelper.GetEffectiveLanguage(subtitle) == null)
                 {
@@ -1975,6 +1980,26 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
     /// Probes and retrieves embedded subtitles for the currently processing media.
     /// Ensures the database is synced with the file's current state.
     /// </summary>
+    /// <summary>
+    /// Records the tracks of a video that has subtitle files beside it but was never probed. Without
+    /// them, an incomplete file has no complete track to lose to.
+    /// </summary>
+    private async Task EnsureEmbeddedTracksAreKnownAsync(
+        IMedia media,
+        MediaType mediaType,
+        IReadOnlyCollection<Subtitles> externalSubtitles)
+    {
+        if (externalSubtitles.Count == 0 ||
+            await _dbContext.EmbeddedSubtitles.AnyAsync(track => mediaType == MediaType.Movie
+                ? track.MovieId == media.Id
+                : track.EpisodeId == media.Id))
+        {
+            return;
+        }
+
+        await ProbeEmbeddedSubtitlesForCurrentMedia();
+    }
+
     private async Task<List<EmbeddedSubtitle>?> ProbeEmbeddedSubtitlesForCurrentMedia()
     {
         if (_media == null) return null;
@@ -2023,15 +2048,14 @@ public class MediaSubtitleProcessor : IMediaSubtitleProcessor
 
         var skipWhenTargetEmbedded =
             await _settingService.GetSetting(SettingKeys.SubtitleValidation.SkipWhenTargetEmbedded) ?? "true";
-        if (!skipWhenTargetEmbedded.Equals("true", StringComparison.OrdinalIgnoreCase))
-        {
-            return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        }
-
         var embeddedSubtitles = probedEmbeddedSubtitles ?? await ProbeEmbeddedSubtitlesForCurrentMedia();
         return embeddedSubtitles == null
             ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            : EmbeddedTargetSubtitleHelper.GetSatisfiedTargetLanguages(embeddedSubtitles, targetLanguages);
+            : EmbeddedTargetSubtitleHelper.GetSatisfiedTargetLanguages(
+                EmbeddedTargetSubtitleHelper.SelectTargetCandidates(
+                    embeddedSubtitles,
+                    skipWhenTargetEmbedded.Equals("true", StringComparison.OrdinalIgnoreCase)),
+                targetLanguages);
     }
 
     private async Task<bool> IsCorruptExternalSourceAsync(Subtitles subtitle)
@@ -2110,7 +2134,7 @@ query = isSupplemental
         return await query.AnyAsync();
     }
 
-    internal static async Task<HashSet<string>> GetKnownGeneratedSubtitlePathsAsync(
+    internal static async Task<Dictionary<string, string>> GetKnownGeneratedLanguagesAsync(
         LingarrDbContext dbContext,
         int mediaId,
         MediaType mediaType)
@@ -2123,7 +2147,7 @@ query = isSupplemental
             .Where(request => request.GeneratedSubtitlePaths != null && request.GeneratedSubtitlePaths != string.Empty)
             .ToListAsync();
 
-        return MediaSubtitleMatcher.ExtractGeneratedPaths(requests);
+        return MediaSubtitleMatcher.ExtractGeneratedLanguages(requests);
     }
 
     internal static async Task<HashSet<string>> GetKnownForcedDialogueGeneratedSubtitlePathsAsync(

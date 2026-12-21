@@ -342,6 +342,16 @@ public class SubtitleService : ISubtitleService
         return string.Join(".", parts) + extension;
     }
 
+    /// <summary>
+    /// The end time that leaves a gap before the next line. Two lines that start together cannot be
+    /// separated, so the first keeps its end instead of ending before it starts.
+    /// </summary>
+    private static int EndBefore(SubtitleItem current, SubtitleItem next, int gap)
+    {
+        var endTime = next.StartTime - gap;
+        return endTime > current.StartTime ? endTime : current.EndTime;
+    }
+
     /// <inheritdoc />
     public List<SubtitleItem> FixOverlappingSubtitles(List<SubtitleItem> subtitles)
     {
@@ -408,7 +418,7 @@ public class SubtitleService : ISubtitleService
             switch (remainingNeeded)
             {
                 case > 0 when overlapTime > 0:
-                    current.EndTime = next.StartTime - buffer;
+                    current.EndTime = EndBefore(current, next, buffer);
                     Console.WriteLine(
                         $"Couldn't reach optimal duration for subtitle #{current.Position} due to timing constraints");
                     break;
@@ -420,7 +430,7 @@ public class SubtitleService : ISubtitleService
                 {
                     if (overlapTime > 0)
                     {
-                        current.EndTime = next.StartTime - buffer;
+                        current.EndTime = EndBefore(current, next, buffer);
                     }
                     else if (optimalTimeNeeded > 0)
                     {
@@ -454,7 +464,7 @@ public class SubtitleService : ISubtitleService
 
                 if (first.EndTime + buffer > second.StartTime)
                 {
-                    first.EndTime = second.StartTime - buffer;
+                    first.EndTime = EndBefore(first, second, buffer);
                     fixCount++;
                     Console.WriteLine(
                         $"Adjusted first subtitle #{first.Position} to avoid overlap with #{second.Position}");

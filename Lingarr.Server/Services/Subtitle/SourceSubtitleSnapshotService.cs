@@ -398,6 +398,12 @@ public class SourceSubtitleSnapshotService : ISourceSubtitleSnapshotService
         IMedia media,
         CancellationToken cancellationToken)
     {
+        // Folder items have their own ids, which would match the tracks of an unrelated episode.
+        if (media is not (Movie or Episode))
+        {
+            return [];
+        }
+
         var isMovie = media is Movie;
         var embedded = await _dbContext.EmbeddedSubtitles
             .AsNoTracking()
@@ -794,7 +800,7 @@ public class SourceSubtitleSnapshotService : ISourceSubtitleSnapshotService
             return MediaSubtitleMatcher.FilterMatchingSubtitles(
                 media.FileName,
                 allSubtitles,
-                await GetKnownGeneratedSubtitlePathsAsync(media.Id, ResolveMediaType(media), cancellationToken));
+                await GetKnownGeneratedLanguagesAsync(media.Id, ResolveMediaType(media), cancellationToken));
         }
         catch (Exception ex)
         {
@@ -808,7 +814,7 @@ public class SourceSubtitleSnapshotService : ISourceSubtitleSnapshotService
         return media is Movie ? MediaType.Movie : MediaType.Episode;
     }
 
-    private async Task<HashSet<string>> GetKnownGeneratedSubtitlePathsAsync(
+    private async Task<Dictionary<string, string>> GetKnownGeneratedLanguagesAsync(
         int mediaId,
         MediaType mediaType,
         CancellationToken cancellationToken)
@@ -821,7 +827,7 @@ public class SourceSubtitleSnapshotService : ISourceSubtitleSnapshotService
             .Where(request => request.GeneratedSubtitlePaths != null && request.GeneratedSubtitlePaths != string.Empty)
             .ToListAsync(cancellationToken);
 
-        return MediaSubtitleMatcher.ExtractGeneratedPaths(requests);
+        return MediaSubtitleMatcher.ExtractGeneratedLanguages(requests);
     }
 
     private async Task<HashSet<string>> GetKnownAutoSourceGeneratedSubtitlePathsAsync(
