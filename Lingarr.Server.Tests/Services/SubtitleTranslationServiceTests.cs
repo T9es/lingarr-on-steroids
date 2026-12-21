@@ -3301,10 +3301,12 @@ public class SubtitleTranslationServiceTests
     }
 
     [Theory]
-    [InlineData("EndingJP", true)]
-    [InlineData("Default", false)]
+    [InlineData("EndingJP", "The morning star is shining", true)]
+    [InlineData("Default", "The morning star is shining", false)]
+    [InlineData("Default", "hoshi wo mitsumete aruku yo", true)]
     public async Task TranslateSubtitlesBatch_WhenLinesComeBackUnchanged_AcceptsThemOnlyFromASong(
         string style,
+        string line,
         bool accepted)
     {
         var translationServiceMock = new Mock<ITranslationService>();
@@ -3327,7 +3329,7 @@ public class SubtitleTranslationServiceTests
         var subtitles = Enumerable.Range(1, 4)
             .Select(position =>
             {
-                var item = Item(position, $"hoshi wo mitsumete aruku yo {position}");
+                var item = Item(position, $"{line} {position}");
                 item.SsaDialogue = new SsaDialogue { Style = style };
                 return item;
             })
