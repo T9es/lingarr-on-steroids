@@ -132,7 +132,7 @@ import SettingIcon from '@/components/icons/SettingIcon.vue'
 import TimesIcon from '@/components/icons/TimesIcon.vue'
 import BadgeComponent from '@/components/common/BadgeComponent.vue'
 import LanguageIcon from '@/components/icons/LanguageIcon.vue'
-import TestIcon from '@/components/icons/TestIcon.vue'
+import UploadIcon from '@/components/icons/UploadIcon.vue'
 import GithubIcon from '@/components/icons/GithubIcon.vue'
 import QuestionMarkCircleIcon from '@/components/icons/QuestionMarkCircleIcon.vue'
 import CaretRightIcon from '@/components/icons/CaretRightIcon.vue'
@@ -176,9 +176,9 @@ const menuItems = computed<MenuItem[]>(() => [
         children: []
     },
     {
-        label: translate('navigation.translationTest'),
-        icon: TestIcon,
-        route: 'translation-test',
+        label: translate('navigation.upload'),
+        icon: UploadIcon,
+        route: 'upload',
         children: []
     },
     {
@@ -190,8 +190,6 @@ const menuItems = computed<MenuItem[]>(() => [
             'services-settings',
             'subtitle-settings',
             'integrity-settings',
-            'custom-sources-settings',
-            'upload-workspace-settings',
             'tasks-settings',
             'logs-settings'
         ]

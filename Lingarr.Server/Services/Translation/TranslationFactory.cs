@@ -64,84 +64,77 @@ public class TranslationFactory : ITranslationServiceFactory
                 _serviceProvider.GetRequiredService<ILogger<DeepLService>>()
             ),
 
-            "openai" => new OpenAiService(
+            "openai" => Metered("openai", new OpenAiService(
                 _serviceProvider.GetRequiredService<ISettingService>(),
                 _serviceProvider.GetRequiredService<ILogger<OpenAiService>>(),
                 _serviceProvider.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(OpenAiService)),
                 _serviceProvider.GetService<IDashboardService>(),
-                _tokenUsageService,
                 _serviceProvider.GetService<ITranslationPromptAugmenter>()
-            ),
+            )),
 
-            "anthropic" => new AnthropicService(
+            "anthropic" => Metered("anthropic", new AnthropicService(
                 _serviceProvider.GetRequiredService<ISettingService>(),
                 _serviceProvider.GetRequiredService<HttpClient>(),
                 _serviceProvider.GetRequiredService<ILogger<AnthropicService>>(),
                 _serviceProvider.GetService<IDashboardService>(),
-                _tokenUsageService,
                 _serviceProvider.GetService<ITranslationPromptAugmenter>()
-            ),
+            )),
 
-            "localai" => new LocalAiService(
+            "localai" => Metered("localai", new LocalAiService(
                 _serviceProvider.GetRequiredService<ISettingService>(),
                 _serviceProvider.GetRequiredService<HttpClient>(),
                 _serviceProvider.GetRequiredService<ILogger<LocalAiService>>(),
                 _serviceProvider.GetService<IDashboardService>(),
-                _tokenUsageService,
                 _serviceProvider.GetService<ITranslationPromptAugmenter>()
-            ),
+            )),
 
-            "deepseek" => new DeepSeekService(
+            "deepseek" => Metered("deepseek", new DeepSeekService(
                 _serviceProvider.GetRequiredService<ISettingService>(),
                 _serviceProvider.GetRequiredService<ILogger<DeepSeekService>>(),
                 _serviceProvider.GetRequiredService<IHttpClientFactory>(),
                 _serviceProvider.GetService<IDashboardService>(),
-                _tokenUsageService,
                 _serviceProvider.GetService<ITranslationPromptAugmenter>()
-            ),
+            )),
 
-            "gemini" => new GoogleGeminiService(
+            "gemini" => Metered("gemini", new GoogleGeminiService(
                 _serviceProvider.GetRequiredService<ISettingService>(),
                 _serviceProvider.GetRequiredService<HttpClient>(),
                 _serviceProvider.GetRequiredService<ILogger<GoogleGeminiService>>(),
                 _serviceProvider.GetService<IDashboardService>(),
-                _tokenUsageService,
                 _serviceProvider.GetService<ITranslationPromptAugmenter>()
-            ),
+            )),
 
-            "chutes" => new ChutesAiService(
+            "chutes" => Metered("chutes", new ChutesAiService(
                 _serviceProvider.GetRequiredService<ISettingService>(),
                 _serviceProvider.GetRequiredService<ILogger<ChutesAiService>>(),
                 _serviceProvider.GetRequiredService<IChutesUsageService>(),
                 _serviceProvider.GetRequiredService<IHttpClientFactory>(),
                 _serviceProvider.GetService<IDashboardService>(),
-                _tokenUsageService,
                 _serviceProvider.GetService<ITranslationPromptAugmenter>()
-            ),
+            )),
 
-            "nanogpt" => new NanoGptService(
+            "nanogpt" => Metered("nanogpt", new NanoGptService(
                 _serviceProvider.GetRequiredService<ISettingService>(),
                 _serviceProvider.GetRequiredService<ILogger<NanoGptService>>(),
                 _serviceProvider.GetRequiredService<INanoGptUsageService>(),
                 _serviceProvider.GetRequiredService<IHttpClientFactory>(),
                 _serviceProvider.GetRequiredService<IMemoryCache>(),
                 _serviceProvider.GetService<IDashboardService>(),
-                _tokenUsageService,
                 _serviceProvider.GetService<ITranslationPromptAugmenter>()
-            ),
-
-            "crofai" => new CrofAiService(
-                _serviceProvider.GetRequiredService<ISettingService>(),
-                _serviceProvider.GetRequiredService<ILogger<CrofAiService>>(),
-                _serviceProvider.GetRequiredService<ICrofAiUsageService>(),
-                _serviceProvider.GetRequiredService<IHttpClientFactory>(),
-                _serviceProvider.GetService<IDashboardService>(),
-                _tokenUsageService,
-                _serviceProvider.GetService<ITranslationPromptAugmenter>(),
-                _serviceProvider.GetService<IProviderCircuitBreaker>()
-            ),
+            )),
 
             _ => throw new ArgumentException("Unsupported translation service type", nameof(serviceType))
         };
+    }
+
+    /// <summary>
+    /// Puts a token-metered provider behind its daily token limit, so a request, single or batched,
+    /// can never reach the provider once the limit is used up.
+    /// </summary>
+    private ITranslationService Metered(string serviceName, ITranslationService provider)
+    {
+        return _tokenUsageService is null
+            ? provider
+            : TokenLimitedTranslationService.Wrap(serviceName, provider, _tokenUsageService);
     }
 }

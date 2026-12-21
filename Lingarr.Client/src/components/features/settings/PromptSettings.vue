@@ -1,25 +1,24 @@
 ﻿<template>
-    <CardComponent :title="translate('settings.prompt.title')">
-        <template #description>
-            {{ translate('settings.prompt.description') }}
-        </template>
-        <template #content>
-            <div class="flex flex-col space-y-4">
-                <SaveNotification ref="saveNotification" />
-                <div class="flex flex-col space-x-2">
-                    <span class="font-semibold">
-                        {{ translate('settings.prompt.promptTitle') }}
-                    </span>
-                    {{ translate('settings.prompt.promptDescription') }}
-                </div>
-                <AiSystemPrompt @save="saveNotification?.show()" />
+    <div class="space-y-6">
+        <SaveNotification ref="saveNotification" />
 
-                <div v-if="useBatchTranslation == 'false'">
-                    <div class="flex flex-col space-x-2">
-                        <span class="font-semibold">
-                            {{ translate('settings.prompt.contextPromptToggle') }}
-                        </span>
-                    </div>
+        <section class="space-y-3">
+            <div>
+                <h3 class="text-primary-content text-sm font-semibold">
+                    {{ translate('settings.prompt.promptTitle') }}
+                </h3>
+                <p class="text-secondary-content mt-0.5 text-xs">
+                    {{ translate('settings.prompt.promptDescription') }}
+                </p>
+            </div>
+            <AiSystemPrompt @save="saveNotification?.show()" />
+        </section>
+
+        <section class="border-field space-y-4 border-t pt-6">
+            <template v-if="useBatchTranslation == 'false'">
+                <SettingRow
+                    :label="translate('settings.prompt.contextPromptToggle').replace(/:$/, '')"
+                    :hint="translate('settings.prompt.contextPromptDescription')">
                     <ToggleButton v-model="aiContextPromptEnabled">
                         <span class="text-primary-content text-sm font-medium">
                             {{
@@ -29,40 +28,37 @@
                             }}
                         </span>
                     </ToggleButton>
-                    <div v-if="aiContextPromptEnabled == 'true'" class="flex flex-col space-x-2">
-                        <span class="font-semibold">
-                            {{ translate('settings.prompt.contextPromptTitle') }}
-                        </span>
-                        {{ translate('settings.prompt.contextPromptDescription') }}
-                    </div>
-                    <AiContextPrompt
-                        v-if="aiContextPromptEnabled == 'true'"
-                        @save="saveNotification?.show()" />
+                </SettingRow>
 
-                    <InputComponent
-                        v-if="aiContextPromptEnabled == 'true'"
-                        v-model="contextBefore"
-                        type="number"
-                        validation-type="number"
-                        :label="translate('settings.prompt.contextBefore')"
-                        @update:validation="(val) => (isValid.contextBefore = val)" />
-                    <InputComponent
-                        v-if="aiContextPromptEnabled == 'true'"
-                        v-model="contextAfter"
-                        type="number"
-                        validation-type="number"
-                        :label="translate('settings.prompt.contextAfter')"
-                        @update:validation="(val) => (isValid.contextAfter = val)" />
-                </div>
-                <div v-else>
-                    <div class="mb-2 flex flex-col space-x-2">
-                        <span class="font-semibold">
-                            {{ translate('settings.prompt.batchContextToggle') }}
-                        </span>
-                        <span class="text-sm">
-                            {{ translate('settings.prompt.batchContextDescription') }}
-                        </span>
+                <div v-if="aiContextPromptEnabled == 'true'" class="space-y-4">
+                    <div class="space-y-2">
+                        <h4 class="text-primary-content text-sm font-semibold">
+                            {{ translate('settings.prompt.contextPromptTitle') }}
+                        </h4>
+                        <AiContextPrompt @save="saveNotification?.show()" />
                     </div>
+
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <InputComponent
+                            v-model="contextBefore"
+                            type="number"
+                            validation-type="number"
+                            :label="translate('settings.prompt.contextBefore')"
+                            @update:validation="(val) => (isValid.contextBefore = val)" />
+                        <InputComponent
+                            v-model="contextAfter"
+                            type="number"
+                            validation-type="number"
+                            :label="translate('settings.prompt.contextAfter')"
+                            @update:validation="(val) => (isValid.contextAfter = val)" />
+                    </div>
+                </div>
+            </template>
+
+            <template v-else>
+                <SettingRow
+                    :label="translate('settings.prompt.batchContextToggle')"
+                    :hint="translate('settings.prompt.batchContextDescription')">
                     <ToggleButton v-model="batchContextEnabled">
                         <span class="text-primary-content text-sm font-medium">
                             {{
@@ -72,36 +68,42 @@
                             }}
                         </span>
                     </ToggleButton>
-                    <div v-if="batchContextEnabled == 'true'" class="mt-4 flex flex-col space-y-2">
-                        <InputComponent
-                            v-model="batchContextBefore"
-                            type="number"
-                            validation-type="number"
-                            :label="translate('settings.prompt.batchContextBefore')"
-                            @update:validation="(val) => (isValid.batchContextBefore = val)" />
-                        <InputComponent
-                            v-model="batchContextAfter"
-                            type="number"
-                            validation-type="number"
-                            :label="translate('settings.prompt.batchContextAfter')"
-                            @update:validation="(val) => (isValid.batchContextAfter = val)" />
-                    </div>
+                </SettingRow>
+
+                <div
+                    v-if="batchContextEnabled == 'true'"
+                    class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <InputComponent
+                        v-model="batchContextBefore"
+                        type="number"
+                        validation-type="number"
+                        :label="translate('settings.prompt.batchContextBefore')"
+                        @update:validation="(val) => (isValid.batchContextBefore = val)" />
+                    <InputComponent
+                        v-model="batchContextAfter"
+                        type="number"
+                        validation-type="number"
+                        :label="translate('settings.prompt.batchContextAfter')"
+                        @update:validation="(val) => (isValid.batchContextAfter = val)" />
                 </div>
-            </div>
-        </template>
-    </CardComponent>
+            </template>
+        </section>
+    </div>
 </template>
+
 <script setup lang="ts">
 import { computed, ref, reactive } from 'vue'
+import { useI18n } from '@/plugins/i18n'
 import { useSettingStore } from '@/store/setting'
 import { SETTINGS } from '@/ts'
-import CardComponent from '@/components/common/CardComponent.vue'
 import AiSystemPrompt from '@/components/features/settings/services/AiSystemPrompt.vue'
 import AiContextPrompt from '@/components/features/settings/services/AiContextPrompt.vue'
 import SaveNotification from '@/components/common/SaveNotification.vue'
+import SettingRow from '@/components/common/SettingRow.vue'
 import ToggleButton from '@/components/common/ToggleButton.vue'
 import InputComponent from '@/components/common/InputComponent.vue'
 
+const { translate } = useI18n()
 const settingsStore = useSettingStore()
 const saveNotification = ref<InstanceType<typeof SaveNotification> | null>(null)
 const isValid = reactive({

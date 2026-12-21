@@ -23,7 +23,9 @@
   <a href="Readme.zh.md">Chinese</a>
 </p>
 
----
+<p align="center">
+  <img src="docs/assets/dashboard.jpg" alt="Lingarr dashboard">
+</p>
 
 ## What is Lingarr?
 
@@ -31,30 +33,12 @@ Lingarr on Steroids is a self-hosted subtitle translation service for people who
 
 This project is a fork of [Lingarr](https://github.com/lingarr-translate/lingarr) focused on the parts that matter once a library becomes large: reliable queues, multiple Radarr/Sonarr instances, subtitle repair, quality review, and operational visibility.
 
-## See it in action
+## Screenshots
 
-These screenshots come from a local Lingarr instance and show public-safe product surfaces. Integration settings and screens with server details are intentionally excluded so the repository does not publish URLs or API keys. The comparison example uses a recent translated file and contains no infrastructure values or credentials.
-
-<table>
-  <tr>
-    <td colspan="2"><img src="docs/assets/dashboard.jpg" alt="Lingarr dashboard with translation history and recent activity"></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><em>Dashboard overview with translation history, library totals, and recent activity</em></td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="docs/assets/translation-detail.jpg" alt="Lingarr side-by-side subtitle comparison view"></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><em>Open a recent file to compare original and translated subtitle lines</em></td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="docs/assets/tasks.jpg" alt="Lingarr task scheduler"></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><em>Per-job schedules, limits, and enable/disable controls</em></td>
-  </tr>
-</table>
+| | |
+| --- | --- |
+| ![Library](docs/assets/library.jpg) | ![Translations](docs/assets/translations.jpg) |
+| ![Services](docs/assets/services.jpg) | ![Tasks](docs/assets/tasks.jpg) |
 
 ## How it works
 
@@ -85,12 +69,23 @@ flowchart LR
 | Operations | API usage metrics, live SignalR updates, configurable Tasks, structured logs, and 11 built-in themes. |
 | Deployment | PostgreSQL-first Docker deployment with SQLite support for smaller installations, plus AMD64 and ARM64 images. |
 
-## What is new in v3.0.0?
+## What is new in v3.1.0?
+
+- **New installs work again** on both PostgreSQL and SQLite.
+- **Redesigned app:** posters, filters and side panels for Movies and TV Shows, new Translations, Upload, Help and Setup pages, and a layout that works on a phone.
+- **Better source subtitles:** Lingarr picks the best track, recognises tracks without a language label, and avoids files that are cut off.
+- **Live progress** and **daily token limits** for batch translation.
+- **Your own subtitle files are never overwritten.**
+
+See the [release notes](https://github.com/T9es/lingarr-on-steroids/releases/tag/v3.1.0) for everything that changed and what to check before upgrading.
+
+<details>
+<summary>What v3.0.0 added</summary>
 
 Version 3 is a substantial change over v2.5.0. Highlights include:
 
 - Git-aware release versioning and real dev-build versions in the UI.
-- CrofAI, NanoGPT, Chutes.ai, and LocalAI integrations with provider-specific usage and quota handling.
+- NanoGPT, Chutes.ai, and LocalAI integrations with provider-specific usage and quota handling.
 - OCR for DVD/VobSub, PGS, and other image-based subtitle tracks.
 - Provider circuit breakers and automatic recovery from provider rate limits such as HTTP 429 responses.
 - A post-translation quality gate for reviewing, editing, accepting, rejecting, requeueing, or dismissing questionable cues.
@@ -99,9 +94,11 @@ Version 3 is a substantial change over v2.5.0. Highlights include:
 - The redesigned Tasks page with per-job enable toggles and cron schedules.
 - Configurable MKV embedding, untagged-stream language detection, and request retry limits.
 - MKV embed fallback when a translated output path would exceed common filesystem limits.
-- Upload Workspace as a tab inside Translations, plus dashboard infinite scroll and an enhanced API usage widget.
+- Dedicated Upload page for standalone subtitle and video files, dashboard infinite scroll, a redesigned API usage panel, and a "Try it on a subtitle" test drawer on Services.
 
 See the [CHANGELOG](CHANGELOG.md#migration-notes-for-3x-v300) for the complete release and migration notes.
+
+</details>
 
 ## Supported services
 
@@ -113,7 +110,6 @@ See the [CHANGELOG](CHANGELOG.md#migration-notes-for-3x-v300) for the complete r
 - [DeepSeek](https://deepseek.com/)
 - [Chutes.ai](https://chutes.ai/) with quota tracking and auto-pause
 - [NanoGPT](https://nano-gpt.com/) with subscription usage, reserves, and auto-pause
-- [CrofAI](https://crof.ai/) with credits-only usage tracking and auto-pause
 - LocalAI / Ollama for self-hosted models
 
 **Cloud translation APIs**
@@ -128,6 +124,8 @@ See the [CHANGELOG](CHANGELOG.md#migration-notes-for-3x-v300) for the complete r
 ## Getting started
 
 For the full library workflow, you will typically want Docker, Radarr or Sonarr, and credentials for at least one translation provider. PostgreSQL is the recommended database; SQLite is convenient for a small single-user installation.
+
+**Network access:** These examples bind the web UI and API to the Docker host’s loopback interface. Lingarr does not authenticate web UI or API users; the Hangfire credentials only protect the job dashboard. For remote access, keep Lingarr behind an authenticated reverse proxy or VPN. A reverse proxy on a shared Docker network can reach the Lingarr service without publishing the Lingarr port.
 
 ### Docker image tags
 
@@ -157,7 +155,7 @@ services:
       - ./tv:/tv
       - ./config:/app/config
     ports:
-      - "9876:9876"
+      - "127.0.0.1:9876:9876"
     restart: unless-stopped
     depends_on:
       postgres:
@@ -197,7 +195,7 @@ services:
       - ./tv:/tv
       - ./config:/app/config
     ports:
-      - "9876:9876"
+      - "127.0.0.1:9876:9876"
     restart: unless-stopped
 ```
 
@@ -268,14 +266,16 @@ See [Settings.MD](Settings.MD) for the complete environment reference.
 
 > **From v2.x to v3.0.0:** Read the [migration notes](CHANGELOG.md#migration-notes-for-3x-v300). The Schedule page became Tasks, the onboarding wizard and job scheduling changed, and the quality-gate workflow was expanded.
 
+> **From v3.0.0 to v3.1.0:** Pull the new image; your settings and translations are kept. CrofAI is no longer available, so choose another provider first if you use it. See the [release notes](https://github.com/T9es/lingarr-on-steroids/releases/tag/v3.1.0).
+
 ## Project links
 
-- [CHANGELOG](CHANGELOG.md) — release notes and migrations
-- [Settings reference](Settings.MD) — environment variables and deployment options
-- [Contributing guide](CONTRIBUTING.md) — development workflow
-- [Security policy](SECURITY.md) — responsible disclosure
-- [GitHub issues](https://github.com/T9es/lingarr-on-steroids/issues) — bugs, features, and setup questions
-- [Discord](https://discord.gg/HkubmH2rcR) — community discussion
+- [CHANGELOG](CHANGELOG.md): release notes and migrations
+- [Settings reference](Settings.MD): environment variables and deployment options
+- [Contributing guide](CONTRIBUTING.md): development workflow
+- [Security policy](SECURITY.md): responsible disclosure
+- [GitHub issues](https://github.com/T9es/lingarr-on-steroids/issues): bugs, features, and setup questions
+- [Discord](https://discord.gg/HkubmH2rcR): community discussion
 
 ## Credits
 

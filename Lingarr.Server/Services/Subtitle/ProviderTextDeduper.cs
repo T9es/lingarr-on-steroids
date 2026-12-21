@@ -1,6 +1,9 @@
 namespace Lingarr.Server.Services.Subtitle;
 
-internal sealed record ProviderTextItem(int Position, string ProviderText);
+internal sealed record ProviderTextItem(
+    int Position,
+    string ProviderText,
+    SubtitleSemanticKind SemanticKind = SubtitleSemanticKind.Dialogue);
 
 internal sealed class ProviderTextDeduplicationResult
 {
@@ -37,11 +40,11 @@ internal static class ProviderTextDeduper
         var representatives = new List<ProviderTextItem>(items.Count);
         var representativePositionByPosition = new Dictionary<int, int>(items.Count);
         var memberPositionsByRepresentativePosition = new Dictionary<int, List<int>>();
-        var representativeByKey = new Dictionary<string, ProviderTextItem>(StringComparer.Ordinal);
+        var representativeByKey = new Dictionary<(SubtitleSemanticKind SemanticKind, string Text), ProviderTextItem>();
 
         foreach (var item in items)
         {
-            var key = Normalize(item.ProviderText);
+            var key = (item.SemanticKind, Normalize(item.ProviderText));
             if (!representativeByKey.TryGetValue(key, out var representative))
             {
                 representative = item;
@@ -69,4 +72,22 @@ internal static class ProviderTextDeduper
     {
         return SubtitleTextStructure.NormalizeProviderTranslationText(providerText).Trim();
     }
+
+    /// <summary>
+    /// Builds the set of normalized provider texts that occur at least
+    /// <see cref="RepeatedChantThreshold"/> times across a file. Repeated identical
+    /// text reads as a chant or refrain, which the provider may legitimately omit.
+    /// </summary>
+    public static IReadOnlySet<string> BuildRepeatedTexts(IEnumerable<string> providerTexts)
+    {
+        return providerTexts
+            .Select(Normalize)
+            .Where(text => text.Length > 0)
+            .GroupBy(text => text, StringComparer.Ordinal)
+            .Where(group => group.Count() >= RepeatedChantThreshold)
+            .Select(group => group.Key)
+            .ToHashSet(StringComparer.Ordinal);
+    }
+
+    private const int RepeatedChantThreshold = 3;
 }

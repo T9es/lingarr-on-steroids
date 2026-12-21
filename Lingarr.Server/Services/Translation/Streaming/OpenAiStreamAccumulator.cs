@@ -17,16 +17,22 @@ public static class OpenAiStreamAccumulator
     /// </summary>
     /// <param name="response">The HTTP response (ResponseHeadersRead must have been used).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
+    /// <param name="linesReceived">Optional. Told how many translated lines have fully arrived so far, as
+    /// they arrive, before the stream ends.</param>
     /// <returns>
     /// A tuple of (accumulatedContent, promptTokens, completionTokens, totalTokens).
     /// Token values may be null if the provider did not include usage information.
     /// </returns>
     public static async Task<(string Content, int? PromptTokens, int? CompletionTokens, int? TotalTokens)>
-        AccumulateAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+        AccumulateAsync(
+            HttpResponseMessage response,
+            CancellationToken cancellationToken,
+            IProgress<int>? linesReceived = null)
     {
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         await using var reader = new SseReader(stream);
         var contentBuilder = new StringBuilder(4096);
+        var lineCounter = new StreamedItemCounter(linesReceived ?? StreamingProgress.Current);
 
         int? promptTokens = null;
         int? completionTokens = null;
@@ -70,7 +76,9 @@ public static class OpenAiStreamAccumulator
                     delta.TryGetProperty("content", out var content) &&
                     content.ValueKind == JsonValueKind.String)
                 {
-                    contentBuilder.Append(content.GetString());
+                    var text = content.GetString();
+                    contentBuilder.Append(text);
+                    lineCounter.Append(text);
                 }
             }
         }

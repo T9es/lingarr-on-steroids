@@ -1,5 +1,10 @@
+import type { IMediaAccess } from './onboarding'
+import type { ILibraryCheckService } from './libraryCheck'
+import type { ITestTranslationService } from './testTranslation'
 import {
     DirectoryItem,
+    IBlockedMediaPage,
+    IBlockedMediaRecheckResult,
     ICustomMediaItem,
     ICustomSource,
     ICreateUploadBatchRequest,
@@ -22,16 +27,16 @@ import {
     MediaType,
     UploadProgressCallback
 } from '@/ts'
-import { ISubtitleOcrPreview } from '@/ts/media'
+import { ILibraryCounts, ISubtitleOcrPreview, LibraryFilterKey } from '@/ts/media'
 import { IPathMapping } from '@/ts/index'
 
 export interface Services {
     setting: ISettingService
     subtitle: ISubtitleService
+    blockedMedia: IBlockedMediaService
     translate: ITranslateService
     chutes: IChutesService
     nanoGpt: INanoGptService
-    crofAi: ICrofAiService
     tokenUsage: ITokenUsageService
     translationRequest: ITranslationRequestService
     version: IVersionService
@@ -44,6 +49,8 @@ export interface Services {
     statistics: IStatisticsService
     logs: ILogsService
     dashboard: IDashboardService
+    libraryCheck: ILibraryCheckService
+    testTranslation: ITestTranslationService
 }
 
 export interface IMediaService {
@@ -51,19 +58,37 @@ export interface IMediaService {
         pageNumber: number,
         searchQuery: string,
         orderBy: string,
-        ascending: boolean
+        ascending: boolean,
+        group?: LibraryFilterKey,
+        pageSize?: number
     ): Promise<T>
+    movie<T>(id: number): Promise<T>
+    movieCounts(): Promise<ILibraryCounts>
     shows<T>(
         pageNumber: number,
         searchQuery: string,
         orderBy: string,
-        ascending: boolean
+        ascending: boolean,
+        group?: LibraryFilterKey,
+        pageSize?: number
     ): Promise<T>
     show<T>(id: number): Promise<T>
+    showCounts(): Promise<ILibraryCounts>
     exclude<T>(mediaType: MediaType, id: number): Promise<T>
     threshold<T>(mediaType: MediaType, id: number, hours: string): Promise<T>
     priority<T>(mediaType: MediaType, id: number): Promise<T>
     integrityCheck<T>(mediaType: MediaType, id: number): Promise<T>
+    access(): Promise<IMediaAccess>
+}
+
+export interface IBlockedMediaService {
+    getBlockedMedia(params?: {
+        page?: number
+        pageSize?: number
+        state?: string
+        searchQuery?: string
+    }): Promise<IBlockedMediaPage>
+    recheck(mediaType: 'movie' | 'episode', mediaId: number): Promise<IBlockedMediaRecheckResult>
 }
 
 export interface ISettingService {
@@ -141,6 +166,11 @@ export interface ITranslateService {
     reconcileOutputs<T>(): Promise<T>
     getLanguages<T>(): Promise<T>
     getModels<T>(): Promise<T>
+    translateLine(
+        subtitleLine: string,
+        sourceLanguage: string,
+        targetLanguage: string
+    ): Promise<string>
 }
 
 export interface IChutesService {
@@ -151,34 +181,37 @@ export interface INanoGptService {
     getUsage<T>(forceRefresh?: boolean): Promise<T>
 }
 
-export interface ICrofAiService {
-    getUsage<T>(forceRefresh?: boolean): Promise<T>
-}
-
 export interface ITokenUsageService {
     getUsage<T>(service: string): Promise<T>
     setChutesMode(mode: 'subscription' | 'payg'): Promise<void>
     getChutesMode<T>(): Promise<T>
 }
 
+export interface RequestCallOptions {
+    signal?: AbortSignal
+    timeout?: number
+}
+
 export interface ITranslationRequestService {
-    getActiveCount<T>(): Promise<T>
-    getFailedRequests<T>(): Promise<T>
-    getInProgressRequests<T>(): Promise<T>
+    getActiveCount<T>(options?: RequestCallOptions): Promise<T>
+    getFailedRequests<T>(options?: RequestCallOptions): Promise<T>
+    getInProgressRequests<T>(options?: RequestCallOptions): Promise<T>
     overview(
         pageNumber: number,
         searchQuery: string,
         sortBy: string,
         ascending: boolean,
         pageSize?: number,
-        sectionLimit?: number
+        sectionLimit?: number,
+        options?: RequestCallOptions
     ): Promise<ITranslationRequestsOverview>
-    getRecentCompleted<T>(offset?: number, limit?: number): Promise<T>
+    getRecentCompleted<T>(offset?: number, limit?: number, options?: RequestCallOptions): Promise<T>
     requests<T>(
         pageNumber: number,
         searchQuery: string,
         sortBy: string,
-        ascending: boolean
+        ascending: boolean,
+        options?: RequestCallOptions
     ): Promise<T>
     cancel<T>(translationRequest: ITranslationRequest): Promise<T>
     remove<T>(translationRequest: ITranslationRequest): Promise<T>
@@ -187,7 +220,10 @@ export interface ITranslationRequestService {
     removeAllFailed<T>(): Promise<T>
     reenqueueQueued<T>(includeInProgress?: boolean): Promise<T>
     cancelAll<T>(includeInProgress?: boolean): Promise<T>
-    logs<T extends ITranslationRequestLog[]>(translationRequestId: number): Promise<T>
+    logs<T extends ITranslationRequestLog[]>(
+        translationRequestId: number,
+        options?: RequestCallOptions
+    ): Promise<T>
 }
 
 export interface IScheduleService {
@@ -196,6 +232,7 @@ export interface IScheduleService {
     remove<T>(jobId: string): Promise<T>
     indexShows<T>(): Promise<T>
     indexMovies<T>(): Promise<T>
+    runAutomation(): Promise<void>
 }
 
 export interface IMappingService {
@@ -254,7 +291,7 @@ export interface IUploadWorkspaceService {
         fileId: number,
         request: IUpdateUploadBatchFileRequest
     ): Promise<IUploadBatchFile>
-    startBatch<T = number>(batchId: number): Promise<T>
+    startBatch<T = number>(batchId: number, onlyUnfinished?: boolean): Promise<T>
     cancelBatch<T = boolean>(batchId: number): Promise<T>
     listArtifacts(batchId: number, fileId?: number): Promise<IUploadArtifact[]>
     downloadArtifact(artifactId: number): Promise<Blob>

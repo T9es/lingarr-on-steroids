@@ -35,6 +35,22 @@ const handleSettingUpdate = (setting: { key: keyof ISettings; value: string }) =
     settingStore.storeSetting(setting.key, setting.value)
 }
 
+const reconcileOnResume = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return
+    }
+
+    void settingHubConnection.value?.joinGroup({ group: 'SettingUpdates' })
+    void requestHubConnection.value?.joinGroup({ group: 'TranslationRequests' })
+    void translationRequestStore.getActiveCount(true)
+}
+
+const handleVisibilityChange = () => {
+    if (document.visibilityState === 'visible') {
+        reconcileOnResume()
+    }
+}
+
 onMounted(async () => {
     settingHubConnection.value = await signalR.connect('SettingUpdates', '/signalr/SettingUpdates')
     await settingHubConnection.value.joinGroup({ group: 'SettingUpdates' })
@@ -46,10 +62,16 @@ onMounted(async () => {
     )
     await requestHubConnection.value.joinGroup({ group: 'TranslationRequests' })
     requestHubConnection.value.on('RequestActive', handleRequestActive)
+    requestHubConnection.value.onReconnected?.(reconcileOnResume)
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('online', reconcileOnResume)
 
     await translationRequestStore.getActiveCount()
     activeCountReconciliationInterval = window.setInterval(() => {
-        void translationRequestStore.getActiveCount()
+        if (document.visibilityState === 'visible') {
+            void translationRequestStore.getActiveCount()
+        }
     }, 30000)
 
     // Check if onboarding should start
@@ -61,6 +83,9 @@ onMounted(async () => {
 onUnmounted(async () => {
     settingHubConnection.value?.off('SettingUpdate', handleSettingUpdate)
     requestHubConnection.value?.off('RequestActive', handleRequestActive)
+    requestHubConnection.value?.offReconnected?.(reconcileOnResume)
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
+    window.removeEventListener('online', reconcileOnResume)
     if (activeCountReconciliationInterval) {
         clearInterval(activeCountReconciliationInterval)
         activeCountReconciliationInterval = null

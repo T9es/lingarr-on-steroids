@@ -127,6 +127,11 @@ export function useDashboardSignalR() {
         }
     }
 
+    const handleReconnected = () => {
+        state.value.isConnected = true
+        void loadInitialTranslations()
+    }
+
     const connect = async () => {
         try {
             const hub = await signalR.connect('TranslationRequests', '/signalr/TranslationRequests')
@@ -135,6 +140,7 @@ export function useDashboardSignalR() {
 
             hub.on('RequestProgress', handleRequestProgress)
             hub.on('RequestActive', handleRequestActive)
+            hub.onReconnected?.(handleReconnected)
 
             state.value.isConnected = true
         } catch (error) {

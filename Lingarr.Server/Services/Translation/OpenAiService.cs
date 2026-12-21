@@ -33,7 +33,6 @@ public class OpenAiService : BaseLanguageService, ITranslationService, IBatchTra
     protected bool _initialized;
     protected readonly SemaphoreSlim _initLock = new(1, 1);
     protected readonly IDashboardService? _dashboardService;
-    protected readonly ITokenUsageService? _tokenUsageService;
     protected readonly IProviderCircuitBreaker? _circuitBreaker;
 
     // retry settings
@@ -46,7 +45,6 @@ public class OpenAiService : BaseLanguageService, ITranslationService, IBatchTra
         ILogger<OpenAiService> logger,
         HttpClient? httpClient = null,
         IDashboardService? dashboardService = null,
-        ITokenUsageService? tokenUsageService = null,
         ITranslationPromptAugmenter? translationPromptAugmenter = null,
         IProviderCircuitBreaker? circuitBreaker = null)
         : base(settings, logger, "/app/Statics/ai_languages.json", translationPromptAugmenter)
@@ -54,7 +52,6 @@ public class OpenAiService : BaseLanguageService, ITranslationService, IBatchTra
         _httpClient = httpClient ?? new HttpClient();
         _endpoint = EndpointBase;
         _dashboardService = dashboardService;
-        _tokenUsageService = tokenUsageService;
         _circuitBreaker = circuitBreaker;
     }
 
@@ -116,7 +113,7 @@ public class OpenAiService : BaseLanguageService, ITranslationService, IBatchTra
             _httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
             _maxRetries = int.TryParse(settings[SettingKeys.Translation.MaxRetries], out var maxRetries) 
-                ? maxRetries 
+                ? Math.Max(1, maxRetries) 
                 : 5;
             var retryDelaySeconds = int.TryParse(settings[SettingKeys.Translation.RetryDelay], out var delaySeconds) 
                 ? delaySeconds 
@@ -146,11 +143,6 @@ public class OpenAiService : BaseLanguageService, ITranslationService, IBatchTra
         await InitializeAsync(sourceLanguage, targetLanguage);
 
         await EnsureProviderCircuitAllowedAsync(cancellationToken);
-
-        if (_tokenUsageService != null)
-        {
-            await _tokenUsageService.EnsureTokensAvailableAsync(ServiceName, cancellationToken);
-        }
 
         text = ApplyContextIfEnabled(text, contextLinesBefore, contextLinesAfter);
         using var retry = new CancellationTokenSource();
@@ -253,7 +245,7 @@ public class OpenAiService : BaseLanguageService, ITranslationService, IBatchTra
                 }
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
 
                 _logger.LogWarning(
                     "OpenAI rate limit hit. Retrying in {Delay}... (Attempt {Attempt}/{MaxRetries})",
@@ -270,7 +262,7 @@ public class OpenAiService : BaseLanguageService, ITranslationService, IBatchTra
                 }
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
 
                 _logger.LogWarning(
                     "OpenAI service unavailable. Retrying in {Delay}... (Attempt {Attempt}/{MaxRetries})",
@@ -289,7 +281,7 @@ public class OpenAiService : BaseLanguageService, ITranslationService, IBatchTra
                 }
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
                 
                 _logger.LogWarning(ex, "Network error (Transient). Retrying in {Delay}... (Attempt {Attempt}/{MaxRetries})", delay, attempt, _maxRetries);
             }
@@ -352,7 +344,7 @@ public class OpenAiService : BaseLanguageService, ITranslationService, IBatchTra
                     delay, attempt, _maxRetries);
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
             }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.ServiceUnavailable || ex.StatusCode == HttpStatusCode.GatewayTimeout || ex.StatusCode == HttpStatusCode.BadGateway)
             {
@@ -369,7 +361,7 @@ public class OpenAiService : BaseLanguageService, ITranslationService, IBatchTra
                     ex.StatusCode, delay, attempt, _maxRetries);
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -388,7 +380,7 @@ public class OpenAiService : BaseLanguageService, ITranslationService, IBatchTra
                     delay, attempt, _maxRetries);
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
             }
             catch (Exception ex)
             {

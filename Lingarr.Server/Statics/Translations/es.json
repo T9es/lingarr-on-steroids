@@ -4,20 +4,16 @@
     "movies": "Películas",
     "tvShows": "Series",
     "translations": "Traducciones",
-    "translationTest": "Prueba",
     "settings": "Configuración",
     "integrations": "Integraciones",
     "services": "Servicios",
     "subtitle": "Subtítulos",
     "integrity": "Integridad",
     "automation": "Automatización",
-    "customSources": "Fuentes personalizadas",
-    "uploadWorkspace": "Espacio de carga",
     "tasks": "Tareas",
     "logs": "Registros",
     "help": "Ayuda",
-    "onboarding": "Asistente de configuración",
-    "about": "Acerca de Lingarr"
+    "upload": "Subir"
   },
   "embedded": {
     "title": "Subtítulos incrustados",
@@ -51,90 +47,48 @@
     "ocrCueCount": "Numero de cues"
   },
   "translationTest": {
-    "title": "Prueba de traducción",
-    "description": "Prueba la traducción de un archivo de subtítulos sin guardar los resultados. Útil para depuración.",
-    "configuration": "Configuración",
-    "searchMedia": "Buscar medios",
-    "searchPlaceholder": "Buscar por película, serie o episodio...",
-    "searchHelp": "Comienza a escribir un nombre de película, serie o episodio y elige un subtítulo abajo para completar la ruta automáticamente.",
-    "searchDescription": "Busca medios en tu biblioteca para encontrar automáticamente archivos de subtítulos.",
-    "searchResultsTitle": "Resultados de búsqueda",
-    "noSearchResults": "Ningún medio con subtítulos coincidió con tu búsqueda.",
-    "selectedFromSearch": "Usando subtítulo de",
-    "subtitlePath": "Ruta del archivo de subtítulos",
-    "subtitlePathPlaceholder": "/media/ruta/al/subtitulo.srt",
-    "sourceLanguage": "Idioma de origen",
-    "targetLanguage": "Idioma de destino",
-    "startTest": "Iniciar prueba",
-    "cancel": "Cancelar",
-    "logs": "Registros de traducción",
-    "clearLogs": "Limpiar",
-    "waitingForLogs": "Esperando que comience la prueba...",
-    "success": "Traducción exitosa",
     "failed": "Traducción fallida",
     "translated": "Traducido",
-    "duration": "Duración",
-    "preview": "Vista previa",
     "original": "Texto original",
-    "downloadOriginal": "Descargar original",
-    "downloadTranslated": "Traducido",
-    "subtitleToTranslate": "Subtítulo a traducir",
-    "linesToTranslate": "Líneas a traducir",
-    "firstNLines": "Primeras N líneas",
-    "linesRange": "Rango específico",
-    "specificLines": "Líneas específicas",
-    "allLines": "Todas las líneas",
-    "ofLines": "de {count} líneas",
-    "firstLinesFallback": "líneas",
-    "to": "a",
-    "visualSelect": "Selección visual",
-    "testHistory": "Historial de pruebas",
     "noHistory": "Sin pruebas anteriores",
     "clearAll": "Limpiar todo",
     "loadingHistory": "Cargando historial...",
     "lines": "líneas",
-    "linesSelected": "líneas seleccionadas",
     "selectedLinesSummary": "{count} líneas seleccionadas",
     "selectAll": "Seleccionar todo",
     "loadingSubtitle": "Cargando subtítulo...",
-    "loadingSubtitleMetadata": "Cargando metadatos del subtítulo...",
-    "availableLinesCount": "{count} líneas disponibles",
     "extractingEmbeddedSubtitle": "Extrayendo subtítulo incrustado...",
     "selectLines": "Seleccionar líneas",
     "confirm": "Confirmar",
     "confirmSelection": "Confirmar ({count})",
-    "testResult": "Resultado de prueba",
-    "configureTest": "Configurar prueba",
-    "embeddedSubtitleHint": "El subtítulo incrustado se extraerá cuando sea necesario",
-    "imageBasedUnavailableSuffix": "(basado en imagen, no seleccionable)",
     "multiSelectHint": "Haz clic para seleccionar, Ctrl+clic para alternar, Mayús+clic para añadir un rango",
     "compareSelectionHint": "Haz clic para enfocar una línea, Ctrl+clic para comparar varias, Mayús+clic para ampliar",
     "time": "Tiempo",
     "debugPanel": {
-      "apiCalls": "Llamadas API",
-      "lineResults": "Resultados línea por línea",
-      "compareDescription": "Abre la vista lado a lado para revisar juntas las líneas originales y traducidas.",
-      "compareView": "Comparación lado a lado",
-      "openCompare": "Abrir comparación",
-      "timing": "Desglose de tiempo",
-      "tokens": "Uso de tokens",
-      "viewRequest": "Ver solicitud",
-      "viewResponse": "Ver respuesta",
-      "call": "Llamada"
+      "compareView": "Comparación lado a lado"
     },
-    "duplicateTest": {
-      "title": "Prueba duplicada",
-      "message": "Ya existe una prueba para este archivo con estos idiomas desde {date}",
-      "viewExisting": "Ver existente",
-      "createNew": "Crear nueva prueba"
-    },
+    "duplicateTest": {},
     "confirmClearAll": "¿Está seguro de que desea limpiar todo el historial de pruebas?",
-    "shiftClickHint": "Mayús+clic para extender el rango",
     "clearSelection": "Limpiar selección",
-    "episodesWithSubtitles": "episodios con subtítulos",
-    "season": "Temporada",
-    "episodes": "episodios",
     "nextMissing": "Siguiente faltante",
+    "failedCues": {
+      "appliedHint": "Este texto está en cola para esta línea. Guarda las ediciones o acepta la traducción para usarlo.",
+      "hint": "La comprobación de idioma rechazó el texto del proveedor que aparece abajo. Las líneas correspondientes están resaltadas en la tabla. Usa el texto rechazado solo en las líneas que apruebes.",
+      "line": "Línea",
+      "noRejectedText": "No se registró ningún texto rechazado del proveedor para esta línea.",
+      "reasons": {
+        "echo": "El proveedor devolvió el texto de origen sin cambios (eco).",
+        "empty": "El proveedor devolvió una traducción vacía.",
+        "encoding": "El texto traducido parecía texto corrupto (comprobación de codificación).",
+        "generic": "La comprobación de idioma rechazó esta traducción.",
+        "invalid": "El texto traducido no superó la comprobación de formato o estructura.",
+        "wrongLanguage": "El texto traducido no coincide con el idioma de destino."
+      },
+      "rejected": "Rechazado por la comprobación de idioma",
+      "selected": "Seleccionado",
+      "title": "Hay texto de traducción rechazado disponible",
+      "useRejected": "Usar texto rechazado"
+    },
     "errors": {
       "saveFailed": "Error al guardar los cambios.",
       "acceptFailed": "Error al aceptar la traducción."
@@ -197,15 +151,9 @@
     "showMore": "Mostrar más",
     "loading": "Cargando...",
     "apiUsage": "Uso de API",
-    "callsToday": "llamadas hoy",
-    "callsThisWeek": "llamadas esta semana",
     "noApiUsage": "Sin llamadas API registradas",
-    "week": "Semana",
-    "month": "Mes",
-    "avgResponse": "Prom.",
-    "calls": "llamadas",
+    "calls": "Llamadas",
     "tokens": "Uso de tokens",
-    "success": "Éxito",
     "errors": "errores",
     "refresh": "Actualizar",
     "errorLog": "Registro de errores",
@@ -227,7 +175,27 @@
     "hiddenWidgets": "Widgets ocultos",
     "clickToShow": "Haz clic para mostrar",
     "recentTranslations": "Traducciones recientes",
-    "noRecentTranslations": "Sin traducciones recientes"
+    "noRecentTranslations": "Sin traducciones recientes",
+    "apiUsageWindow": "últimos 7 días",
+    "apiUsageFailed": "No se pudo cargar el uso de la API",
+    "oneCall": "1 llamada",
+    "callCount": "{count} llamadas",
+    "failedCount": "fallos: {count}",
+    "succeededShare": "{percent} correctas",
+    "averageDuration": "{duration} de media",
+    "provider": "Proveedor",
+    "succeeded": "Correctas",
+    "average": "Media",
+    "hideWidget": "Ocultar widget",
+    "range1y": "1 año",
+    "range24h": "24 horas",
+    "range30d": "30 días",
+    "range7d": "7 días",
+    "rangeAll": "Todo el historial",
+    "rangeCustom": "Personalizado",
+    "selectDateRange": "Seleccionar rango de fechas",
+    "showWidget": "Mostrar widget",
+    "timeRange": "Intervalo de tiempo"
   },
   "movies": {
     "title": "Título",
@@ -261,6 +229,21 @@
     "noTranslationsNeeded": "Sin traducciones necesarias"
   },
   "translations": {
+    "blockedStateAll": "Todos los estados",
+    "lastEvaluated": "Última evaluación",
+    "lastSubtitleCheck": "Última comprobación",
+    "loadBlockedMediaError": "Error al cargar los medios bloqueados.",
+    "noBlockedMedia": "No hay medios bloqueados.",
+    "ocrIssueSummary": "Problema",
+    "ocrMinimumScore": "Puntuación mínima",
+    "ocrQualityScore": "Puntuación de calidad",
+    "ocrRetryQueued": "OCR en cola",
+    "recheck": "Volver a comprobar",
+    "recheckError": "Error al volver a comprobar.",
+    "recheckQueued": "Nueva comprobación solicitada",
+    "retryOcr": "Reintentar OCR",
+    "streamIndex": "Flujo",
+    "tabBlocked": "Medios bloqueados",
     "title": "Título",
     "source": "Origen",
     "target": "Destino",
@@ -290,6 +273,7 @@
     "close": "Cerrar",
     "noActiveTranslations": "Sin traducciones activas.",
     "noFailedTranslations": "Sin traducciones fallidas.",
+    "failureReason": "Motivo del fallo",
     "noQueuedTranslations": "Sin traducciones en cola.",
     "nextRetryAt": "Siguiente reintento: {time}",
     "reenqueueQueue": "Reencolar",
@@ -297,15 +281,39 @@
     "removeAllFailed": "Eliminar todos los fallidos",
     "removeAllFailedConfirm": "¿Estás seguro de que quieres eliminar todas las solicitudes de traducción fallidas? Esto no se puede deshacer.",
     "reviewMissing": "Revisar traducciones faltantes",
-    "retryResultSummary": "Resultado del reintento: {retried} reintentadas, {blocked} bloqueadas."
+    "retryResultSummary": "Resultado del reintento: {retried} reintentadas, {blocked} bloqueadas.",
+    "allRequests": "Todas",
+    "batchLabel": "Lote {value}",
+    "blockedFilterLabel": "Filtrar medios bloqueados",
+    "emptyAll": "No hay traducciones activas, fallidas o en cola.",
+    "filterLabel": "Filtrar traducciones",
+    "languages": "Idiomas",
+    "loadingLogs": "Cargando registros...",
+    "mediaType": "Tipo",
+    "mediaTypeEpisode": "Episodio",
+    "mediaTypeMovie": "Película",
+    "nextRetryLabel": "Próximo reintento",
+    "ocrScoreSummary": "Puntuación {score}/100 (mín. {min})",
+    "pauseReason": "Motivo de pausa",
+    "selectAll": "Seleccionar todo",
+    "sourceLabel": "Fuente {value}",
+    "started": "Iniciado",
+    "subtitleFile": "Subtítulo",
+    "tabNavigation": "Vistas de traducciones",
+    "workload": "Origen",
+    "workloadCustomSource": "Fuente personalizada",
+    "workloadLibrary": "Biblioteca",
+    "workloadUpload": "Subida"
   },
-    "schedule": {
-        "jobName": "Nombre de tarea",
+  "schedule": {
+    "needsAutomation": "Solo se ejecuta si la traducción automática está activada.",
+    "jobName": "Nombre de tarea",
     "state": "Estado",
     "lastExecution": "Última ejecución",
     "nextExecution": "Próxima ejecución",
     "actions": "Acciones",
     "run": "Ejecutar",
+    "disabled": "Deshabilitado",
     "enqueued": "En cola",
     "planned": "Planificado",
     "scheduled": "Programado",
@@ -326,12 +334,11 @@
       "statistics": "Estadísticas",
       "retryFailed": "Reintentar Solicitudes Fallidas",
       "languageDetection": "Detección de Idioma",
+      "subtitleLanguageCheck": "Comprobación de Idioma de Subtítulos",
       "subtitleOcr": "OCR de Subtítulos",
-      "bulkIntegrityCheck": "Verificación de Integridad Masiva",
       "verifyAssIntegrity": "Verificación de Integridad ASS",
-      "subtitleTypeValidation": "Validación de Tipo de Subtítulo",
-      "subtitleQualityAudit": "Auditoría de Calidad de Subtítulos",
-      "webhook": "Procesamiento de Webhook"
+      "webhook": "Procesamiento de Webhook",
+      "libraryCheck": "Revisión de la biblioteca"
     }
   },
   "common": {
@@ -388,12 +395,20 @@
     "statusPending": "Pendiente",
     "unsavedChanges": "Tienes cambios sin guardar",
     "updateAvailable": "Actualización {version} disponible",
-    "waitFewMinutes": "Espera unos minutos para que la aplicación recopile tus medios"
+    "waitFewMinutes": "Espera unos minutos para que la aplicación recopile tus medios",
+    "delete": "Eliminar",
+    "details": "Detalles",
+    "select": "Seleccionar",
+    "parentFolder": "Subir una carpeta",
+    "error": "Algo ha salido mal.",
+    "next": "Siguiente",
+    "previous": "Anterior",
+    "unknownLanguage": "Desconocido"
   },
   "settings": {
     "integrations": {
       "title": "Integraciones",
-      "description": "Configura los ajustes para las integraciones de Radarr y Sonarr.",
+      "description": "Conecta Radarr y Sonarr, o indica a Lingarr una carpeta de vídeos.",
       "radarrHeader": "Configuración de Radarr:",
       "radarrAddress": "Dirección",
       "radarrAddressError": "Por favor ingresa una URL válida (ej: http://localhost:3000 o https://api.ejemplo.com)",
@@ -404,7 +419,6 @@
       "sonarrAddressError": "Por favor ingresa una URL válida (ej: http://localhost:3000 o https://api.ejemplo.com)",
       "sonarrApiKey": "Clave API",
       "sonarrApiKeyError": "La clave API debe tener {minLength} caracteres",
-      "reindexTask": "¿No ves medios? Intenta reindexar iniciando una tarea de sincronización <a href=\"/settings/tasks\" class=\"underline\">aquí</a>",
       "testConnection": "Probar conexión",
       "testing": "Probando...",
       "connectionSuccess": "Conectado",
@@ -415,10 +429,19 @@
       "cleanupDescription": "Si tienes películas o series duplicadas por migrar a multi-instancia, esto las consolidará en una sola instancia por defecto.",
       "cleanupButton": "Corregir duplicados",
       "cleanupStats": "Reasignado a instancia por defecto",
-      "webhookDescription": "Añade un webhook en la configuración Connect/Webhook de Radarr o Sonarr y usa la URL correspondiente de abajo. Cada instancia debe usar su propia URL.",
-      "webhookEmpty": "Añade y guarda una instancia con una URL y una clave API válidas para generar su URL de webhook.",
-      "webhookSaveFirst": "Guarda los cambios antes de usar estas URL de webhook.",
-      "webhookTitle": "Configuración del webhook"
+      "webhookHint": "Añade la URL del webhook de una tarjeta en Settings → Connect de Radarr o Sonarr para actualizar la biblioteca en cuanto se importe algo.",
+      "pathMappingLink": "Asignación de rutas",
+      "pathMappingHint": "Solo hace falta si Radarr o Sonarr ven tus archivos en rutas distintas a las de Lingarr. Un cambio se aplica en la próxima sincronización de la biblioteca.",
+      "pathMappingEmpty": "No hay asignaciones. Lingarr usa las rutas que indican Radarr y Sonarr.",
+      "pathMappingFrom": "Ruta tal como la indican Radarr o Sonarr",
+      "pathMappingType": "Se aplica a",
+      "pathMappingAdd": "Añadir asignación",
+      "pathMappingIncomplete": "Rellena las dos rutas de cada asignación o elimínala.",
+      "pathMappingFailed": "No se pudieron cargar o guardar las asignaciones de rutas.",
+      "saveFailed": "No se pudieron guardar las instancias.",
+      "duplicateIds": "Dos instancias comparten el mismo ID: {list}.",
+      "duplicateUrls": "No se puede añadir dos veces el mismo servidor: {list}.",
+      "cleanupConfirm": "Esto mueve todas las películas y series duplicadas a la instancia predeterminada. ¿Continuar?"
     },
     "services": {
       "title": "Servicios",
@@ -456,9 +479,6 @@
       "chutesUsageTitle": "Uso de Chutes",
       "chutesPlan": "Plan contratado: {plan}",
       "credits": "Créditos",
-      "crofaiMissingApiKey": "La clave API de CrofAI no está configurada.",
-      "crofaiUsageDescription": "Verifique sus créditos restantes",
-      "crofaiUsageTitle": "Uso de CrofAI",
       "chutesPlanUnknown": "Información del plan no disponible.",
       "refreshUsage": "Actualizar",
       "requestsToday": "Solicitudes hoy",
@@ -496,7 +516,11 @@
       "nanoGptUsageTitle": "Uso de NanoGPT",
       "nanoGptWeeklyAllowance": "Asignación semanal de tokens",
       "nanoGptWeeklyAllowancePreset": "Usar asignación semanal de 60M",
-      "nanoGptWeeklyTokens": "Tokens semanales"
+      "nanoGptWeeklyTokens": "Tokens semanales",
+      "sectionCustom": "Parámetros personalizados",
+      "sectionPrompts": "Instrucciones",
+      "sectionProvider": "Proveedor e idiomas",
+      "sectionRequests": "Solicitudes y lotes"
     },
     "tokenUsage": {
       "title": "Límites de Uso de Tokens",
@@ -506,8 +530,15 @@
       "unlimitedPlaceholder": "Dejar vacío para ilimitado",
       "resetTime": "Hora de Reinicio (UTC)",
       "pricingWarning": "Las cantidades de tokens son estimaciones. Consulta la página de precios de tu proveedor para conocer los costos exactos por millón de tokens de entrada/salida.",
-      "limitReached": "Límite de tokens alcanzado. Traducciones en pausa hasta la hora de reinicio.",
-      "tokensReset": "El límite de tokens se reiniciará a las {time} UTC"
+      "noLimit": "Sin límite",
+      "resetsAt": "Se reinicia a las {local} de tu hora ({utc} UTC), {relative}.",
+      "limitReachedTitle": "Límite diario alcanzado",
+      "limitReachedBody": "La traducción con este proveedor está en pausa hasta las {time} ({relative}). Si subes el límite, se reanuda de inmediato.",
+      "resetTimeLocal": "Son las {time} de tu hora.",
+      "overshootNote": "El límite se comprueba antes de cada solicitud, así que el último lote puede pasarse un poco.",
+      "invalidLimit": "Introduce un número entero mayor que cero, o elige Sin límite.",
+      "invalidResetTime": "Introduce una hora como 00:00.",
+      "saveFailed": "No se pudo guardar el límite. Inténtalo de nuevo."
     },
     "chutes": {
       "mode": {
@@ -540,10 +571,10 @@
       "maxBatchSize": "Tamaño máximo del lote:",
       "maxBatchSizeDescription": "Número máximo de líneas de subtítulos a procesar en un solo lote. Deja en 0 para sin límite.",
       "maxRetries": "Reintentos de solicitud API:",
-                    "maxRetriesDescription": "Cuántas veces reintentar cuando la API de traducción devuelve un error (límites de tasa, tiempos de espera, etc.).",
-                    "maxRequestRetries": "Reintentos máximos de solicitud de traducción:",
-                    "maxRequestRetriesDescription": "Número máximo de veces que se reintenta una solicitud de traducción fallida antes de abandonarla permanentemente. 0 para ilimitado.",
-                    "retryDelay": "Retraso entre reintentos:",
+      "maxRetriesDescription": "Cuántas veces reintentar cuando la API de traducción devuelve un error (límites de tasa, tiempos de espera, etc.).",
+      "maxRequestRetries": "Reintentos máximos de solicitud de traducción:",
+      "maxRequestRetriesDescription": "Número máximo de veces que se reintenta una solicitud de traducción fallida antes de abandonarla permanentemente. 0 para ilimitado.",
+      "retryDelay": "Retraso entre reintentos:",
       "retryDelayDescription": "Retraso inicial antes de reintentar, en segundos.",
       "retryDelayMultiplier": "Multiplicador de retraso de reintento:",
       "retryDelayMultiplierDescription": "Factor por el cual el retraso aumenta después de cada reintento.",
@@ -562,15 +593,13 @@
       "repairContextRadiusDescription": "Número de líneas circundantes para incluir con cada línea fallida para mejor calidad de traducción (solo modo diferido).",
       "repairMaxRetries": "Reintentos de reparación:",
       "repairMaxRetriesDescription": "Cuántas veces reintentar el lote de reparación si falla (solo modo diferido).",
-      "enablePostTranslationQualityGate": "Control de calidad posterior a la traducción:",
-      "enablePostTranslationQualityGateDescription": "Cuando está activado, los fallos de validación de calidad bloquean la publicación. Cuando está desactivado, se registra una advertencia y la traducción se publica de todos modos."
+      "enablePostTranslationQualityGateDescription": "Cuando está activado, los fallos de validación de calidad bloquean la publicación. Cuando está desactivado, se registra una advertencia y la traducción se publica de todos modos.",
+      "groupBatching": "Lotes",
+      "groupRetries": "Reintentos y concurrencia"
     },
     "subtitle": {
       "title": "Subtítulos",
-      "description": "Configura cómo se limpian y temporizan los subtítulos para evitar superposiciones y eliminar formatos no deseados.",
-      "ignoreCaptions": "Omitir traducción si existen subtítulos con etiquetas de subtítulos:",
       "ignoreCaptionsDescription": "Omitir traducción si ya existe un subtítulo de destino con subtítulos como Discapacitados Auditivos o Forzado.",
-      "keepAssSsaWithSrt": "Crear también SRT plano para ASS/SSA:",
       "keepAssSsaWithSrtDescription": "Cuando está habilitado, los subtítulos ASS/SSA traducidos conservan su formato original y también generan un SRT plano auxiliar. Las fuentes SRT siguen generando solo un SRT.",
       "outputMode": "SRT auxiliar para ASS/SSA:",
       "outputModeDescription": "Cuando está habilitado, los subtítulos ASS/SSA traducidos conservan su formato original y también generan un SRT plano auxiliar. Las fuentes SRT siguen generando solo un SRT.",
@@ -578,34 +607,23 @@
       "outputModeBoth": "ASS + SRT",
       "outputModeMatchSource": "Coincidir con el origen",
       "outputModeSrtOnly": "Solo SRT",
-      "skipWhenTargetEmbedded": "Omitir traducción cuando el idioma de destino ya está incrustado:",
-                    "skipWhenTargetEmbeddedDescription": "Cuando está habilitado, omitir traducción si el archivo multimedia ya contiene una pista de subtítulos incrustada en tu idioma de destino. Esto ahorra costos de API y tiempo de procesamiento.",
-                    "embedMode": "Modo de incrustación de subtítulos:",
-                    "embedModeDescription": "Controla si los subtítulos traducidos se escriben como archivos secundarios o se incrustan en el contenedor MKV.",
-                    "embedModeAlways": "Siempre incrustar en MKV",
-                    "embedModeWhenTooLong": "Solo cuando la ruta excede límites",
-                    "embedModeNever": "Nunca incrustar (archivos secundarios)",
-                    "detectUnknownLanguages": "Detectar idiomas de subtítulos desconocidos:",
-                    "detectUnknownLanguagesDescription": "Usar IA para detectar automáticamente el idioma de las pistas de subtítulos incrustadas sin etiqueta de idioma. Los idiomas detectados se almacenan para la selección de fuentes.",
-                    "fixOverlappingSubtitles": "Corregir subtítulos superpuestos:",
+      "skipWhenTargetEmbeddedDescription": "Cuando está habilitado, omitir traducción si el archivo multimedia ya contiene una pista de subtítulos incrustada en tu idioma de destino. Esto ahorra costos de API y tiempo de procesamiento.",
+      "embedModeDescription": "Controla si los subtítulos traducidos se escriben como archivos secundarios o se incrustan en el contenedor MKV.",
+      "embedModeAlways": "Siempre incrustar en MKV",
+      "embedModeWhenTooLong": "Solo cuando la ruta excede límites",
+      "embedModeNever": "Nunca incrustar (archivos secundarios)",
+      "detectUnknownLanguagesDescription": "Usar IA para detectar automáticamente el idioma de las pistas de subtítulos incrustadas sin etiqueta de idioma. Los idiomas detectados se almacenan para la selección de fuentes.",
       "fixOverlappingSubtitlesDescription": "Resuelve automáticamente subtítulos superpuestos ajustando la temporización del subtítulo anterior, actual y siguiente basándose en la longitud del texto.",
-      "stripSubtitleFormatting": "Eliminar formato de subtítulos:",
       "stripSubtitleFormattingDescription": "Habilita esta opción para eliminar todas las etiquetas de formato (ej: cursiva, negrita, color, posición) de los subtítulos (SRT), resultando en subtítulos de texto plano.",
-      "removeLanguageTag": "Eliminar etiqueta de idioma",
       "removeLanguageTagDescription": "Eliminar etiquetas de idioma (ej: \".en.\") de los nombres de archivo.",
       "maxBatchSize": "Tamaño máximo del lote",
-      "useSubtitleTagging": "Usar etiquetado de subtítulos",
       "useSubtitleTaggingDescription": "Añadir una etiqueta o texto personalizado al archivo de subtítulos para identificarlo como traducido por Lingarr.",
-      "addTranslatorInfo": "Añadir información del traductor",
       "addTranslatorInfoDescription": "Añadir información del traductor al principio de los subtítulos.",
-      "stripAssDrawingCommands": "Eliminar comandos de dibujo ASS:",
       "stripAssDrawingCommandsDescription": "Omitir datos de gráficos vectoriales (formas, signos) encontrados en archivos SRT convertidos desde ASS. Estos son intraducibles y desperdician llamadas API.",
-      "cleanSourceAssDrawings": "También limpiar archivos fuente:",
       "cleanSourceAssDrawingsDescription": "Además eliminar comandos de dibujo del archivo de subtítulos fuente original.",
       "subtitleTag": "Etiqueta de subtítulo",
       "subtitleTagShort": "Etiqueta de subtítulo corta",
       "subtitleTagShortDescription": "Una etiqueta más corta para usar si el nombre de archivo con la etiqueta principal es demasiado largo (ej: \"-ai-\"). Esto ayuda a preservar la asociación del servidor multimedia cuando la ruta del archivo alcanza los límites del sistema.",
-      "cleanupOrphanedSubtitles": "Limpiar subtítulos huérfanos",
       "cleanupOrphanedSubtitlesDescription": "Eliminar automáticamente subtítulos traducidos por IA cuando los archivos multimedia se actualizan y el nombre del archivo cambia. Solo elimina archivos con tu etiqueta de subtítulo configurada.",
       "cleanupRequiresTagging": "El etiquetado de subtítulos debe estar habilitado para que la limpieza automática identifique los archivos creados por Lingarr.",
       "reconcileOutputs": "Conciliar salidas de subtítulos",
@@ -614,24 +632,150 @@
       "recreateAllOutputsDescription": "Vuelve a ejecutar las traducciones de toda la biblioteca usando el modo de salida actual. Usa de nuevo los proveedores de traducción, solo reemplaza subtítulos administrados por Lingarr y no toca subtítulos manuales.",
       "subtitleIntegrityValidationEnabled": "Validar integridad de subtítulos",
       "subtitleIntegrityValidationEnabledDescription": "Verificar si el subtítulo traducido tiene aproximadamente el mismo número de líneas que el original para detectar traducciones parciales.",
-      "translateSupplementalSubtitles": "Traducir subtitulos suplementarios forzados/de carteles:",
       "translateSupplementalSubtitlesDescription": "Cuando esta activado, Lingarr puede traducir pistas forzadas, de carteles y canciones como salidas suplementarias separadas. Los subtitulos principales siguen usando solo fuentes de dialogo completo.",
-      "ocrEnabled": "Activar OCR para subtitulos bitmap",
       "ocrEnabledDescription": "Permite convertir subtitulos Blu-ray PGS a SRT en cache con Tesseract OCR.",
-      "ocrAutoQueue": "OCR automatico para medios solo bitmap",
       "ocrAutoQueueDescription": "Si no hay fuente de texto, la automatizacion pone en cola el OCR de la mejor fuente PGS compatible y espera los controles de calidad antes de traducir.",
       "ocrMinQualityScore": "Puntuacion minima de calidad OCR",
       "ocrMinQualityScoreDescription": "La salida OCR por debajo de esta puntuacion se bloquea hasta aprobacion manual.",
       "ocrLanguages": "Modo de idioma OCR",
       "ocrLanguagesDescription": "Usa auto para mapear etiquetas de idioma a Tesseract, o introduce un codigo como eng, jpn, fra, spa, deu o pol.",
-      "ocrTranslationPrompt": "Usar prompt de traduccion consciente de OCR",
       "ocrTranslationPromptDescription": "Al traducir subtitulos derivados de OCR, agrega indicaciones conservadoras de correccion OCR y contexto del medio a los prompts de IA.",
-      "groupSourceSelection": "Seleccion de fuente",
-      "groupOcr": "OCR (Subtitulos de mapa de bits)",
-      "groupFormatCleaning": "Formato y Limpieza",
-      "groupTagging": "Etiquetado e Identificación",
-      "groupOutputEmbedding": "Salida e Incrustación",
-      "groupValidation": "Validación"
+      "section": {
+        "source": {
+          "name": "Origen",
+          "question": "¿Qué subtítulo traducimos?"
+        },
+        "ocr": {
+          "name": "Imagen (OCR)",
+          "question": "¿Cómo leemos los subtítulos en forma de imagen?"
+        },
+        "output": {
+          "name": "Archivos generados",
+          "question": "¿Qué guardamos junto a tus vídeos?"
+        },
+        "checks": {
+          "name": "Comprobaciones",
+          "question": "¿Qué subtítulos rechazamos?"
+        }
+      },
+      "advanced": "Avanzado",
+      "ocrMinQualityScoreHint": "De 0 a 100. Los resultados inferiores esperan tu aprobación.",
+      "ocrLanguagesHint": "auto, o un código de Tesseract como eng.",
+      "option": {
+        "embed": {
+          "label": "Dónde va la traducción",
+          "hint": "Un archivo junto al vídeo o dentro del MKV. Los demás tipos de vídeo reciben siempre un archivo aparte."
+        },
+        "skipTarget": {
+          "label": "Omitir si el vídeo ya tiene mi idioma",
+          "hint": "Una pista integrada en un idioma de destino cuenta como hecha."
+        },
+        "skipCaptioned": {
+          "label": "Omitir si ya existe una versión SDH",
+          "hint": "Basta un subtítulo SDH en un idioma de destino. Las pistas SDH tampoco se usan entonces como origen."
+        },
+        "supplemental": {
+          "label": "Traducir también las pistas de carteles y canciones",
+          "hint": "En archivos aparte del diálogo completo."
+        },
+        "detectLanguage": {
+          "label": "Adivinar el idioma de las pistas sin etiqueta",
+          "hint": "Pregunta a tu proveedor de traducción, así que consume cuota."
+        },
+        "stripDrawings": {
+          "label": "Omitir los comandos de dibujo",
+          "hint": "Las formas vectoriales de los ASS no son texto y no se envían."
+        },
+        "cleanSource": {
+          "label": "Quitarlos también del archivo de origen",
+          "hint": "Esto modifica tu archivo de subtítulos original."
+        },
+        "ocr": {
+          "label": "Leer subtítulos en forma de imagen",
+          "hint": "Convierte los subtítulos de Blu-ray (PGS) en texto con OCR."
+        },
+        "ocrAuto": {
+          "label": "Iniciar el OCR automáticamente",
+          "hint": "Cuando un vídeo no tiene ningún subtítulo de texto."
+        },
+        "ocrPrompt": {
+          "label": "Avisar al traductor de que el texto viene de OCR",
+          "hint": "Así corrige los errores de lectura evidentes al traducir."
+        },
+        "plainSrt": {
+          "label": "Crear además un SRT simple para subtítulos ASS",
+          "hint": "El archivo con estilo se conserva; los reproductores que no lo muestran usan el SRT."
+        },
+        "stripFormatting": {
+          "label": "Quitar el formato de los SRT generados",
+          "hint": "Se pierden la cursiva, los colores y las posiciones. Si está desactivado, se conserva la cursiva que abarca toda la línea."
+        },
+        "cleanupOrphans": {
+          "label": "Borrar traducciones antiguas tras una actualización",
+          "hint": "Solo los archivos con tu etiqueta."
+        },
+        "tagging": {
+          "label": "Etiquetar los archivos que crea Lingarr",
+          "hint": "Añade una etiqueta al nombre para que Lingarr reconozca sus archivos."
+        },
+        "fixOverlaps": {
+          "label": "Corregir líneas solapadas",
+          "hint": "Ajusta los tiempos para que no se muestren dos líneas a la vez."
+        },
+        "translatorInfo": {
+          "label": "Línea de créditos al principio",
+          "hint": "Una primera línea con el servicio que lo tradujo."
+        },
+        "removeLanguageTag": {
+          "label": "No poner el idioma en el nombre del archivo",
+          "hint": "El nombre dejará de indicar de qué idioma es. Solo se omite mientras tengas un único idioma de destino."
+        },
+        "qualityGate": {
+          "label": "No guardar una traducción que no pase el control",
+          "hint": "Desactivado: se guarda igual y el problema solo se registra."
+        },
+        "validation": {
+          "label": "Comprobar el origen antes de traducir",
+          "hint": "Un origen fuera de estos límites no se traduce. Basta una sola línea fuera de ellos."
+        }
+      },
+      "limit": {
+        "minDuration": {
+          "label": "Tiempo mínimo en pantalla de una línea",
+          "hint": "Milisegundos"
+        },
+        "maxDuration": {
+          "label": "Tiempo máximo en pantalla de una línea",
+          "hint": "Segundos"
+        },
+        "minLength": {
+          "label": "Mínimo de caracteres por línea",
+          "hint": "Caracteres"
+        },
+        "maxLength": {
+          "label": "Máximo de caracteres por línea",
+          "hint": "Caracteres"
+        },
+        "maxFileSize": {
+          "label": "Archivo de subtítulos más grande",
+          "hint": "Bytes ({size})"
+        }
+      },
+      "maintenance": {
+        "title": "Mantenimiento",
+        "description": "Estas acciones afectan a toda la biblioteca.",
+        "reconcile": "Conciliar",
+        "recreate": "Recrear todo",
+        "working": "En curso…",
+        "reconcileHint": "Ajusta los archivos de subtítulos a tu configuración actual.",
+        "recreateHint": "Vuelve a traducir todo. Tu proveedor puede cobrarlo.",
+        "reconcileConfirm": "¿Revisar todas las películas y episodios? Lingarr crea los archivos que faltan a partir de lo que ya tiene, borra los suyos obsoletos y solo encola una traducción si hace falta.",
+        "recreateConfirm": "¿Volver a traducir toda la biblioteca? Usa tu proveedor de traducción y puede costar dinero. Se reemplazan los archivos creados por Lingarr; los tuyos no se tocan.",
+        "reconcileDone": "{scanned} elementos revisados: {created} archivos creados, {removed} borrados, {queued} traducciones en cola.",
+        "recreateDone": "{queued} traducciones en cola.",
+        "problems": "{count} problemas; revisa los registros.",
+        "failed": "No ha funcionado. Revisa los registros."
+      }
     },
     "indexing": {
       "title": "Indexación",
@@ -674,19 +818,11 @@
       "key_placeholder": "temperatura",
       "value_placeholder": "0.3",
       "remove": "Eliminar parámetro",
-      "addParameter": "Añadir parámetro"
+      "addParameter": "Añadir parámetro",
+      "empty": "Aún no se han añadido parámetros personalizados."
     },
     "validation": {
-      "title": "Validación de subtítulos",
-      "description": "Configura reglas de validación para subtítulos. Estas reglas se aplicarán al procesar archivos de subtítulos. Si una validación falla, la traducción será cancelada.",
-      "enabled": "Habilitar validación:",
-      "maxDurationSecs": "La duración máxima en segundos que un subtítulo puede mostrarse:",
-      "minDurationMs": "La duración mínima en milisegundos que un subtítulo debe mostrarse:",
-      "minSubtitleLength": "El número mínimo de caracteres que un subtítulo debe contener:",
-      "maxSubtitleLength": "El número máximo de caracteres que un subtítulo puede contener:",
-      "maxFileSizeBytes": "El tamaño máximo de un archivo de subtítulos en bytes:",
-      "integrityEnabled": "Habilitar validación de integridad:",
-      "integrityDescription": "Detectar y recuperar traducciones parciales/corruptas. Cuando está habilitado, Lingarr compara el número de líneas de los subtítulos traducidos existentes con la fuente. Si se encuentran menos líneas (indicando una traducción fallida), el subtítulo será re-traducido. Útil cuando las traducciones son interrumpidas por fallos o errores de API."
+      "description": "Configura reglas de validación para subtítulos. Estas reglas se aplicarán al procesar archivos de subtítulos. Si una validación falla, la traducción será cancelada."
     },
     "prompt": {
       "title": "Prompts de sistema y contexto",
@@ -752,41 +888,19 @@
       "autoScroll": "Desplazamiento automático",
       "enabled": "Habilitado",
       "disabled": "Deshabilitado"
-    },
-    "integrity": {
-      "title": "Verificación de integridad masiva",
-      "description": "Valida todos los medios en estado Completo para detectar traducciones de subtitulos parciales o danadas. De forma predeterminada, solo informa los hallazgos sin poner reparaciones en cola.",
-      "startButton": "Iniciar verificación de integridad",
-      "running": "Verificando...",
-      "progress": "Progreso",
-      "completed": "¡Verificación de integridad completada exitosamente!",
-      "stats": {
-        "processed": "Procesado",
-        "valid": "Válido",
-        "corrupt": "Corrupto",
-        "queued": "En cola",
-        "total": "En total",
-        "movies": "películas",
-        "episodes": "episodios"
-      },
-      "autoQueue": "Poner traducciones de reparacion en cola automaticamente:",
-      "autoQueueDescription": "Dejalo desactivado para escaneos solo de informe. Cuando esta activado, Lingarr pone reparaciones en cola hasta el limite por ejecucion.",
-      "maxAutoQueuePerRun": "Reparaciones maximas en cola por ejecucion:",
-      "completedReportOnly": "Comprobacion de integridad completada. Los hallazgos se informaron sin poner reparaciones en cola.",
-      "completedWithQueue": "Comprobacion de integridad completada. Se pusieron traducciones de reparacion en cola para los hallazgos listados."
     }
   },
   "translationState": {
-    "complete": "Completado",
+    "complete": "Traducido",
     "inProgress": "Traduciendo",
-    "pending": "Pendiente",
+    "pending": "Por traducir",
     "paused": "Pausado",
-    "stale": "Obsoleto",
-    "unknown": "Desconocido",
+    "stale": "Revisar de nuevo",
+    "unknown": "Aún sin comprobar",
     "notApplicable": "N/A",
-    "noSuitableSubtitles": "Sin fuente",
+    "noSuitableSubtitles": "Sin fuente utilizable",
     "failed": "Fallido",
-    "awaitingSource": "Esperando fuente",
+    "awaitingSource": "Esperando una fuente",
     "tooltipComplete": "Todas las traducciones completadas",
     "tooltipInProgress": "Traducción en progreso",
     "tooltipPending": "Esperando traducción",
@@ -797,7 +911,7 @@
     "tooltipNoSuitableSubtitles": "No se encontraron pistas de subtítulos adecuadas (todas son dispersas/Signs & Songs)",
     "tooltipFailed": "Traducción fallida. Requiere reintento manual.",
     "tooltipAwaitingSource": "Esperando que aparezca el subtítulo fuente",
-    "ocrPending": "OCR pendiente",
+    "ocrPending": "Requiere OCR",
     "ocrBlocked": "OCR bloqueado",
     "tooltipOcrPending": "Se necesita OCR del subtitulo bitmap antes de iniciar la traduccion.",
     "tooltipOcrBlocked": "La salida OCR no supero los controles de calidad y requiere revision manual."
@@ -806,7 +920,6 @@
     "skipSetup": "Omitir configuración",
     "back": "Atrás",
     "next": "Siguiente",
-    "complete": "Completar",
     "instanceCard": {
       "url": "URL",
       "apiKey": "Clave API",
@@ -815,29 +928,30 @@
       "connected": "Conectado",
       "connectionFailed": "Conexión fallida",
       "radarrPlaceholder": "Instancia Radarr",
-      "sonarrPlaceholder": "Instancia Sonarr"
+      "sonarrPlaceholder": "Instancia Sonarr",
+      "name": "Nombre",
+      "movies": "películas",
+      "shows": "series",
+      "remove": "Quitar",
+      "notTested": "Aún sin probar",
+      "edit": "Editar",
+      "done": "Listo",
+      "syncNow": "Sincronizar",
+      "syncing": "Sincronizando…",
+      "lastSync": "Última sincronización {time}",
+      "neverSynced": "Nunca sincronizado",
+      "webhookUrl": "URL del webhook",
+      "copy": "Copiar",
+      "copied": "Copiado"
     },
     "addInstance": {
       "addNew": "Añadir",
       "addRadarr": "Añadir Radarr",
       "addSonarr": "Añadir Sonarr"
     },
-    "completeStep": {
-      "title": "¡Configuración completada!",
-      "radarrInstances": "Instancias Radarr:",
-      "sonarrInstances": "Instancias Sonarr:",
-      "translationService": "Servicio de traducción:",
-      "sourceLanguages": "Idiomas de origen:",
-      "targetLanguages": "Idiomas de destino:",
-      "subtitleTagging": "Etiquetado de subtítulos:",
-      "ocrEnabled": "OCR habilitado:",
-      "embedMode": "Modo de incrustación:",
-      "startTranslating": "Comenzar a traducir",
-      "goToSettings": "Ir a configuración para más opciones"
-    },
     "service": {
       "aiServices": "Servicios de IA",
-      "aiServicesDescription": "Soporte de traducción por lotes para procesamiento rentable",
+      "aiServicesDescription": "Modelos de lenguaje grandes. Suelen dar la mejor calidad y suelen ser de pago.",
       "cloudApis": "APIs en la nube",
       "cloudApisDescription": "Servicios de traducción profesionales con claves API",
       "freeWebApis": "APIs web gratuitas",
@@ -849,53 +963,153 @@
       "sourceDescription": "¿Qué idioma te gustaría traducir de tus medios?",
       "targetTitle": "Idiomas de destino",
       "targetDescription": "Selecciona los idiomas a los que quieres traducir.",
-      "autoModeRecommendation": "Recomendamos dejar el modo automático activado. Lingarr detectará automáticamente el mejor idioma de origen para cada archivo."
-    },
-    "settings": {
-      "retryTitle": "Configuración de reintentos",
-      "retryDescription": "Configura cómo se reintentan las traducciones fallidas.",
-      "parallelTitle": "Traducciones paralelas",
-      "parallelDescription": "Controla cuántas traducciones pueden ejecutarse simultáneamente.",
-      "taggingTitle": "Etiquetado de subtítulos",
-      "taggingDescription": "Etiqueta los subtítulos traducidos para identificarlos en tu reproductor multimedia.",
-      "retries": "reintentos",
-      "concurrent": "simultáneas",
-      "smartDefaultsApplied": "Se han aplicado los valores predeterminados recomendados. Ajusta estos ajustes clave ahora o cambialos mas tarde en Configuracion.",
-      "advancedAvailable": "Todos los demas ajustes (traduccion por lotes, reintentos, formato, validacion) estan preconfigurados. Personalizalos mas tarde en Configuracion."
-    },
-    "integration": {
-      "radarr": "Radarr",
-      "sonarr": "Sonarr",
-      "noRadarrInstances": "Todavía no se ha agregado ninguna instancia de Radarr",
-      "addFirstRadarr": "Agrega tu primera instancia de Radarr",
-      "noSonarrInstances": "Todavía no se ha agregado ninguna instancia de Sonarr",
-      "addFirstSonarr": "Agrega tu primera instancia de Sonarr"
+      "needSource": "Elige al menos un idioma de origen.",
+      "needTarget": "Elige al menos un idioma de destino.",
+      "loadFailed": "No se pudo cargar la lista de idiomas del traductor."
     },
     "welcome": {
-      "title": "Bienvenido a Lingarr",
-      "description": "Configura tu flujo de trabajo de traducción de biblioteca multimedia en pocos pasos. Conecta Radarr/Sonarr, elige un servicio de traducción y comienza a traducir subtítulos.",
       "startButton": "Iniciar configuración",
-      "skipButton": "Omitir por ahora"
+      "skipButton": "Omitir por ahora",
+      "theme": "Tema"
+    },
+    "failed": "No ha funcionado. Revisa los registros.",
+    "steps": {
+      "welcome": {
+        "title": "Bienvenido a Lingarr",
+        "description": "Unos pasos cortos: conecta tu biblioteca, elige traductor e idiomas y comprueba que todo funciona."
+      },
+      "media": {
+        "title": "Conecta tus medios",
+        "description": "Añade Radarr y Sonarr. Probar una conexión no guarda nada."
+      },
+      "files": {
+        "title": "Comprueba tus archivos",
+        "description": "Lingarr necesita abrir las carpetas de tus vídeos y guardar subtítulos en ellas."
+      },
+      "provider": {
+        "title": "Elige un traductor",
+        "description": "Elige un servicio, introduce su clave si la necesita y envía una línea de prueba."
+      },
+      "languages": {
+        "title": "Idiomas",
+        "description": "Desde qué idioma traducir y a cuáles."
+      },
+      "output": {
+        "title": "Archivos de salida",
+        "description": "Dónde van las traducciones y qué más puede leer Lingarr."
+      },
+      "automation": {
+        "title": "Automatización",
+        "description": "Si los vídeos nuevos se traducen sin que lo pidas."
+      },
+      "summary": {
+        "title": "¿Listo?",
+        "description": "Qué está configurado y qué requiere atención."
+      }
+    },
+    "media": {
+      "incomplete": "Rellena la dirección y la clave API, o quita la tarjeta.",
+      "duplicate": "La misma dirección está puesta dos veces.",
+      "folders": "¿Sin Radarr ni Sonarr? Continúa y añade carpetas de vídeos más tarde en Ajustes → Integraciones."
+    },
+    "files": {
+      "nothing": "No se ha añadido Radarr ni Sonarr, así que no hay nada que comprobar.",
+      "reading": "Leyendo tu biblioteca… Puede tardar unos minutos.",
+      "empty": "Todavía no se ha leído ningún vídeo descargado de {service}.",
+      "unreadable": "No se pueden abrir {count} de {total} carpetas, por ejemplo {path}",
+      "readOnly": "Los vídeos se leen, pero no se pueden guardar subtítulos junto a ellos. Revisa los permisos.",
+      "ok": "Vídeos encontrados: {count}. Las carpetas se pueden leer y escribir.",
+      "mappingHint": "Normalmente {service} y Lingarr ven la misma carpeta con rutas distintas. Indica cuál es cuál.",
+      "from": "Ruta tal como la indica {service}",
+      "to": "La misma carpeta dentro de Lingarr",
+      "browse": "Examinar",
+      "apply": "Guardar y volver a leer",
+      "checkAgain": "Comprobar de nuevo"
+    },
+    "provider": {
+      "test": "Enviar línea de prueba",
+      "testing": "Traduciendo…",
+      "noAnswer": "El traductor no respondió. Revisa la clave y la dirección, y después los registros."
+    },
+    "output": {
+      "more": "Lo demás tiene buenos valores por defecto en Ajustes → Subtítulos."
+    },
+    "automation": {
+      "label": "Traducir automáticamente los vídeos nuevos",
+      "hint": "También traduce, según un horario, lo que ya falta. Usa tu traductor y puede costar dinero.",
+      "webhooks": "Enterarse al momento de los archivos nuevos",
+      "webhooksHint": "Opcional. En Radarr o Sonarr abre Settings → Connect, añade un Webhook para On Import y On Upgrade y pega la dirección.",
+      "tasks": "Las bibliotecas también se leen según un horario. Cámbialo en Ajustes → Tareas."
+    },
+    "summary": {
+      "change": "Cambiar",
+      "noConnections": "Aún sin Radarr ni Sonarr",
+      "noFiles": "Aún no se han leído vídeos",
+      "filesBroken": "Algunas carpetas no se pueden leer o escribir",
+      "untested": "sin probar",
+      "tested": "línea de prueba traducida",
+      "testFailed": "la prueba falló",
+      "startTranslating": "Empezar a traducir",
+      "finish": "Finalizar"
     }
   },
   "help": {
-    "onboarding": {
-      "title": "Asistente de incorporación",
-      "description": "El asistente de incorporación te ayuda a configurar Lingarr por primera vez. Te guiará a través de conectar Radarr/Sonarr, seleccionar un servicio de traducción y elegir tus idiomas.",
-      "completed": "La incorporación se completó anteriormente.",
-      "skipped": "La incorporación se saltó anteriormente.",
-      "startButton": "Iniciar asistente de incorporación"
+    "setup": {
+      "label": "Configuración inicial",
+      "run": "Repetir la configuración",
+      "completed": "Completada. Al repetirla se parte de tus ajustes actuales.",
+      "skipped": "Omitida. Puedes ejecutarla en cualquier momento.",
+      "pending": "Aún sin terminar."
     },
-    "about": {
-      "title": "Acerca de Lingarr",
-      "description": "Lingarr on Steroids es un fork especializado de Lingarr rediseñado para mayor confiabilidad, rendimiento y uso de IA rentable en flujos de trabajo de traducción de subtítulos.",
-      "version": "Versión:",
-      "viewOnGithub": "Ver en GitHub",
-      "loadingDocs": "Cargando documentación...",
-      "failedToLoad": "Error al cargar la documentación: ",
-      "checkUpdates": "Buscar actualizaciones",
-      "devBuild": "Versión de desarrollo",
-      "updateAvailable": "Actualización disponible"
+    "problems": {
+      "title": "Cuando algo falla",
+      "missing": {
+        "question": "Falta una película o un episodio",
+        "answer": "Comprueba que Radarr o Sonarr esté conectado y sincronizado. Lingarr solo muestra vídeos con archivo."
+      },
+      "folders": {
+        "question": "Lingarr no puede abrir o escribir en una carpeta",
+        "answer": "Radarr y Sonarr suelen ver tus archivos con una ruta distinta a la de Lingarr. Asigna una a la otra. Si la carpeta se abre pero no se puede guardar, revisa sus permisos."
+      },
+      "nothing": {
+        "question": "No se traduce nada",
+        "answer": "Activa la automatización en Tareas o pulsa traducir en una película o episodio. Se omiten los vídeos que ya tienen tu idioma."
+      },
+      "failing": {
+        "question": "Las traducciones fallan",
+        "answer": "Los registros dicen qué respondió el traductor. Después revisa la clave, la dirección y el modelo en Servicios."
+      },
+      "wrong": {
+        "question": "Una traducción está mal o incompleta",
+        "answer": "La revisión de la biblioteca muestra las traducciones rotas. Cada una se puede repetir o hacer desde otra fuente."
+      }
+    },
+    "install": {
+      "title": "Esta instalación",
+      "version": "Versión",
+      "latest": "Última publicación",
+      "commit": "Commit",
+      "branch": "Rama",
+      "commitsPast": "{count} commits posteriores a {tag}",
+      "upToDate": "Al día.",
+      "ahead": "Por delante de la última publicación.",
+      "available": "Hay una versión más reciente.",
+      "check": "Buscar actualizaciones",
+      "documentation": "Documentación"
+    },
+    "pages": {
+      "title": "Dónde está cada cosa",
+      "dashboard": "Qué se ha traducido, qué espera y cuánto se ha usado el traductor.",
+      "movies": "Tus películas: traducir, excluir o dar prioridad.",
+      "shows": "Lo mismo para las series, hasta un episodio.",
+      "translations": "La cola: reintenta lo fallido y compara lo terminado.",
+      "upload": "Traduce subtítulos o vídeos que no están en tu biblioteca.",
+      "integrations": "Radarr, Sonarr y tus propias carpetas.",
+      "services": "El traductor, tus idiomas y una prueba.",
+      "subtitle": "Qué subtítulo se traduce y cómo se guarda el resultado.",
+      "integrity": "Revisa la biblioteca en busca de traducciones ausentes o rotas.",
+      "tasks": "Las tareas programadas y cuándo se ejecutan.",
+      "logs": "Lo que ha estado haciendo la aplicación."
     }
   },
   "services": {
@@ -912,21 +1126,17 @@
       "microsoft": "Microsoft Translator",
       "yandex": "Yandex Translate",
       "chutes": "Chutes.ai",
-      "crofai": "CrofAI",
       "nanogpt": "NanoGPT"
     }
   },
   "subtitleSelector": {
-    "title": "Seleccionar fuente de subtítulos",
-    "loadingSubtitles": "Cargando subtítulos...",
-    "stream": "Pista",
-    "incompleteSubtitle": "Este subtítulo puede estar incompleto (Forzado/Sólo signos)",
-    "selectSubtitle": "Seleccionar un subtítulo",
-    "selectSubtitleDescription": "Seleccione un flujo de subtítulos para usar en la traducción:",
-    "extractAndTranslate": "Extraer y traducir",
-    "queuing": "Encolando...",
-    "selected": "Seleccionado:",
-    "cancel": "Cancelar"
+    "title": "Elegir el subtítulo de origen",
+    "none": "Este vídeo no tiene subtítulos integrados.",
+    "forced": "Forzado: puede cubrir solo diálogos en otro idioma.",
+    "sparse": "Muy pocas líneas: quizá solo carteles y canciones.",
+    "needsOcr": "En imagen: primero necesita OCR.",
+    "lines": "{count} líneas",
+    "use": "Traducir desde este"
   },
   "contextMenu": {
     "translateTo": "Traducir a ..."
@@ -934,18 +1144,270 @@
   "jobs": {
     "noJobsScheduled": "No hay tareas programadas"
   },
-  "onboardingSteps": {
-    "connectServices": "Conecta tus servicios",
-    "connectServicesDesc": "Conecta Radarr y Sonarr para sincronizar tu biblioteca de medios",
-    "chooseService": "Elegir servicio de traducción",
-    "chooseServiceDesc": "Selecciona cómo quieres traducir los subtítulos",
-    "configureService": "Configurar servicio",
-    "configureServiceDesc": "Configura las credenciales de tu servicio de traducción",
-    "selectLanguages": "Seleccionar idiomas",
-    "selectLanguagesDesc": "Elige los idiomas de origen y destino para la traducción",
-    "translationSettings": "Configuración de traducción",
-    "translationSettingsDesc": "Configura la traducción por lotes y el procesamiento de subtítulos",
-    "setupComplete": "Configuración completada",
-    "setupCompleteDesc": "Estás listo para empezar a traducir"
+  "folders": {
+    "folder": "Carpeta",
+    "folders": "Carpetas",
+    "librarySource": "Origen de la biblioteca",
+    "addFolder": "Añadir carpeta",
+    "newFolder": "Carpeta nueva",
+    "name": "Nombre",
+    "contains": "Contiene",
+    "kindMovies": "Películas",
+    "kindShows": "Series",
+    "path": "Ruta en el servidor",
+    "browse": "Examinar",
+    "recursive": "Incluir subcarpetas",
+    "includeInAutomation": "Traducir automáticamente los vídeos nuevos",
+    "enabled": "Analizar esta carpeta con regularidad",
+    "automationOn": "Traducción automática activada",
+    "automationOff": "Traducción automática desactivada",
+    "scanNow": "Analizar ahora",
+    "scanning": "Analizando…",
+    "notScanned": "Aún sin analizar",
+    "videoCount": "Vídeos: {count}",
+    "translatedCount": "traducidos: {count}",
+    "failedCount": "con errores: {count}",
+    "lastScan": "Último análisis {time}",
+    "deleteConfirm": "¿Quitar la carpeta “{name}”? Tus archivos no se tocan.",
+    "saveFailed": "No se pudo guardar la carpeta.",
+    "manage": "Gestionar carpetas",
+    "empty": "Aún no hay vídeos. Analiza la carpeta desde Integraciones.",
+    "noMatches": "Nada coincide con la búsqueda.",
+    "recreate": "Volver a crear",
+    "queued": "En cola: {count}",
+    "nothingToDo": "No queda nada por traducir",
+    "translateFailed": "No se pudo poner en cola"
+  },
+  "upload": {
+    "settings": "Ajustes de subida",
+    "dropTitle": "Suelta aquí archivos de subtítulos o vídeo",
+    "chooseFiles": "Elegir archivos",
+    "translateInto": "Traducir a",
+    "chooseLanguage": "Elige un idioma",
+    "embed": "Añadir el subtítulo al vídeo",
+    "uploadFailed": "La subida ha fallado.",
+    "actionFailed": "No ha funcionado.",
+    "keptUntil": "se guarda hasta el {date}",
+    "andMore": "{name} y {count} más",
+    "translateFiles": "Traducir archivos: {count}",
+    "translateAgain": "Traducir de nuevo",
+    "deleteConfirm": "¿Eliminar “{name}” con sus archivos subidos y traducidos?",
+    "deleteOutputConfirm": "¿Eliminar el archivo “{name}”?",
+    "subtitleTrack": "Pista de subtítulos",
+    "noTrack": "Ninguna",
+    "fileLanguage": "Idioma del archivo",
+    "notDetected": "No detectado",
+    "skip": "Omitir este archivo",
+    "checkAgain": "Comprobar de nuevo",
+    "download": "Descargar",
+    "options": "Opciones",
+    "storageRoot": "Carpeta de subidas",
+    "retentionDays": "Conservar las subidas (días)",
+    "maxFiles": "Máximo de archivos por subida",
+    "maxFileSize": "Tamaño máximo de archivo (GB)",
+    "reservedWorkers": "Procesos reservados para subidas",
+    "saved": "Guardado",
+    "status": {
+      "uploaded": "Subido",
+      "needsChoice": "Falta elegir",
+      "ready": "Listo",
+      "queued": "En cola",
+      "translating": "Traduciendo",
+      "done": "Traducido",
+      "failed": "Error",
+      "cancelled": "Cancelado",
+      "skipped": "Omitido"
+    },
+    "problem": {
+      "embedFailed": "La traducción está lista, pero no se pudo añadir a este vídeo. Descarga el archivo de subtítulos.",
+      "noTextTracks": "No hay pistas de subtítulos de texto en este vídeo. Los subtítulos de imagen (PGS, VobSub) no se pueden traducir aquí; sube un archivo de subtítulos.",
+      "sameLanguage": "El archivo ya está en el idioma de destino.",
+      "chooseTrack": "Elige qué pista de subtítulos traducir.",
+      "chooseLanguage": "Elige el idioma de este archivo.",
+      "failed": "No se pudo traducir este archivo."
+    },
+    "original": "Original"
+  },
+  "libraryCheck": {
+    "title": "Revisar mi biblioteca",
+    "description": "Busca traducciones que faltan o están dañadas en cada película y episodio terminado. Solo lee: no cambia ni encola nada.",
+    "running": "Revisando {processed} de {total}…",
+    "checking": "Revisando…",
+    "stopped": "La última revisión se detuvo antes de tiempo. Revisa los registros.",
+    "never": "Todavía sin revisar.",
+    "summary": "Última revisión {date}. Elementos: {checked}, problemas: {count}.",
+    "notCompared": "{count} no se pudieron comparar: no hay subtítulo de origen legible.",
+    "unreadable": "{count} no se pudieron leer; revisa los registros.",
+    "noProblems": "No se encontraron problemas.",
+    "all": "Todo",
+    "translateAgain": "Traducir de nuevo",
+    "translateShown": "Traducir estos de nuevo",
+    "queued": "En cola",
+    "chooseSource": "Elegir origen",
+    "ignore": "Ignorar",
+    "confirm": "¿Encolar {count} traducciones nuevas? Usa tu proveedor de traducción y puede costar dinero.",
+    "queuedCount": "Traducciones en cola: {count}.",
+    "nothingQueued": "No se encoló nada. Puede que ya esté en espera o que no haya un origen utilizable.",
+    "ignoredCount": "{count} ignorados.",
+    "restore": "Volver a mostrarlos",
+    "failed": "No ha funcionado. Revisa los registros.",
+    "group": {
+      "Missing": {
+        "name": "Falta",
+        "hint": "Falta una traducción que debería estar."
+      },
+      "Outdated": {
+        "name": "Obsoleto",
+        "hint": "El origen cambió después de traducirlo."
+      },
+      "Incomplete": {
+        "name": "Incompleto",
+        "hint": "Muchas menos líneas que el origen."
+      },
+      "WrongLanguage": {
+        "name": "Idioma equivocado",
+        "hint": "No está en el idioma de destino o quedó sin traducir."
+      },
+      "Formatting": {
+        "name": "Formato",
+        "hint": "Formato dañado, restos de dibujo, líneas de más o archivo ilegible."
+      },
+      "BadSource": {
+        "name": "Origen deficiente",
+        "hint": "El propio origen es demasiado corto para ser correcto."
+      }
+    },
+    "problem": {
+      "no_file": "No hay subtítulo en {language}.",
+      "no_format": "Falta la copia {format} en {language}.",
+      "source_changed": "Traducido de un subtítulo que ha cambiado desde entonces.",
+      "too_short": "{target} líneas frente a {source} en el origen.",
+      "too_long": "{target} líneas cuando el origen solo tiene {source}.",
+      "unchanged_source_text": "Gran parte del texto quedó sin traducir.",
+      "target_language_mismatch": "No parece {language}.",
+      "drawing_artifact": "Contiene restos de comandos de dibujo.",
+      "unexpected_ass_tags": "Un subtítulo simple contiene códigos ASS.",
+      "ass_tag_mismatch": "El formato no coincide con el origen.",
+      "inline_ass_tag_placement": "Hay códigos de estilo mal colocados.",
+      "validation_error": "No se pudo leer el archivo.",
+      "sparse_source": "El origen solo tiene {source} líneas."
+    },
+    "automatic": {
+      "title": "Reparación automática",
+      "label": "Rehacer las traducciones dañadas que Lingarr encuentre",
+      "hint": "Cuando Lingarr vuelve a trabajar en un vídeo, por un idioma nuevo o un origen cambiado, rehace también las traducciones dañadas que ya haya. No repasa por sí solo los vídeos terminados; para eso usa Revisar mi biblioteca."
+    },
+    "repair": {
+      "title": "Reparar archivos",
+      "label": "Reparar subtítulos ASS dañados",
+      "hint": "Reescribe archivos de subtítulos con las traducciones que Lingarr aún conserva. No se envía nada al proveedor.",
+      "start": "Reparar",
+      "confirm": "¿Reescribir los archivos dañados? Se pueden reemplazar archivos traducidos por Lingarr.",
+      "running": "Reparando {processed} de {total}…",
+      "done": "Última vez: {scanned} archivos leídos, {repaired} reescritos, {damaged} aún dañados."
+    },
+    "translatedSince": "Traducido desde entonces. Revisa de nuevo para confirmarlo."
+  },
+  "tryIt": {
+    "open": "Probar con un subtítulo",
+    "title": "Probar el traductor",
+    "description": "No se guarda nada junto a tus vídeos.",
+    "search": "Busca tus películas y episodios",
+    "noResults": "No se encontró nada con subtítulos de texto.",
+    "drop": "O suelta aquí un archivo de subtítulos (.srt, .ass, .ssa, .vtt)",
+    "change": "Elegir otro",
+    "byLanguage": "El subtítulo se elige por el idioma de origen.",
+    "builtIn": "En el vídeo",
+    "from": "De",
+    "to": "A",
+    "lines": "Líneas",
+    "firstLines": "Primeras",
+    "allLines": "Todas",
+    "chooseLines": "Elegir líneas",
+    "chosen": "{count} elegidas",
+    "translate": "Traducir",
+    "stop": "Detener",
+    "working": "Traduciendo…",
+    "failed": "La prueba ha fallado.",
+    "summary": "{translated} de {total} líneas traducidas en {seconds} s.",
+    "tokens": "{count} tokens.",
+    "original": "Original",
+    "translation": "Traducción",
+    "notTranslated": "Sin traducir",
+    "details": "Registro y solicitudes",
+    "call": "Solicitud {number}, {ms} ms",
+    "requestBody": "Enviado",
+    "responseBody": "Recibido",
+    "history": "Pruebas anteriores"
+  },
+  "library": {
+    "filter": {
+      "label": "Filtrar por estado",
+      "all": "Todos",
+      "translated": "Traducidos",
+      "toTranslate": "Por traducir",
+      "waitingForSource": "Esperando una fuente",
+      "needsAttention": "Requiere atención",
+      "excluded": "Excluidos"
+    },
+    "layout": {
+      "label": "Vista",
+      "list": "Lista",
+      "grid": "Pósteres"
+    },
+    "empty": {
+      "noMovies": "Aún no hay películas. Aparecerán aquí cuando Radarr se haya sincronizado.",
+      "noMatch": "Ninguna película coincide.",
+      "clear": "Borrar filtros",
+      "noShows": "Aún no hay series. Aparecerán aquí cuando Sonarr se haya sincronizado."
+    },
+    "row": {
+      "open": "Abrir detalles de {title}",
+      "noSubtitles": "Sin subtítulos",
+      "excluded": "Excluido de la traducción",
+      "copies": "{count} copias"
+    },
+    "group": {
+      "allTranslated": "Todo traducido",
+      "failed": "{count} fallidos",
+      "pending": "{count} por traducir",
+      "mixed": "Mixto"
+    },
+    "action": {
+      "retry": "Reintentar",
+      "translate": "Traducir"
+    },
+    "detail": {
+      "close": "Cerrar",
+      "subtitles": "Subtítulos",
+      "subtitlesHint": "Selecciona un subtítulo para traducirlo o, si es una pista dentro del vídeo, extraerlo.",
+      "noSubtitles": "No se encontraron subtítulos para esta película.",
+      "loadingTracks": "Leyendo las pistas del vídeo…",
+      "rules": "Reglas para esta película",
+      "excludeHint": "Dejar esta película fuera de la traducción automática.",
+      "priorityHint": "Traducir esta película antes que las demás de la cola.",
+      "delayHint": "Esperar estas horas tras la aparición del archivo antes de traducir.",
+      "forced": "Forzado",
+      "default": "Pista predeterminada",
+      "showMore": "+{count} más",
+      "showFewer": "Mostrar menos"
+    },
+    "result": {
+      "failed": "No funcionó. Los detalles están en los registros.",
+      "repairsQueued": "{count} traducción(es) de reparación en cola",
+      "integrityOk": "Verificación de integridad superada. Nada que reparar."
+    },
+    "show": {
+      "noEpisodes": "Aún no hay episodios",
+      "allTranslated": "Los {count} episodios están traducidos",
+      "progress": "{translated} de {total} episodios traducidos",
+      "episodes": "{count} episodios",
+      "seasons": "Temporadas",
+      "loadingSeasons": "Leyendo las temporadas…",
+      "rules": "Reglas para esta serie",
+      "excludeHint": "Dejar esta serie fuera de la traducción automática.",
+      "priorityHint": "Traducir esta serie antes que las demás de la cola.",
+      "delayHint": "Esperar estas horas tras la aparición de un episodio antes de traducirlo."
+    }
   }
 }

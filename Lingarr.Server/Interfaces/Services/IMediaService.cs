@@ -19,6 +19,7 @@ public interface IMediaService
     /// <param name="ascending">Specifies whether the sorting should be in ascending order. If false, results are sorted in descending order.</param>
     /// <param name="pageNumber">The number of the page to retrieve. Must be greater than or equal to 1.</param>
     /// <param name="pageSize">The number of items per page. Must be greater than or equal to 1.</param>
+    /// <param name="filter">The group of movies to narrow the list to.</param>
     /// <returns>
     /// A task result containing a <see cref="PagedResult{MovieResponse}"/> a list of movies, 
     /// along with the total count of movies that match the criteria.
@@ -28,7 +29,21 @@ public interface IMediaService
         string? orderBy,
         bool ascending,
         int pageNumber,
-        int pageSize);
+        int pageSize,
+        LibraryFilter filter = LibraryFilter.All);
+
+    /// <summary>
+    /// Retrieves one movie, with the subtitle files found next to it.
+    /// </summary>
+    /// <param name="id">The movie's ID.</param>
+    /// <returns>The movie, or null when there is none with that ID.</returns>
+    Task<MovieResponse?> GetMovie(int id);
+
+    /// <summary>
+    /// Counts the movies in each library filter group.
+    /// </summary>
+    /// <returns>The number of movies in every group, in a single query.</returns>
+    Task<LibraryCounts> GetMovieCounts();
 
     /// <summary>
     /// Retrieves a paginated and optionally filtered and ordered list of shows asynchronously.
@@ -38,16 +53,18 @@ public interface IMediaService
     /// <param name="ascending">Specifies whether the sorting should be in ascending order. If false, results are sorted in descending order.</param>
     /// <param name="pageNumber">The number of the page to retrieve. Must be greater than or equal to 1.</param>
     /// <param name="pageSize">The number of items per page. Must be greater than or equal to 1.</param>
+    /// <param name="filter">The group of shows to narrow the list to (default is all of them).</param>
     /// <returns>
-    /// A task result containing a <see cref="PagedResult{Show}"/> a list of shows, 
-    /// along with the total count of shows that match the criteria.
+    /// A task result containing a <see cref="PagedResult{ShowResponse}"/> list of shows, each with the
+    /// state rolled up from its episodes, along with the total count of shows that match the criteria.
     /// </returns>
-    Task<PagedResult<Show>> GetShows(
+    Task<PagedResult<ShowResponse>> GetShows(
         string? searchQuery,
         string? orderBy,
         bool ascending,
         int pageNumber,
-        int pageSize);
+        int pageSize,
+        LibraryFilter filter = LibraryFilter.All);
 
     /// <summary>
     /// Retrieves a specific show by its ID, including its seasons and episodes.
@@ -56,7 +73,13 @@ public interface IMediaService
     /// <returns>
     /// A task result containing the show if found, or null if not found.
     /// </returns>
-    Task<Show?> GetShow(int id);
+    Task<ShowDetailResponse?> GetShow(int id);
+
+    /// <summary>
+    /// Counts the shows in each library filter group.
+    /// </summary>
+    /// <returns>The number of shows in every group.</returns>
+    Task<LibraryCounts> GetShowCounts();
 
     /// <summary>
     /// Retrieves a movie id (lingarr's id) from the database with a Radarr movie id.
@@ -120,7 +143,7 @@ public interface IMediaService
     /// <param name="mediaType">The type of media (Movie, Show, Season, or Episode).</param>
     /// <param name="id">The unique identifier of the media item.</param>
     /// <param name="hours">The amount of hours that needs to be set</param>
-    Task<bool> Threshold(MediaType mediaType, int id, int hours);
+    Task<bool> Threshold(MediaType mediaType, int id, int? hours);
     
     /// <summary>
     /// Toggles the priority status of a media item.
@@ -142,10 +165,4 @@ public interface IMediaService
     /// A task result containing an integer indicating the number of repair translations queued.
     /// </returns>
     Task<int> IntegrityCheck(MediaType mediaType, int id);
-    
-    /// <summary>
-    /// Starts a bulk integrity check for all Complete-state media items.
-    /// </summary>
-    /// <returns>The Hangfire job ID for tracking progress.</returns>
-    string StartBulkIntegrityCheck();
 }

@@ -5,10 +5,6 @@ namespace Lingarr.Server.Services.Subtitle;
 
 internal static class PlainTextSubtitleOutputRenderer
 {
-    private static readonly Regex AssDrawingBlockRegex = new(
-        @"\{\\p[1-9]\d*\}.*?\{\\p0\}",
-        RegexOptions.Singleline | RegexOptions.IgnoreCase | RegexOptions.Compiled);
-
     private static readonly Regex AssOverrideBlockRegex = new(
         @"\{[^}]*\}",
         RegexOptions.Singleline | RegexOptions.Compiled);
@@ -33,7 +29,10 @@ internal static class PlainTextSubtitleOutputRenderer
             return [];
         }
 
-        var normalized = SubtitleFormatterService.NormalizeLineBreaks(translatedText)
+        // Drawings are removed from the whole cue first: drawing mode can be switched on by any
+        // override block ({\an7\p1}), span line breaks, and end with the cue instead of {\p0}.
+        var normalized = SubtitleFormatterService.StripAssTagsAndDrawings(
+                SubtitleFormatterService.NormalizeLineBreaks(translatedText))
             .Replace("\\n", "\\N", StringComparison.Ordinal);
         var segments = normalized.Split("\\N", StringSplitOptions.None);
         var lines = new List<string>();
@@ -52,9 +51,28 @@ internal static class PlainTextSubtitleOutputRenderer
         return lines;
     }
 
+    public static bool ContainsAssMarkup(string text)
+    {
+        return AssOverrideBlockRegex.IsMatch(text);
+    }
+
     public static bool ShouldSkipSubtitle(IReadOnlyList<string> plainTextLines)
     {
-        return plainTextLines.Count == 0 || plainTextLines.All(ShouldSkipLine);
+        return plainTextLines.Count == 0 ||
+               IsUntaggedDrawing(plainTextLines) ||
+               plainTextLines.All(ShouldSkipLine);
+    }
+
+    /// <summary>
+    /// A vector path that lost its drawing tag earlier. Judged over the whole cue, because
+    /// wrapping can leave a last line of bare coordinates that looks like ordinary numbers.
+    /// </summary>
+    private static bool IsUntaggedDrawing(IReadOnlyList<string> plainTextLines)
+    {
+        var tokens = plainTextLines.SelectMany(GetTokens).ToList();
+        return tokens.Count >= 3 &&
+               tokens[0].Equals("m", StringComparison.OrdinalIgnoreCase) &&
+               tokens.All(IsDrawingToken);
     }
 
     private static bool ShouldSkipLine(string line)
@@ -95,9 +113,7 @@ internal static class PlainTextSubtitleOutputRenderer
             return string.Empty;
         }
 
-        var cleaned = AssDrawingBlockRegex.Replace(input, string.Empty);
-        cleaned = AssOverrideBlockRegex.Replace(cleaned, string.Empty);
-        cleaned = HtmlTagRegex.Replace(cleaned, string.Empty);
+        var cleaned = HtmlTagRegex.Replace(input, string.Empty);
 
         cleaned = cleaned
             .Replace("\\N", " ", StringComparison.Ordinal)

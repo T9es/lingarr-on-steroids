@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Lingarr.Core.Entities;
+using Lingarr.Core.Enum;
 
 namespace Lingarr.Server.Services.Subtitle;
 
@@ -27,9 +28,55 @@ public static class SubtitleLanguageHelper
     /// </summary>
     public const int ForcedDialogueMinimumEntries = 50;
 
+    /// <summary>
+    /// Algorithm version stored next to a detected language. Stored verdicts from an older
+    /// version are ignored so the language check can be improved without a schema change.
+    /// </summary>
+    public const int CurrentLanguageDetectionVersion = SubtitleLanguageContradictionDetector.DetectionVersion;
+
+    /// <summary>
+    /// Confidence required before a detected language is used for matching and translation.
+    /// Below this threshold the declared container tag keeps winning and the check reason is
+    /// surfaced instead of overriding.
+    /// </summary>
+    public const double MinimumEffectiveLanguageConfidence = 0.90;
+
+    /// <summary>
+    /// Returns the language that should be used for matching and translation: a high
+    /// confidence detected language when it contradicts the container tag, otherwise the
+    /// normalized declared tag. The declared tag itself is never rewritten.
+    /// </summary>
+    public static string? GetEffectiveLanguage(EmbeddedSubtitle subtitle)
+    {
+        if (subtitle.DetectedLanguage is { } detected &&
+            subtitle.DetectedLanguageConfidence is >= MinimumEffectiveLanguageConfidence &&
+            subtitle.LanguageDetectionVersion == CurrentLanguageDetectionVersion &&
+            TryNormalizeKnownLanguageCode(detected, out var detectedCode))
+        {
+            return detectedCode;
+        }
+
+        return TryNormalizeKnownLanguageCode(subtitle.Language, out var declaredCode)
+            ? declaredCode
+            : null;
+    }
+
+    /// <summary>
+    /// Matches the effective language of a subtitle stream against a language code.
+    /// </summary>
+    public static bool LanguageMatchesEffective(EmbeddedSubtitle subtitle, string? language)
+    {
+        return LanguageMatches(GetEffectiveLanguage(subtitle), language);
+    }
+
     private static readonly Regex FileNameLanguageTokenRegex = new(
         @"(?<=^|[.\s_\-\[\]\(\)])([a-z]{2,3}(?:-[a-z]{2,4})?)(?=$|[.\s_\-\[\]\(\)])",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    /// <summary>"Non-English Parts", but not "English (Non-SDH)".</summary>
+    private static readonly Regex NonEnglishTitleRegex = new(
+        @"\bnon[\s\-_.]?english\b",
+        RegexOptions.Compiled);
+
     private static readonly Regex TokenSeparatorRegex = new(@"[.\s_\-\[\]\(\)\{\}/\\]+", RegexOptions.Compiled);
 
     private static readonly Dictionary<string, string> Iso639Map = new(StringComparer.OrdinalIgnoreCase)
@@ -264,7 +311,7 @@ public static class SubtitleLanguageHelper
     {
         var score = 0;
 
-        if (LanguageMatches(subtitle.Language, preferredLanguage))
+        if (LanguageMatchesEffective(subtitle, preferredLanguage))
         {
             score += 50;
         }
@@ -351,6 +398,19 @@ public static class SubtitleLanguageHelper
         if (!subtitle.IsForced)
         {
             return titleType;
+        }
+
+        // A track that was read before is judged by its dialogue: a karaoke track has thousands of
+        // entries without being dialogue.
+        entryCount = subtitle.DialogueEntryCount ?? entryCount;
+
+        // OCR output is not stored in ExtractedPath, so callers that only pass the raw
+        // subtitle would otherwise classify a recovered full-dialogue bitmap track as
+        // forced signs forever. Use the analyzed cue count when the OCR result is usable.
+        if (!entryCount.HasValue &&
+            subtitle.OcrStatus is SubtitleOcrStatus.Succeeded or SubtitleOcrStatus.Approved)
+        {
+            entryCount = subtitle.OcrCueCount;
         }
 
         if (string.Equals(titleType, TypeCommentary, StringComparison.OrdinalIgnoreCase))
@@ -509,7 +569,7 @@ public static class SubtitleLanguageHelper
             for (var i = 0; i < configuredLanguages.Count; i++)
             {
                 var configuredLanguage = configuredLanguages[i];
-                if (LanguageMatches(candidate.Language, configuredLanguage))
+                if (LanguageMatchesEffective(candidate, configuredLanguage))
                 {
                     var contentScoreAdjustment = contentScoreAdjustmentSelector?.Invoke(candidate) ?? 0;
                     var baseScore = ScoreSubtitleCandidate(candidate, configuredLanguage, contentScoreAdjustment);
@@ -588,6 +648,7 @@ public static class SubtitleLanguageHelper
         if (tokens.Contains("forced") ||
             tokens.Contains("force") ||
             tokens.Contains("foreign") ||
+            NonEnglishTitleRegex.IsMatch(normalized) ||
             normalized.Contains("foreign only", StringComparison.OrdinalIgnoreCase))
         {
             return TypeForced;

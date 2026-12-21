@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data.Common;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Lingarr.Core.Configuration;
@@ -10,6 +11,7 @@ using Lingarr.Core.Entities;
 using Lingarr.Core.Enum;
 using Lingarr.Server.Interfaces.Services;
 using Lingarr.Server.Interfaces.Services.Subtitle;
+using Lingarr.Server.Interfaces.Services.Translation;
 using Lingarr.Server.Models;
 using Lingarr.Server.Models.Subtitle;
 using Lingarr.Server.Services;
@@ -56,6 +58,49 @@ public class MediaStateServiceTests : IDisposable
                 It.IsAny<IReadOnlyCollection<Models.FileSystem.Subtitles>>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync((SourceSubtitleSnapshot?)null);
+
+        // External files are picked by the real rules; tests that care about snapshots override them.
+        var pickExternalSource = new SourceSubtitleSnapshotService(
+            _context,
+            _settingServiceMock.Object,
+            _subtitleServiceMock.Object,
+            NullLogger<SourceSubtitleSnapshotService>.Instance);
+        _sourceSubtitleSnapshotServiceMock
+            .Setup(s => s.ResolveExternalSourceWithAutoAsync(
+                It.IsAny<Lingarr.Core.Interfaces.IMedia>(),
+                It.IsAny<IReadOnlyCollection<Models.FileSystem.Subtitles>?>(),
+                true,
+                It.IsAny<IReadOnlyList<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns((Lingarr.Core.Interfaces.IMedia media,
+                    IReadOnlyCollection<Models.FileSystem.Subtitles>? files,
+                    bool auto,
+                    IReadOnlyList<string>? targets,
+                    CancellationToken token) =>
+                pickExternalSource.ResolveExternalSourceWithAutoAsync(media, files, auto, targets, token));
+        _sourceSubtitleSnapshotServiceMock
+            .Setup(s => s.ResolveExternalSourceWithAutoAsync(
+                It.IsAny<Lingarr.Core.Interfaces.IMedia>(),
+                It.IsAny<IReadOnlyCollection<Models.FileSystem.Subtitles>?>(),
+                false,
+                It.IsAny<IReadOnlyList<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Lingarr.Core.Interfaces.IMedia _,
+                IReadOnlyCollection<Models.FileSystem.Subtitles>? files,
+                bool _,
+                IReadOnlyList<string>? _,
+                CancellationToken _) =>
+            {
+                var english = ExternalSubtitleCandidateHelper.SelectPrimarySourceCandidate(files!, ["en"], false);
+                return english == null
+                    ? null
+                    : new ResolvedExternalSourceSubtitle
+                    {
+                        Subtitle = english.Subtitle,
+                        SourceLanguage = "en",
+                        Snapshot = pickExternalSource.CreateExternalSnapshot(english.Subtitle.Path, "en")
+                    };
+            });
 
         _sourceSubtitleSnapshotServiceMock
             .Setup(s => s.GetStaleTargetLanguagesAsync(
@@ -347,6 +392,390 @@ public class MediaStateServiceTests : IDisposable
         var state = await service.UpdateStateAsync(movie, MediaType.Movie);
 
         Assert.Equal(TranslationState.Complete, state);
+    }
+
+    [Fact]
+    public async Task ComputeStateAsync_AutoModeDoesNotUseCurrentLegacyGeneratedOutputAsSource()
+    {
+        const int movieId = 51;
+        var movie = new Movie
+        {
+            Id = movieId,
+            RadarrId = movieId,
+            Title = "Auto Output Feedback",
+            Path = "/movies/auto-output-feedback",
+            FileName = "auto-output-feedback.mkv",
+            DateAdded = DateTime.UtcNow
+        };
+        var generatedPath = "/movies/auto-output-feedback/auto-output-feedback.pl.srt";
+        _context.Movies.Add(movie);
+        _context.TranslationRequests.Add(new TranslationRequest
+        {
+            MediaId = movieId,
+            MediaType = MediaType.Movie,
+            WorkloadKind = TranslationWorkloadKind.Library,
+            Title = movie.Title,
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            Status = TranslationStatus.Completed,
+            TranslatedSubtitle = generatedPath
+        });
+        await _context.SaveChangesAsync();
+
+        _settingServiceMock
+            .Setup(s => s.GetSettingAsJson<SourceLanguage>(SettingKeys.Translation.SourceLanguages))
+            .ReturnsAsync([]);
+        _settingServiceMock
+            .Setup(s => s.GetSettingAsJson<SourceLanguage>(SettingKeys.Translation.TargetLanguages))
+            .ReturnsAsync([new SourceLanguage { Code = "de", Name = "German" }]);
+        _settingServiceMock
+            .Setup(s => s.GetSetting(SettingKeys.Translation.SourceLanguageMode))
+            .ReturnsAsync("auto");
+        _settingServiceMock
+            .Setup(s => s.GetSetting(SettingKeys.Translation.SubtitleOutputMode))
+            .ReturnsAsync("srt-only");
+        _subtitleServiceMock
+            .Setup(s => s.GetAllSubtitles(movie.Path!))
+            .ReturnsAsync([
+                new Models.FileSystem.Subtitles
+                {
+                    Path = generatedPath,
+                    FileName = "auto-output-feedback.pl.srt",
+                    Language = "pl",
+                    Format = ".srt"
+                }
+            ]);
+
+        var service = new MediaStateService(
+            _context,
+            _settingServiceMock.Object,
+            _subtitleServiceMock.Object,
+            _sourceSubtitleSnapshotServiceMock.Object,
+            _cacheServiceMock.Object,
+            NullLogger<MediaStateService>.Instance);
+
+        var state = await service.UpdateStateAsync(movie, MediaType.Movie);
+
+        Assert.Equal(TranslationState.AwaitingSource, state);
+    }
+
+    [Theory]
+    [InlineData(TranslationWorkloadKind.Library, 999)]
+    [InlineData(TranslationWorkloadKind.Upload, 52)]
+    public async Task ComputeStateAsync_AutoModeDoesNotExcludeGeneratedOutputFromOtherMediaOrWorkloads(
+        TranslationWorkloadKind workloadKind,
+        int metadataMediaId)
+    {
+        const int movieId = 52;
+        var movie = new Movie
+        {
+            Id = movieId,
+            RadarrId = movieId,
+            Title = "Scoped Auto Output",
+            Path = "/movies/scoped-auto-output",
+            FileName = "scoped-auto-output.mkv",
+            DateAdded = DateTime.UtcNow
+        };
+        var generatedPath = "/movies/scoped-auto-output/scoped-auto-output.pl.srt";
+        _context.Movies.Add(movie);
+        _context.TranslationRequests.Add(new TranslationRequest
+        {
+            MediaId = metadataMediaId,
+            MediaType = MediaType.Movie,
+            WorkloadKind = workloadKind,
+            Title = "Earlier unrelated translation",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            Status = TranslationStatus.Completed,
+            TranslatedSubtitle = generatedPath
+        });
+        await _context.SaveChangesAsync();
+
+        _settingServiceMock
+            .Setup(s => s.GetSettingAsJson<SourceLanguage>(SettingKeys.Translation.SourceLanguages))
+            .ReturnsAsync([]);
+        _settingServiceMock
+            .Setup(s => s.GetSettingAsJson<SourceLanguage>(SettingKeys.Translation.TargetLanguages))
+            .ReturnsAsync([new SourceLanguage { Code = "de", Name = "German" }]);
+        _settingServiceMock
+            .Setup(s => s.GetSetting(SettingKeys.Translation.SourceLanguageMode))
+            .ReturnsAsync("auto");
+        _settingServiceMock
+            .Setup(s => s.GetSetting(SettingKeys.Translation.SubtitleOutputMode))
+            .ReturnsAsync("srt-only");
+        _subtitleServiceMock
+            .Setup(s => s.GetAllSubtitles(movie.Path!))
+            .ReturnsAsync([
+                new Models.FileSystem.Subtitles
+                {
+                    Path = generatedPath,
+                    FileName = "scoped-auto-output.pl.srt",
+                    Language = "pl",
+                    Format = ".srt"
+                }
+            ]);
+
+        var service = new MediaStateService(
+            _context,
+            _settingServiceMock.Object,
+            _subtitleServiceMock.Object,
+            _sourceSubtitleSnapshotServiceMock.Object,
+            _cacheServiceMock.Object,
+            NullLogger<MediaStateService>.Instance);
+
+        var state = await service.UpdateStateAsync(movie, MediaType.Movie);
+
+        Assert.Equal(TranslationState.Pending, state);
+    }
+
+    [Fact]
+    public async Task ComputeStateAsync_AutoModeDoesNotScoreOrMarkSourceLanguageTargetStale()
+    {
+        const int movieId = 53;
+        var movie = new Movie
+        {
+            Id = movieId,
+            RadarrId = movieId,
+            Title = "Auto Mixed Source And Target",
+            Path = "/movies/auto-mixed-source-target",
+            FileName = "auto-mixed-source-target.mkv",
+            DateAdded = DateTime.UtcNow
+        };
+        var generatedPolishPath = "/movies/auto-mixed-source-target/auto-mixed-source-target.pl.srt";
+        _context.Movies.Add(movie);
+        _context.TranslationRequests.Add(new TranslationRequest
+        {
+            MediaId = movieId,
+            MediaType = MediaType.Movie,
+            WorkloadKind = TranslationWorkloadKind.Library,
+            Title = movie.Title,
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            Status = TranslationStatus.Completed,
+            GeneratedSubtitlePaths = System.Text.Json.JsonSerializer.Serialize(new[] { generatedPolishPath })
+        });
+        await _context.SaveChangesAsync();
+
+        _settingServiceMock
+            .Setup(s => s.GetSettingAsJson<SourceLanguage>(SettingKeys.Translation.SourceLanguages))
+            .ReturnsAsync([]);
+        _settingServiceMock
+            .Setup(s => s.GetSettingAsJson<SourceLanguage>(SettingKeys.Translation.TargetLanguages))
+            .ReturnsAsync([
+                new SourceLanguage { Code = "en", Name = "English" },
+                new SourceLanguage { Code = "pl", Name = "Polish" }
+            ]);
+        _settingServiceMock
+            .Setup(s => s.GetSetting(SettingKeys.Translation.SourceLanguageMode))
+            .ReturnsAsync("auto");
+        _settingServiceMock
+            .Setup(s => s.GetSetting(SettingKeys.Translation.SubtitleOutputMode))
+            .ReturnsAsync("srt-only");
+        _settingServiceMock
+            .Setup(s => s.GetSetting(SettingKeys.SubtitleValidation.SkipWhenTargetEmbedded))
+            .ReturnsAsync("false");
+        _subtitleServiceMock
+            .Setup(s => s.GetAllSubtitles(movie.Path!))
+            .ReturnsAsync([
+                new Models.FileSystem.Subtitles
+                {
+                    Path = "/movies/auto-mixed-source-target/auto-mixed-source-target.en.srt",
+                    FileName = "auto-mixed-source-target.en.srt",
+                    Language = "en",
+                    Format = ".srt"
+                },
+                new Models.FileSystem.Subtitles
+                {
+                    Path = generatedPolishPath,
+                    FileName = "auto-mixed-source-target.pl.srt",
+                    Language = "pl",
+                    Format = ".srt"
+                }
+            ]);
+        _sourceSubtitleSnapshotServiceMock
+            .Setup(s => s.ResolveCurrentSnapshotWithAutoAsync(
+                It.IsAny<Lingarr.Core.Interfaces.IMedia>(),
+                MediaType.Movie,
+                It.IsAny<IReadOnlyCollection<EmbeddedSubtitle>>(),
+                It.IsAny<IReadOnlyCollection<Models.FileSystem.Subtitles>>(),
+                true,
+                It.IsAny<IReadOnlyList<string>>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SourceSubtitleSnapshot
+            {
+                SourceType = SourceSubtitleSnapshot.ExternalType,
+                SourceLanguage = "en",
+                Identity = "external|en|/movies/auto-mixed-source-target/auto-mixed-source-target.en.srt",
+                Fingerprint = "english-source"
+            });
+        List<string>? staleCheckTargets = null;
+        _sourceSubtitleSnapshotServiceMock
+            .Setup(s => s.GetStaleTargetLanguagesAsync(
+                movieId,
+                MediaType.Movie,
+                It.IsAny<IEnumerable<string>>(),
+                It.IsAny<SourceSubtitleSnapshot?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns((int mediaId, MediaType mediaType, IEnumerable<string> targets,
+                SourceSubtitleSnapshot? currentSnapshot, CancellationToken cancellationToken) =>
+            {
+                staleCheckTargets = targets.ToList();
+                return Task.FromResult(new HashSet<string>(
+                    targets.Where(target => SubtitleLanguageHelper.LanguageMatches(target, "en")),
+                    StringComparer.OrdinalIgnoreCase));
+            });
+
+        var service = new MediaStateService(
+            _context,
+            _settingServiceMock.Object,
+            _subtitleServiceMock.Object,
+            _sourceSubtitleSnapshotServiceMock.Object,
+            _cacheServiceMock.Object,
+            NullLogger<MediaStateService>.Instance);
+
+        var state = await service.UpdateStateAsync(movie, MediaType.Movie);
+
+        Assert.Equal(TranslationState.Complete, state);
+        Assert.Equal(new[] { "pl" }, staleCheckTargets);
+    }
+
+    [Fact]
+    public async Task ComputeStateAsync_AutoModeUsesStoredSidecarLanguageForExtensionlessFileName()
+    {
+        const int movieId = 61;
+        var movie = new Movie
+        {
+            Id = movieId,
+            RadarrId = movieId,
+            Title = "Sidecar Language",
+            Path = "/movies/sidecar-language",
+            FileName = "sidecar-language.mkv",
+            DateAdded = DateTime.UtcNow
+        };
+        _context.Movies.Add(movie);
+        await _context.SaveChangesAsync();
+
+        _settingServiceMock
+            .Setup(s => s.GetSettingAsJson<SourceLanguage>(SettingKeys.Translation.SourceLanguages))
+            .ReturnsAsync([]);
+        _settingServiceMock
+            .Setup(s => s.GetSettingAsJson<SourceLanguage>(SettingKeys.Translation.TargetLanguages))
+            .ReturnsAsync([new SourceLanguage { Code = "de", Name = "German" }]);
+        _settingServiceMock
+            .Setup(s => s.GetSetting(SettingKeys.Translation.SourceLanguageMode))
+            .ReturnsAsync("auto");
+        _settingServiceMock
+            .Setup(s => s.GetSetting(SettingKeys.Translation.SubtitleOutputMode))
+            .ReturnsAsync("srt-only");
+        _subtitleServiceMock
+            .Setup(s => s.GetAllSubtitles(movie.Path!))
+            .ReturnsAsync([
+                new Models.FileSystem.Subtitles
+                {
+                    Path = "/movies/sidecar-language/sidecar-language.en.srt",
+                    FileName = "sidecar-language.en",
+                    Language = "en",
+                    Format = ".srt"
+                }
+            ]);
+
+        var service = new MediaStateService(
+            _context,
+            _settingServiceMock.Object,
+            _subtitleServiceMock.Object,
+            _sourceSubtitleSnapshotServiceMock.Object,
+            _cacheServiceMock.Object,
+            NullLogger<MediaStateService>.Instance);
+
+        var state = await service.UpdateStateAsync(movie, MediaType.Movie);
+
+        Assert.Equal(TranslationState.Pending, state);
+    }
+
+    [Fact]
+    public async Task ComputeStateAsync_AutoModeAwaitsSourceWhenOnlyForcedOrGeneratedFilesExist()
+    {
+        const int movieId = 54;
+        var movie = new Movie
+        {
+            Id = movieId,
+            RadarrId = movieId,
+            Title = "Auto Snapshot Validation",
+            Path = "/movies/auto-snapshot-validation",
+            FileName = "auto-snapshot-validation.mkv",
+            DateAdded = DateTime.UtcNow
+        };
+        var generatedGermanPath = "/movies/auto-snapshot-validation/auto-snapshot-validation.de.srt";
+        _context.Movies.Add(movie);
+        _context.TranslationRequests.Add(new TranslationRequest
+        {
+            MediaId = movieId,
+            MediaType = MediaType.Movie,
+            WorkloadKind = TranslationWorkloadKind.Library,
+            Title = movie.Title,
+            SourceLanguage = "en",
+            TargetLanguage = "de",
+            Status = TranslationStatus.Completed,
+            GeneratedSubtitlePaths = System.Text.Json.JsonSerializer.Serialize(new[] { generatedGermanPath })
+        });
+        await _context.SaveChangesAsync();
+
+        _settingServiceMock
+            .Setup(s => s.GetSettingAsJson<SourceLanguage>(SettingKeys.Translation.SourceLanguages))
+            .ReturnsAsync([]);
+        _settingServiceMock
+            .Setup(s => s.GetSettingAsJson<SourceLanguage>(SettingKeys.Translation.TargetLanguages))
+            .ReturnsAsync([
+                new SourceLanguage { Code = "pl", Name = "Polish" },
+                new SourceLanguage { Code = "de", Name = "German" }
+            ]);
+        _settingServiceMock
+            .Setup(s => s.GetSetting(SettingKeys.Translation.SourceLanguageMode))
+            .ReturnsAsync("auto");
+        _settingServiceMock
+            .Setup(s => s.GetSetting(SettingKeys.Translation.SubtitleOutputMode))
+            .ReturnsAsync("srt-only");
+        _sourceSubtitleSnapshotServiceMock
+            .Setup(s => s.ResolveCurrentSnapshotWithAutoAsync(
+                It.IsAny<Lingarr.Core.Interfaces.IMedia>(),
+                MediaType.Movie,
+                It.IsAny<IReadOnlyCollection<EmbeddedSubtitle>>(),
+                It.IsAny<IReadOnlyCollection<Models.FileSystem.Subtitles>?>(),
+                true,
+                It.IsAny<IReadOnlyList<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((SourceSubtitleSnapshot?)null);
+        _subtitleServiceMock
+            .Setup(s => s.GetAllSubtitles(movie.Path!))
+            .ReturnsAsync([
+                new Models.FileSystem.Subtitles
+                {
+                    Path = "/movies/auto-snapshot-validation/auto-snapshot-validation.pl.forced.srt",
+                    FileName = "auto-snapshot-validation.pl.forced.srt",
+                    Language = "pl",
+                    Caption = "Forced",
+                    Format = ".srt"
+                },
+                new Models.FileSystem.Subtitles
+                {
+                    Path = generatedGermanPath,
+                    FileName = "auto-snapshot-validation.de.srt",
+                    Language = "de",
+                    Format = ".srt"
+                }
+            ]);
+
+        var service = new MediaStateService(
+            _context,
+            _settingServiceMock.Object,
+            _subtitleServiceMock.Object,
+            _sourceSubtitleSnapshotServiceMock.Object,
+            _cacheServiceMock.Object,
+            NullLogger<MediaStateService>.Instance);
+
+        var state = await service.UpdateStateAsync(movie, MediaType.Movie);
+
+        Assert.Equal(TranslationState.AwaitingSource, state);
     }
 
     [Fact]
@@ -1311,5 +1740,271 @@ public class MediaStateServiceTests : IDisposable
         var state = await service.UpdateStateAsync(movie, MediaType.Movie);
 
         Assert.Equal(TranslationState.AwaitingSource, state);
+    }
+
+    [Fact]
+    public async Task GetMediaNeedingTranslationAsync_ExcludesMissingMedia()
+    {
+        var presentMovie = new Movie
+        {
+            Id = 71,
+            RadarrId = 71,
+            Title = "Present Movie",
+            Path = "/movies/present",
+            FileName = "present.mkv",
+            DateAdded = DateTime.UtcNow,
+            TranslationState = TranslationState.Pending
+        };
+        var missingMovie = new Movie
+        {
+            Id = 72,
+            RadarrId = 72,
+            Title = "Missing Movie",
+            Path = "/movies/missing",
+            FileName = "missing.mkv",
+            DateAdded = DateTime.UtcNow,
+            TranslationState = TranslationState.Pending,
+            MissingSince = DateTime.UtcNow.AddDays(-2)
+        };
+        var show = new Show
+        {
+            Id = 71,
+            SonarrId = 71,
+            Title = "Show",
+            Path = "/shows/show",
+            DateAdded = DateTime.UtcNow
+        };
+        var season = new Season
+        {
+            Id = 71,
+            SeasonNumber = 1,
+            Show = show
+        };
+        var presentEpisode = new Episode
+        {
+            Id = 73,
+            SonarrId = 71,
+            EpisodeNumber = 1,
+            Title = "Present Episode",
+            Path = "/shows/show",
+            FileName = "present",
+            Season = season,
+            DateAdded = DateTime.UtcNow,
+            TranslationState = TranslationState.Pending
+        };
+        var missingEpisode = new Episode
+        {
+            Id = 74,
+            SonarrId = 72,
+            EpisodeNumber = 2,
+            Title = "Missing Episode",
+            Path = "/shows/show",
+            FileName = "missing",
+            Season = season,
+            DateAdded = DateTime.UtcNow,
+            TranslationState = TranslationState.Pending,
+            MissingSince = DateTime.UtcNow.AddDays(-2)
+        };
+        season.Episodes.AddRange([presentEpisode, missingEpisode]);
+        show.Seasons.Add(season);
+        _context.Movies.AddRange(presentMovie, missingMovie);
+        _context.Shows.Add(show);
+        await _context.SaveChangesAsync();
+
+        var service = new MediaStateService(
+            _context,
+            _settingServiceMock.Object,
+            _subtitleServiceMock.Object,
+            _sourceSubtitleSnapshotServiceMock.Object,
+            _cacheServiceMock.Object,
+            NullLogger<MediaStateService>.Instance);
+
+        var candidates = await service.GetMediaNeedingTranslationAsync(10);
+
+        Assert.Contains(candidates, candidate => candidate.Media.Id == presentMovie.Id);
+        Assert.Contains(candidates, candidate => candidate.Media.Id == presentEpisode.Id);
+        Assert.DoesNotContain(candidates, candidate => candidate.Media.Id == missingMovie.Id);
+        Assert.DoesNotContain(candidates, candidate => candidate.Media.Id == missingEpisode.Id);
+    }
+
+    [Theory]
+    [InlineData(46, 270.0, true, TranslationState.Complete)]    // a complete short-form translation counts
+    [InlineData(1, 270.0, true, TranslationState.Pending)]      // a one-cue stub still does not
+    [InlineData(46, null, true, TranslationState.Pending)]      // unknown runtime keeps the fixed floor
+    [InlineData(46, 270.0, false, TranslationState.Pending)]    // no duration provider keeps the fixed floor
+    [InlineData(45, 1500.0, true, TranslationState.Pending)]    // 25 minute media is judged as before
+    [InlineData(55, 2400.0, true, TranslationState.Complete)]   // long media is not held to the 100 entry source floor
+    public async Task ComputeStateAsync_JudgesAnExternalTargetByTheRuntimeOfTheMedia(
+        int polishEntries,
+        double? durationSeconds,
+        bool hasDurationProvider,
+        TranslationState expectedState)
+    {
+        var tempDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDirectory);
+
+        try
+        {
+            File.WriteAllText(Path.Combine(tempDirectory, "short.s01e01.mkv"), string.Empty);
+            var polishPath = Path.Combine(tempDirectory, "short.s01e01.pl.srt");
+            File.WriteAllText(polishPath, Subtitle.TargetDialogueFloorTests.BuildSrt(polishEntries));
+
+            var movie = new Movie
+            {
+                Id = 31,
+                RadarrId = 31,
+                Title = "Short Episode",
+                Path = tempDirectory,
+                FileName = "short.s01e01.mkv",
+                DateAdded = DateTime.UtcNow
+            };
+            movie.EmbeddedSubtitles.Add(new EmbeddedSubtitle
+            {
+                MovieId = 31,
+                Language = "eng",
+                IsTextBased = true,
+                CodecName = "subrip",
+                StreamIndex = 2
+            });
+            _context.Movies.Add(movie);
+            await _context.SaveChangesAsync();
+
+            _settingServiceMock
+                .SetupSequence(s => s.GetSettingAsJson<SourceLanguage>(It.IsAny<string>()))
+                .ReturnsAsync([new SourceLanguage { Name = "English", Code = "en" }])
+                .ReturnsAsync([new SourceLanguage { Name = "Polish", Code = "pl" }]);
+            _subtitleServiceMock
+                .Setup(s => s.GetAllSubtitles(It.IsAny<string>()))
+                .ReturnsAsync([
+                    new Models.FileSystem.Subtitles
+                    {
+                        FileName = "short.s01e01.pl.srt",
+                        Language = "pl",
+                        Path = polishPath,
+                        Format = ".srt"
+                    }
+                ]);
+
+            var durationProvider = new Mock<IMediaDurationProvider>();
+            durationProvider
+                .Setup(provider => provider.GetDurationSecondsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(durationSeconds);
+
+            var service = new MediaStateService(
+                _context,
+                _settingServiceMock.Object,
+                _subtitleServiceMock.Object,
+                _sourceSubtitleSnapshotServiceMock.Object,
+                _cacheServiceMock.Object,
+                NullLogger<MediaStateService>.Instance,
+                mediaDurationProvider: hasDurationProvider ? durationProvider.Object : null);
+
+            var state = await service.UpdateStateAsync(movie, MediaType.Movie);
+
+            Assert.Equal(expectedState, state);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDirectory))
+            {
+                Directory.Delete(tempDirectory, recursive: true);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(46, false, 210.0, true, TranslationState.Pending)]         // a short episode's extracted track is a usable source
+    [InlineData(3, false, 210.0, true, TranslationState.AwaitingSource)]   // a stub track still is not
+    [InlineData(46, false, null, true, TranslationState.AwaitingSource)]   // unknown runtime keeps the fixed check
+    [InlineData(46, false, 210.0, false, TranslationState.AwaitingSource)] // no duration provider keeps the fixed check
+    [InlineData(46, false, 1500.0, true, TranslationState.AwaitingSource)] // 25 minute media is judged as before
+    [InlineData(55, true, 1500.0, true, TranslationState.AwaitingSource)]  // 25 minutes need 63 entries; the job refuses this track
+    public async Task ComputeStateAsync_JudgesAnExtractedEmbeddedSourceByTheRuntimeOfTheMedia(
+        int extractedEntries,
+        bool withSignsTrack,
+        double? durationSeconds,
+        bool hasDurationProvider,
+        TranslationState expectedState)
+    {
+        var tempDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDirectory);
+
+        try
+        {
+            File.WriteAllText(Path.Combine(tempDirectory, "short.s01e02.mkv"), string.Empty);
+            var extractedPath = Path.Combine(tempDirectory, "short.s01e02.en.srt");
+            File.WriteAllText(extractedPath, Subtitle.TargetDialogueFloorTests.BuildSrt(extractedEntries));
+
+            var movie = new Movie
+            {
+                Id = 32,
+                RadarrId = 32,
+                Title = "Short Episode With Extracted Source",
+                Path = tempDirectory,
+                FileName = "short.s01e02.mkv",
+                DateAdded = DateTime.UtcNow
+            };
+            movie.EmbeddedSubtitles.Add(new EmbeddedSubtitle
+            {
+                MovieId = 32,
+                Language = "eng",
+                IsTextBased = true,
+                CodecName = "subrip",
+                StreamIndex = 2,
+                IsExtracted = true,
+                ExtractedPath = extractedPath
+            });
+            if (withSignsTrack)
+            {
+                var signsPath = Path.Combine(tempDirectory, "short.s01e02.signs.en.srt");
+                File.WriteAllText(signsPath, Subtitle.TargetDialogueFloorTests.BuildSrt(10));
+                movie.EmbeddedSubtitles.Add(new EmbeddedSubtitle
+                {
+                    MovieId = 32,
+                    Language = "eng",
+                    Title = "Signs & Songs",
+                    IsTextBased = true,
+                    CodecName = "subrip",
+                    StreamIndex = 3,
+                    IsExtracted = true,
+                    ExtractedPath = signsPath
+                });
+            }
+            _context.Movies.Add(movie);
+            await _context.SaveChangesAsync();
+
+            _settingServiceMock
+                .SetupSequence(s => s.GetSettingAsJson<SourceLanguage>(It.IsAny<string>()))
+                .ReturnsAsync([new SourceLanguage { Name = "English", Code = "en" }])
+                .ReturnsAsync([new SourceLanguage { Name = "Polish", Code = "pl" }]);
+            _subtitleServiceMock
+                .Setup(s => s.GetAllSubtitles(It.IsAny<string>()))
+                .ReturnsAsync([]);
+
+            var durationProvider = new Mock<IMediaDurationProvider>();
+            durationProvider
+                .Setup(provider => provider.GetDurationSecondsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(durationSeconds);
+
+            var service = new MediaStateService(
+                _context,
+                _settingServiceMock.Object,
+                _subtitleServiceMock.Object,
+                _sourceSubtitleSnapshotServiceMock.Object,
+                _cacheServiceMock.Object,
+                NullLogger<MediaStateService>.Instance,
+                mediaDurationProvider: hasDurationProvider ? durationProvider.Object : null);
+
+            var state = await service.UpdateStateAsync(movie, MediaType.Movie);
+
+            Assert.Equal(expectedState, state);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDirectory))
+            {
+                Directory.Delete(tempDirectory, recursive: true);
+            }
+        }
     }
 }

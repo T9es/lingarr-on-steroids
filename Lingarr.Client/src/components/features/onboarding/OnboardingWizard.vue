@@ -17,7 +17,7 @@
             class="bg-secondary flex h-[95vh] w-full max-w-6xl flex-col overflow-x-hidden overflow-y-hidden rounded-lg shadow-2xl">
             <!-- Header with language selector, theme selector and skip button -->
             <header
-                class="border-accent flex items-center justify-between gap-4 overflow-visible border-b px-4 py-4 sm:px-6 lg:px-8">
+                class="border-field flex items-center justify-between gap-4 overflow-visible border-b px-4 py-4 sm:px-6 lg:px-8">
                 <div class="relative flex items-center gap-3">
                     <!-- Language Selector -->
                     <LanguageSelect />
@@ -52,7 +52,7 @@
                                         :key="theme"
                                         class="hover:bg-secondary-focus text-secondary-content block w-full cursor-pointer px-4 py-2 text-left text-sm capitalize"
                                         @click="setTheme(theme)">
-                                        {{ theme }}
+                                        {{ theme.replace('-', ' ') }}
                                     </button>
                                 </div>
                             </div>
@@ -60,15 +60,16 @@
                     </Teleport>
                 </div>
                 <button
+                    type="button"
                     class="text-secondary-content hover:text-primary-content cursor-pointer text-sm transition-colors"
-                    @click="handleSkip">
+                    @click="onboardingStore.skip()">
                     {{ translate('onboarding.skipSetup') }}
                 </button>
             </header>
 
             <!-- Progress indicator -->
             <div
-                class="border-accent flex items-center justify-center gap-2 border-b px-4 py-4 sm:px-6 lg:px-8">
+                class="border-field flex items-center justify-center gap-2 border-b px-4 py-4 sm:px-6 lg:px-8">
                 <button
                     v-for="(step, index) in onboardingStore.steps"
                     :key="step.id"
@@ -80,19 +81,21 @@
                               ? 'bg-accent/60'
                               : 'bg-secondary-content/30'
                     ]"
-                    :title="translate(step.titleKey)"
+                    :title="translate(`onboarding.steps.${step.id}.title`)"
+                    :aria-label="translate(`onboarding.steps.${step.id}.title`)"
                     @click="onboardingStore.goToStep(index)" />
             </div>
 
             <!-- Step content with transition -->
-            <div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
+            <div
+                class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
                 <transition name="slide-fade" mode="out-in">
                     <div v-if="currentStepData" :key="currentStepData.id" class="space-y-4">
                         <h2 class="text-primary-content text-xl font-bold">
-                            {{ translate(currentStepData.titleKey) }}
+                            {{ translate(`onboarding.steps.${currentStepData.id}.title`) }}
                         </h2>
                         <p class="text-secondary-content">
-                            {{ translate(currentStepData.descriptionKey) }}
+                            {{ translate(`onboarding.steps.${currentStepData.id}.description`) }}
                         </p>
                         <component :is="currentStepComponent" :key="currentStepData.id" />
                     </div>
@@ -101,29 +104,49 @@
 
             <!-- Navigation buttons -->
             <footer
-                class="border-accent flex items-center justify-between gap-3 border-t px-4 py-4 sm:px-6 lg:px-8">
+                class="border-field flex flex-wrap items-center justify-between gap-3 border-t px-4 py-4 sm:px-6 lg:px-8">
                 <button
-                    v-if="!isFirstStep"
-                    class="border-accent text-secondary-content hover:bg-secondary-focus cursor-pointer rounded-md border px-4 py-2 text-sm transition-colors"
+                    type="button"
+                    class="border-field text-secondary-content hover:bg-accent/10 cursor-pointer rounded-md border px-4 py-2 text-sm transition-colors"
                     @click="onboardingStore.previous()">
                     {{ translate('onboarding.back') }}
                 </button>
-                <div v-else />
 
-                <div class="flex gap-3">
-                    <button
-                        v-if="!isLastStep"
-                        class="bg-accent text-primary-content hover:bg-accent/80 cursor-pointer rounded-md px-6 py-2 text-sm font-medium transition-colors"
-                        @click="onboardingStore.next()">
-                        {{ translate('onboarding.next') }}
-                    </button>
-                    <button
-                        v-else
-                        class="bg-accent text-primary-content hover:bg-accent/80 cursor-pointer rounded-md px-6 py-2 text-sm font-medium transition-colors"
-                        @click="handleComplete">
-                        {{ translate('onboarding.complete') }}
-                    </button>
-                </div>
+                <p
+                    v-if="onboardingStore.error !== null"
+                    role="alert"
+                    class="text-danger min-w-0 flex-1 basis-40 text-right text-sm">
+                    {{ onboardingStore.error || translate('onboarding.failed') }}
+                </p>
+                <p
+                    v-else-if="onboardingStore.blocker"
+                    role="status"
+                    class="text-secondary-content min-w-0 flex-1 basis-40 text-right text-sm">
+                    {{ translate(onboardingStore.blocker) }}
+                </p>
+
+                <button
+                    v-if="!isLastStep"
+                    type="button"
+                    :class="['ml-auto', primaryClass]"
+                    :disabled="onboardingStore.busy || !!onboardingStore.blocker"
+                    @click="onboardingStore.next()">
+                    {{ translate('onboarding.next') }}
+                </button>
+                <button
+                    v-else
+                    type="button"
+                    :class="['ml-auto', primaryClass]"
+                    :disabled="onboardingStore.busy"
+                    @click="handleFinish">
+                    {{
+                        translate(
+                            automationOn
+                                ? 'onboarding.summary.startTranslating'
+                                : 'onboarding.summary.finish'
+                        )
+                    }}
+                </button>
             </footer>
         </div>
     </div>
@@ -133,7 +156,9 @@
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, type Component } from 'vue'
 import { useOnboardingStore } from '@/store/onboarding'
 import { useInstanceStore } from '@/store/instance'
-import { THEMES, type ITheme } from '@/ts'
+import { useSettingStore } from '@/store/setting'
+import { useRouter } from 'vue-router'
+import { SETTINGS, THEMES, type ITheme } from '@/ts'
 import ThemeIcon from '@/components/icons/ThemeIcon.vue'
 import LanguageSelect from '@/components/common/LanguageSelect.vue'
 import { useI18n } from '@/plugins/i18n'
@@ -141,6 +166,8 @@ import { useI18n } from '@/plugins/i18n'
 const { translate } = useI18n()
 const onboardingStore = useOnboardingStore()
 const instanceStore = useInstanceStore()
+const settingStore = useSettingStore()
+const router = useRouter()
 
 // Theme dropdown state
 const isThemeDropdownOpen = ref(false)
@@ -150,19 +177,17 @@ const themeButtonRef = ref<HTMLElement | null>(null)
 // Step component mapping
 const stepComponents: Record<string, Component> = {
     WelcomeStep: defineAsyncComponent(() => import('./steps/WelcomeStep.vue')),
-    IntegrationStep: defineAsyncComponent(() => import('./steps/IntegrationStep.vue')),
-    ServiceStep: defineAsyncComponent(() => import('./steps/ServiceStep.vue')),
-    ServiceConfigStep: defineAsyncComponent(() => import('./steps/ServiceConfigStep.vue')),
+    MediaStep: defineAsyncComponent(() => import('./steps/MediaStep.vue')),
+    FilesStep: defineAsyncComponent(() => import('./steps/FilesStep.vue')),
+    ProviderStep: defineAsyncComponent(() => import('./steps/ProviderStep.vue')),
     LanguageStep: defineAsyncComponent(() => import('./steps/LanguageStep.vue')),
-    TranslationSettingsStep: defineAsyncComponent(
-        () => import('./steps/TranslationSettingsStep.vue')
-    ),
-    CompleteStep: defineAsyncComponent(() => import('./steps/CompleteStep.vue'))
+    OutputStep: defineAsyncComponent(() => import('./steps/OutputStep.vue')),
+    AutomationStep: defineAsyncComponent(() => import('./steps/AutomationStep.vue')),
+    SummaryStep: defineAsyncComponent(() => import('./steps/SummaryStep.vue'))
 }
 
 // Computed properties
 const currentStepData = computed(() => onboardingStore.currentStepData)
-const isFirstStep = computed(() => onboardingStore.currentStep === 0)
 const isLastStep = computed(() => onboardingStore.currentStep === onboardingStore.steps.length - 1)
 const isWelcomeStep = computed(() => currentStepData.value?.component === 'WelcomeStep')
 
@@ -170,6 +195,11 @@ const currentStepComponent = computed(() => {
     const componentName = currentStepData.value?.component
     return componentName ? stepComponents[componentName] : null
 })
+
+const automationOn = computed(() => settingStore.getSetting(SETTINGS.AUTOMATION_ENABLED) === 'true')
+
+const primaryClass =
+    'bg-accent text-accent-content cursor-pointer rounded-md px-6 py-2 text-sm font-medium hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60'
 
 // Theme dropdown methods
 const toggleThemeDropdown = (event: MouseEvent) => {
@@ -203,12 +233,10 @@ onUnmounted(() => {
     document.removeEventListener('click', handleClickOutside)
 })
 
-// Methods
-const handleSkip = async () => {
-    await onboardingStore.skip()
-}
-
-const handleComplete = async () => {
-    await onboardingStore.complete()
+const handleFinish = async () => {
+    const startsTranslating = automationOn.value
+    if (await onboardingStore.finish()) {
+        router.push(startsTranslating ? '/' : '/movies')
+    }
 }
 </script>

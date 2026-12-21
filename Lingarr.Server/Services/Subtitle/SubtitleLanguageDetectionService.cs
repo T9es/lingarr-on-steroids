@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -19,16 +20,35 @@ public class SubtitleLanguageDetectionService : ISubtitleLanguageDetectionServic
     private readonly ITranslationServiceFactory _translationServiceFactory;
     private readonly ILogger<SubtitleLanguageDetectionService> _logger;
 
-    private const int MinimumEntriesForDetection = 10;
-    private const int SampleDurationSeconds = 30;
-    private const int SampleLineCount = 5;
+    /// <summary>Fewer lines than this in the whole track are not enough to tell.</summary>
+    private const int MinimumLinesForDetection = 10;
+
+    /// <summary>Enough lines to stop reading more of the media file.</summary>
+    private const int SufficientLines = 40;
+
+    private const int ProviderSampleLines = 12;
+    private const int ProviderSampleLineLength = 200;
+    private const int MinimumWordsPerSampleLine = 3;
+    private const double DetectedConfidence = 0.95;
+    private const string UndeterminedMethod = "undetermined";
+
+    /// <summary>Openings are often songs or silence, so lines are read from across the runtime.</summary>
+    private static readonly double[] SamplePositions = [0.2, 0.45, 0.7];
+
+    private static readonly TimeSpan SampleWindow = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan SampleTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan FullReadTimeout = TimeSpan.FromMinutes(5);
+
+    private readonly IMediaDurationProvider? _durationProvider;
 
     public SubtitleLanguageDetectionService(
         LingarrDbContext dbContext,
         ISettingService settingService,
         ITranslationServiceFactory translationServiceFactory,
-        ILogger<SubtitleLanguageDetectionService> logger)
+        ILogger<SubtitleLanguageDetectionService> logger,
+        IMediaDurationProvider? durationProvider = null)
     {
+        _durationProvider = durationProvider;
         _dbContext = dbContext;
         _settingService = settingService;
         _translationServiceFactory = translationServiceFactory;
@@ -59,14 +79,12 @@ public class SubtitleLanguageDetectionService : ISubtitleLanguageDetectionServic
         {
             ct.ThrowIfCancellationRequested();
 
-            var samples = await CollectSamplesAsync(batch, ct);
-            if (samples.Count == 0)
+            var (samples, identified) = await IdentifyOfflineAsync(batch, ct);
+            totalUpdated += identified;
+            if (samples.Count > 0)
             {
-                continue;
+                totalUpdated += await DetectBatchAsync(samples, batch, ct);
             }
-
-            var detected = await DetectBatchAsync(samples, batch, ct);
-            totalUpdated += detected;
         }
 
         return totalUpdated;
@@ -114,6 +132,14 @@ public class SubtitleLanguageDetectionService : ISubtitleLanguageDetectionServic
                 continue;
             }
 
+            if (stream.LanguageCheckedAt != null &&
+                stream.LanguageDetectionVersion == SubtitleLanguageHelper.CurrentLanguageDetectionVersion &&
+                stream.MeasuredMediaFingerprint != null &&
+                stream.MeasuredMediaFingerprint == MediaFileFingerprint.Create(mediaPath))
+            {
+                continue;
+            }
+
             result.Add((stream, mediaPath));
         }
 
@@ -130,7 +156,7 @@ public class SubtitleLanguageDetectionService : ISubtitleLanguageDetectionServic
                 return null;
             }
 
-            return Path.Combine(movie.Path, movie.FileName);
+            return MediaFileResolver.Resolve(movie.Path, movie.FileName);
         }
 
         if (subtitle.EpisodeId.HasValue)
@@ -141,7 +167,7 @@ public class SubtitleLanguageDetectionService : ISubtitleLanguageDetectionServic
                 return null;
             }
 
-            return Path.Combine(episode.Path, episode.FileName);
+            return MediaFileResolver.Resolve(episode.Path, episode.FileName);
         }
 
         return null;
@@ -153,76 +179,168 @@ public class SubtitleLanguageDetectionService : ISubtitleLanguageDetectionServic
         return int.TryParse(batchSetting, out var size) && size > 0 ? size : 120;
     }
 
-    private async Task<Dictionary<int, string>> CollectSamplesAsync(
+    /// <summary>
+    /// Identifies what the word lists can, and returns samples of the remaining tracks for the
+    /// provider. Results are stored, so a track is only read again when its file changes.
+    /// </summary>
+    private async Task<(Dictionary<int, string> Samples, int Identified)> IdentifyOfflineAsync(
         List<(EmbeddedSubtitle Subtitle, string MediaPath)> batch,
         CancellationToken ct)
     {
         var samples = new Dictionary<int, string>();
+        var identified = new List<EmbeddedSubtitle>();
 
         foreach (var (subtitle, mediaPath) in batch)
         {
             ct.ThrowIfCancellationRequested();
 
-            var sample = await ExtractSampleLinesAsync(mediaPath, subtitle.StreamIndex, ct);
-            if (sample == null || sample.Count < MinimumEntriesForDetection)
+            var lines = await ReadSampleLinesAsync(mediaPath, subtitle.StreamIndex, ct);
+            if (lines == null)
             {
-                _logger.LogDebug(
-                    "Skipping stream {StreamIndex}: not enough subtitle entries ({Count})",
-                    subtitle.StreamIndex, sample?.Count ?? 0);
+                // The file could not be read. That says nothing about the track, so try again later.
                 continue;
             }
 
-            var lines = sample.Take(SampleLineCount).ToList();
-            if (lines.Count == 0)
+            subtitle.TryBindToMediaFile(mediaPath);
+            if (lines.Count < MinimumLinesForDetection)
             {
+                StoreResult(subtitle, null, "insufficient-sample", $"The track only has {lines.Count} readable lines.");
                 continue;
             }
 
-            var mediaTitle = await GetMediaTitleAsync(subtitle);
+            if (SubtitleScriptAnalyzer.Identify(lines) is { } language)
+            {
+                StoreResult(subtitle, language, "function-words", $"Identified from {lines.Count} sampled lines.");
+                identified.Add(subtitle);
+                continue;
+            }
+
             var builder = new StringBuilder();
-            builder.AppendLine($"Stream {subtitle.StreamIndex} (from \"{mediaTitle}\"):");
-            for (var i = 0; i < lines.Count; i++)
+            builder.AppendLine($"Stream {subtitle.StreamIndex}:");
+            foreach (var line in SelectProviderSample(lines))
             {
-                builder.AppendLine($"  {i + 1}: {lines[i]}");
+                builder.AppendLine($"  {line}");
             }
 
             samples[subtitle.StreamIndex] = builder.ToString();
         }
 
-        return samples;
+        await _dbContext.SaveTrackMeasurementsAsync(_logger);
+        await InvalidateStoredMediaStatesAsync(identified, ct);
+        return (samples, identified.Count);
     }
 
-    private async Task<List<string>?> ExtractSampleLinesAsync(
-        string mediaPath, int streamIndex, CancellationToken ct)
+    /// <summary>
+    /// Picks the lines the provider judges the language by: spread over the track, without drawing
+    /// commands and repeats, and sentences rather than names or single karaoke syllables when there are any.
+    /// </summary>
+    internal static List<string> SelectProviderSample(IEnumerable<string> lines)
+    {
+        var readableLines = lines
+            .Where(line => line.Any(char.IsLetter) && !SubtitleFormatterService.IsAssDrawingCommand(line))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var sentences = readableLines
+            .Where(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length >= MinimumWordsPerSampleLine)
+            .ToList();
+        var candidates = sentences.Count > 0 ? sentences : readableLines;
+        var step = Math.Max(1, candidates.Count / ProviderSampleLines);
+
+        return candidates
+            .Where((_, index) => index % step == 0)
+            .Take(ProviderSampleLines)
+            .Select(line => line.Length <= ProviderSampleLineLength ? line : line[..ProviderSampleLineLength])
+            .ToList();
+    }
+
+    /// <summary>
+    /// Stores the result next to the container tag instead of replacing it. A sync reads the tag
+    /// from the file again, and a language that changes back marks finished translations as outdated.
+    /// </summary>
+    private void StoreResult(EmbeddedSubtitle subtitle, string? language, string method, string evidence)
+    {
+        subtitle.DetectedLanguage = language;
+        subtitle.DetectedLanguageConfidence = language == null ? null : DetectedConfidence;
+        subtitle.LanguageDetectionMethod = method;
+        subtitle.LanguageDetectionEvidence = evidence;
+        subtitle.LanguageDetectionVersion = SubtitleLanguageHelper.CurrentLanguageDetectionVersion;
+        subtitle.LanguageCheckedAt = DateTime.UtcNow;
+
+        _logger.LogInformation(
+            "Language of untagged stream {StreamIndex} (MovieId={MovieId}, EpisodeId={EpisodeId}): {Language} ({Method}: {Evidence})",
+            subtitle.StreamIndex, subtitle.MovieId, subtitle.EpisodeId, language ?? "unknown", method, evidence);
+    }
+
+    /// <summary>
+    /// Reads lines from a few points of the track, or the whole track when those hold too few.
+    /// Returns null when the media file could not be read.
+    /// </summary>
+    private async Task<List<string>?> ReadSampleLinesAsync(string mediaPath, int streamIndex, CancellationToken ct)
+    {
+        var lines = new List<string>();
+        var durationSeconds = _durationProvider == null
+            ? null
+            : await _durationProvider.GetDurationSecondsAsync(mediaPath, ct);
+        if (durationSeconds > SampleWindow.TotalSeconds * SamplePositions.Length)
+        {
+            foreach (var position in SamplePositions)
+            {
+                lines.AddRange(await ExtractLinesAsync(
+                    mediaPath, streamIndex, TimeSpan.FromSeconds(durationSeconds.Value * position), ct) ?? []);
+            }
+
+            if (lines.Count >= SufficientLines)
+            {
+                return lines;
+            }
+        }
+
+        return await ExtractLinesAsync(mediaPath, streamIndex, start: null, ct) ??
+               (lines.Count >= MinimumLinesForDetection ? lines : null);
+    }
+
+    private async Task<List<string>?> ExtractLinesAsync(
+        string mediaPath,
+        int streamIndex,
+        TimeSpan? start,
+        CancellationToken ct)
     {
         var startInfo = new ProcessStartInfo
         {
             FileName = "ffmpeg",
-            Arguments = $"-i \"{mediaPath}\" -map 0:s:{streamIndex} -f srt -t {SampleDurationSeconds} -",
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
             CreateNoWindow = true,
             StandardOutputEncoding = Encoding.UTF8
         };
+        List<string> arguments = ["-v", "error", "-nostdin"];
+        if (start.HasValue)
+        {
+            arguments.AddRange([
+                "-ss", start.Value.TotalSeconds.ToString("F0", CultureInfo.InvariantCulture),
+                "-t", SampleWindow.TotalSeconds.ToString("F0", CultureInfo.InvariantCulture)
+            ]);
+        }
+
+        arguments.AddRange(["-i", mediaPath, "-map", $"0:s:{streamIndex}", "-f", "srt", "-"]);
+        arguments.ForEach(startInfo.ArgumentList.Add);
 
         try
         {
-            using var process = Process.Start(startInfo);
-            if (process == null)
-            {
-                return null;
-            }
+            var result = await ChildProcessRunner.RunAsync(
+                startInfo,
+                start.HasValue ? SampleTimeout : FullReadTimeout,
+                ct);
 
-            var output = await process.StandardOutput.ReadToEndAsync(ct);
-            await process.WaitForExitAsync(ct);
-
-            if (process.ExitCode != 0)
-            {
-                return null;
-            }
-
-            return ParseSrtLines(output);
+            return result.TimedOut || result.ExitCode != 0
+                ? null
+                : ParseSrtLines(result.StandardOutput);
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancellation must reach the job, not be reported as an unreadable stream.
+            throw;
         }
         catch (Exception ex)
         {
@@ -233,10 +351,10 @@ public class SubtitleLanguageDetectionService : ISubtitleLanguageDetectionServic
         }
     }
 
-    private static List<string> ParseSrtLines(string srtContent)
+    internal static List<string> ParseSrtLines(string srtContent)
     {
         var lines = new List<string>();
-        var blocks = srtContent.Split("\n\n", StringSplitOptions.RemoveEmptyEntries);
+        var blocks = srtContent.ReplaceLineEndings("\n").Split("\n\n", StringSplitOptions.RemoveEmptyEntries);
 
         foreach (var block in blocks)
         {
@@ -248,7 +366,7 @@ public class SubtitleLanguageDetectionService : ISubtitleLanguageDetectionServic
 
             for (var i = 2; i < blockLines.Length; i++)
             {
-                var trimmed = blockLines[i].Trim();
+                var trimmed = SubtitleFormatterService.RemoveMarkup(blockLines[i]);
                 if (!string.IsNullOrEmpty(trimmed))
                 {
                     lines.Add(trimmed);
@@ -257,23 +375,6 @@ public class SubtitleLanguageDetectionService : ISubtitleLanguageDetectionServic
         }
 
         return lines;
-    }
-
-    private async Task<string> GetMediaTitleAsync(EmbeddedSubtitle subtitle)
-    {
-        if (subtitle.MovieId.HasValue)
-        {
-            var movie = await _dbContext.Movies.FindAsync(subtitle.MovieId.Value);
-            return movie?.Title ?? "Unknown Movie";
-        }
-
-        if (subtitle.EpisodeId.HasValue)
-        {
-            var episode = await _dbContext.Episodes.FindAsync(subtitle.EpisodeId.Value);
-            return episode?.Title ?? "Unknown Episode";
-        }
-
-        return "Unknown Media";
     }
 
     private async Task<int> DetectBatchAsync(
@@ -328,7 +429,7 @@ public class SubtitleLanguageDetectionService : ISubtitleLanguageDetectionServic
 
         var detections = ParseDetectionResponse(response);
 
-        var updatedCount = 0;
+        var updated = new List<EmbeddedSubtitle>();
         foreach (var (streamIndex, languageCode) in detections)
         {
             var match = batch.Find(b => b.Subtitle.StreamIndex == streamIndex);
@@ -345,20 +446,69 @@ public class SubtitleLanguageDetectionService : ISubtitleLanguageDetectionServic
                 continue;
             }
 
-            match.Subtitle.Language = normalized;
-            updatedCount++;
-
-            _logger.LogInformation(
-                "Detected language '{Language}' for stream {StreamIndex} (MovieId={MovieId}, EpisodeId={EpisodeId})",
-                normalized, streamIndex, match.Subtitle.MovieId, match.Subtitle.EpisodeId);
+            StoreResult(match.Subtitle, normalized, "llm-batch", "Identified by the translation provider.");
+            updated.Add(match.Subtitle);
         }
 
-        if (updatedCount > 0)
+        // Only stored once the provider has answered, so an outage does not settle the question.
+        foreach (var (subtitle, _) in batch.Where(item =>
+                     samples.ContainsKey(item.Subtitle.StreamIndex) && !updated.Contains(item.Subtitle)))
         {
-            await _dbContext.SaveChangesAsync(ct);
+            StoreResult(subtitle, null, UndeterminedMethod, "Neither the word lists nor the provider could tell.");
         }
 
-        return updatedCount;
+        await _dbContext.SaveTrackMeasurementsAsync(_logger);
+        await InvalidateStoredMediaStatesAsync(updated, ct);
+
+        return updated.Count;
+    }
+
+    /// <summary>
+    /// Marks the affected media rows for a state refresh. Tagging a stream changes which
+    /// subtitle the state machine considers usable, and the media row keeps its old state
+    /// until a settings version mismatch makes automation recompute it. Finished media is left
+    /// alone: learning a track's name is no reason to translate it again.
+    /// </summary>
+    private async Task InvalidateStoredMediaStatesAsync(
+        IReadOnlyCollection<EmbeddedSubtitle> subtitles,
+        CancellationToken ct)
+    {
+        var movieIds = subtitles.Where(subtitle => subtitle.MovieId.HasValue)
+            .Select(subtitle => subtitle.MovieId!.Value).ToHashSet();
+        var episodeIds = subtitles.Where(subtitle => subtitle.EpisodeId.HasValue)
+            .Select(subtitle => subtitle.EpisodeId!.Value).ToHashSet();
+        if (movieIds.Count == 0 && episodeIds.Count == 0)
+        {
+            return;
+        }
+
+        var movies = movieIds.Count == 0
+            ? new List<Movie>()
+            : await _dbContext.Movies
+                .Where(movie => movieIds.Contains(movie.Id))
+                .Where(movie => movie.TranslationState != TranslationState.Complete)
+                .ToListAsync(ct);
+        foreach (var movie in movies)
+        {
+            movie.StateSettingsVersion = 0;
+        }
+
+        var episodes = episodeIds.Count == 0
+            ? new List<Episode>()
+            : await _dbContext.Episodes
+                .Where(episode => episodeIds.Contains(episode.Id))
+                .Where(episode => episode.TranslationState != TranslationState.Complete)
+                .ToListAsync(ct);
+        foreach (var episode in episodes)
+        {
+            episode.StateSettingsVersion = 0;
+        }
+
+        await _dbContext.SaveChangesAsync(ct);
+        _logger.LogInformation(
+            "Invalidated stored translation state for newly tagged streams: {MovieCount} movies, {EpisodeCount} episodes",
+            movies.Count,
+            episodes.Count);
     }
 
     private static string BuildDetectionPrompt(Dictionary<int, string> samples)

@@ -81,7 +81,9 @@ public class SettingChangedListener
                     SettingKeys.Maintenance.StatisticsEnabled,
                     SettingKeys.Maintenance.StatisticsSchedule,
                     SettingKeys.Maintenance.RetryFailedEnabled,
-                    SettingKeys.Maintenance.RetryFailedSchedule
+                    SettingKeys.Maintenance.RetryFailedSchedule,
+                    SettingKeys.Maintenance.SubtitleLanguageCheckEnabled,
+                    SettingKeys.Maintenance.SubtitleLanguageCheckSchedule
                 ])
             },
             {
@@ -111,7 +113,17 @@ public class SettingChangedListener
                     SettingKeys.Translation.NanoGpt.WeeklyTokenAllowance,
                     SettingKeys.Translation.NanoGpt.TokenReserve,
                     SettingKeys.Translation.NanoGpt.DailyUnitReserve,
-                    SettingKeys.Translation.NanoGpt.MonthlyUnitReserve
+                    SettingKeys.Translation.NanoGpt.MonthlyUnitReserve,
+                    SettingKeys.Translation.TokenLimits.OpenAiTokenLimit,
+                    SettingKeys.Translation.TokenLimits.AnthropicTokenLimit,
+                    SettingKeys.Translation.TokenLimits.GeminiTokenLimit,
+                    SettingKeys.Translation.TokenLimits.DeepSeekTokenLimit,
+                    SettingKeys.Translation.TokenLimits.LocalAiTokenLimit,
+                    SettingKeys.Translation.TokenLimits.LocalAiTokenLimitEnabled,
+                    SettingKeys.Translation.TokenLimits.ChutesTokenLimit,
+                    SettingKeys.Translation.TokenLimits.ChutesMode,
+                    SettingKeys.Translation.TokenLimits.NanoGptTokenLimit,
+                    SettingKeys.Translation.TokenLimits.TokenLimitResetTime
                 ])
             },
             {
@@ -253,7 +265,10 @@ public class SettingChangedListener
         bool allRequiredKeysHaveValues = requiredKeys.All(key =>
             settings.TryGetValue(key, out var value) && !string.IsNullOrEmpty(value));
 
-        if (allRequiredKeysHaveValues || actionName == "ResumePausedTranslations")
+        // The schedule sync falls back to a default for a schedule that was never changed, so it
+        // does not need every key to be stored.
+        if (allRequiredKeysHaveValues ||
+            actionName is "ResumePausedTranslations" or "MaintenanceSchedule" or "Schedule")
         {
             switch (actionName)
             {

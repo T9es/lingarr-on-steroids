@@ -1,58 +1,44 @@
 <template>
     <div class="space-y-6">
-        <!-- Source Language Mode Toggle -->
-        <div class="border-accent bg-secondary rounded-md border p-4">
-            <div class="mb-3 flex flex-col space-x-2">
-                <span class="text-primary-content font-semibold">
-                    {{ translate('settings.translate.sourceLanguageModeTitle') }}
-                </span>
-                <span class="text-secondary-content text-sm">
-                    {{ translate('settings.translate.sourceLanguageModeAutoDescription') }}
-                </span>
-            </div>
-            <ToggleButton v-model="autoModeEnabled">
-                <span class="text-primary-content text-sm font-medium">
-                    {{
-                        isAutoMode
-                            ? translate('settings.translate.sourceLanguageModeAuto')
-                            : translate('settings.translate.sourceLanguageModeManual')
-                    }}
-                </span>
-            </ToggleButton>
-            <div
-                v-if="isAutoMode"
-                class="bg-accent/10 text-accent mt-3 inline-flex items-center rounded-md px-3 py-1 text-xs font-medium">
-                {{ translate('settings.translate.sourceLanguageModeAutoBadge') }}
-            </div>
-            <div
-                v-else
-                class="border-accent bg-accent/5 mt-3 rounded-md border border-dashed px-3 py-2">
-                <span class="text-secondary-content text-xs leading-5">
-                    {{ translate('onboarding.language.autoModeRecommendation') }}
-                </span>
-            </div>
-        </div>
+        <SettingRow
+            :label="translate('settings.translate.sourceLanguageModeTitle')"
+            :hint="translate('settings.translate.sourceLanguageModeAutoDescription')">
+            <ToggleButton
+                v-model="autoMode"
+                :aria-label="translate('settings.translate.sourceLanguageModeTitle')" />
+        </SettingRow>
 
-        <!-- Source Languages Section -->
-        <div>
-            <h3 class="text-primary-content mb-2 text-lg font-semibold">
+        <p
+            v-if="!translateStore.isLanguagesLoading && languages.length === 0"
+            role="alert"
+            class="text-danger text-sm">
+            {{ translate('onboarding.language.loadFailed') }}
+            <button
+                type="button"
+                class="text-accent cursor-pointer underline"
+                @click="translateStore.setLanguages()">
+                {{ translate('common.retry') }}
+            </button>
+        </p>
+
+        <div v-if="autoMode !== 'true'">
+            <h3 class="text-primary-content mb-1 font-semibold">
                 {{ translate('onboarding.language.sourceTitle') }}
             </h3>
             <p class="text-secondary-content mb-3 text-sm">
                 {{ translate('onboarding.language.sourceDescription') }}
             </p>
-            <LanguageSelect v-model:selected="sourceLanguages" :options="languages" :disabled="isAutoMode" />
+            <LanguageSelect v-model:selected="sourceLanguages" :options="languages" />
         </div>
 
-        <!-- Target Languages Section (only shown when source languages are selected) -->
-        <div v-if="isAutoMode || sourceLanguages.length > 0">
-            <h3 class="text-primary-content mb-2 text-lg font-semibold">
+        <div>
+            <h3 class="text-primary-content mb-1 font-semibold">
                 {{ translate('onboarding.language.targetTitle') }}
             </h3>
             <p class="text-secondary-content mb-3 text-sm">
                 {{ translate('onboarding.language.targetDescription') }}
             </p>
-            <LanguageSelect v-model:selected="targetLanguages" :options="targetLanguageOptions" />
+            <LanguageSelect v-model:selected="targetLanguages" :options="targetOptions" />
         </div>
     </div>
 </template>
@@ -60,8 +46,10 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import LanguageSelect from '@/components/features/settings/LanguageSelect.vue'
+import SettingRow from '@/components/common/SettingRow.vue'
 import ToggleButton from '@/components/common/ToggleButton.vue'
 import { ILanguage, SETTINGS } from '@/ts'
+import { useOnboardingStore } from '@/store/onboarding'
 import { useTranslateStore } from '@/store/translate'
 import { useSettingStore } from '@/store/setting'
 import { useI18n } from '@/plugins/i18n'
@@ -69,83 +57,50 @@ import { useI18n } from '@/plugins/i18n'
 const { translate } = useI18n()
 const settingStore = useSettingStore()
 const translateStore = useTranslateStore()
+const onboardingStore = useOnboardingStore()
 
-// Get languages from translate store
 const languages = computed(() => translateStore.getLanguages)
 
-// Source languages computed property with getter/setter
-const sourceLanguages = computed({
-    get: (): ILanguage[] => {
-        const stored = settingStore.getSetting(SETTINGS.SOURCE_LANGUAGES)
-        return (stored as ILanguage[]) || []
-    },
-    set: (newValue: ILanguage[]): void => {
-        settingStore.updateSetting(SETTINGS.SOURCE_LANGUAGES, newValue, true, true)
-    }
-})
-
-// Target languages computed property with getter/setter
-const targetLanguages = computed({
-    get: (): ILanguage[] => {
-        const stored = settingStore.getSetting(SETTINGS.TARGET_LANGUAGES)
-        return (stored as ILanguage[]) || []
-    },
-    set: (newValue: ILanguage[]): void => {
-        settingStore.updateSetting(SETTINGS.TARGET_LANGUAGES, newValue, true, true)
-    }
-})
-
-// Compute available target languages based on selected source languages
-const targetLanguageOptions = computed(() => {
-    const sourceOptions = isAutoMode.value && sourceLanguages.value.length === 0
-        ? languages.value
-        : sourceLanguages.value
-    if (sourceOptions.length === 0) {
-        return []
-    }
-
-    // Get all target codes from selected source languages
-    const allTargets = sourceOptions.flatMap((sourceLanguage) => {
-        const sourceTargetSet = languages.value.find((lang) => lang.code === sourceLanguage.code)
-        if (!sourceTargetSet) {
-            return []
+const chosen = (key: typeof SETTINGS.SOURCE_LANGUAGES | typeof SETTINGS.TARGET_LANGUAGES) =>
+    computed({
+        get: (): ILanguage[] => (settingStore.getSetting(key) as ILanguage[]) ?? [],
+        set: (value: ILanguage[]) => {
+            settingStore.updateSetting(key, value, true, true)
         }
-        return sourceTargetSet.targets || []
     })
 
-    // Get unique target codes
-    const uniqueTargets = [...new Set(allTargets)]
+const sourceLanguages = chosen(SETTINGS.SOURCE_LANGUAGES)
+const targetLanguages = chosen(SETTINGS.TARGET_LANGUAGES)
 
-    // Map target codes to language objects
-    return uniqueTargets
-        .map((targetCode) => {
-            const languageInfo = languages.value.find((lang) => lang.code === targetCode)
-            if (languageInfo) {
-                return { ...languageInfo }
-            }
-            return null
-        })
-        .filter((lang): lang is ILanguage => lang !== null)
-})
-
-const autoModeEnabled = computed({
+const autoMode = computed({
     get: (): string =>
-        (settingStore.getSetting(SETTINGS.SOURCE_LANGUAGE_MODE) as string) === 'auto'
-            ? 'true'
-            : 'false',
-    set: (newValue: string): void => {
+        settingStore.getSetting(SETTINGS.SOURCE_LANGUAGE_MODE) === 'auto' ? 'true' : 'false',
+    set: (value: string) => {
         settingStore.updateSetting(
             SETTINGS.SOURCE_LANGUAGE_MODE,
-            newValue === 'true' ? 'auto' : 'manual',
+            value === 'true' ? 'auto' : 'manual',
             true
         )
     }
 })
 
-const isAutoMode = computed((): boolean => autoModeEnabled.value === 'true')
+/** What the provider can translate into, from the chosen sources or from any language. */
+const targetOptions = computed(() => {
+    const sources = autoMode.value === 'true' ? languages.value : sourceLanguages.value
+    const codes = new Set(
+        sources.flatMap(
+            (source) => languages.value.find((lang) => lang.code === source.code)?.targets ?? []
+        )
+    )
+    return languages.value.filter((language) => codes.has(language.code))
+})
 
-// Load languages on mount
 onMounted(() => {
     translateStore.setLanguages()
+    // Auto is the easier start, but only a first setup may change the choice.
+    if (onboardingStore.firstRun && !onboardingStore.autoModeOffered) {
+        onboardingStore.autoModeOffered = true
+        if (sourceLanguages.value.length === 0) autoMode.value = 'true'
+    }
 })
 </script>

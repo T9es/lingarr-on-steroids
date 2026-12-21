@@ -9,6 +9,9 @@ import {
     ENCRYPTED_SETTING_KEYS,
     isEncryptedSettingKey
 } from '@/ts'
+import type { IInstance } from '@/ts/setting'
+import type { ArrType } from '@/utils/instanceBrand'
+import { INSTANCE_SETTINGS, savedInstances } from '@/utils/instances'
 import services from '@/services'
 import { useTranslateStore } from '@/store/translate'
 import { useInstanceStore } from '@/store/instance'
@@ -80,6 +83,9 @@ export const useSettingStore = defineStore('setting', {
                     const translateStore = useTranslateStore()
                     await translateStore.setLanguages()
                     const newLanguages = translateStore.getLanguages
+                    // An empty list means the lookup failed (the server may not be set up yet),
+                    // not that no language is supported. Keep what was chosen.
+                    if (newLanguages.length === 0) return
 
                     // Filter source languages that still exist in the new languages
                     const validSourceLanguages = currentSourceLanguages.filter((currentLang) =>
@@ -120,6 +126,20 @@ export const useSettingStore = defineStore('setting', {
         storeSetting(key: keyof ISettings, value: string | boolean | unknown[]) {
             this.settings[key] = value as never
         },
+        async saveInstances(type: ArrType, instances: IInstance[]) {
+            const { list, url, apiKey } = INSTANCE_SETTINGS[type]
+            // Older versions kept a single server in two settings of their own. It stands in for
+            // an empty list, so removing the last server has to empty them too.
+            if (instances.length === 0 && savedInstances(this.getSetting, type).length > 0) {
+                for (const key of [url, apiKey]) {
+                    await this.saveSetting(key, '')
+                    this.storeSetting(key, '')
+                }
+            }
+            await this.saveSetting(list, JSON.stringify(instances))
+            this.storeSetting(list, instances)
+        },
+
         async saveSetting(key: keyof ISettings, value: string) {
             if (isEncryptedSettingKey(key)) {
                 await services.setting.setEncryptedSetting(key, value)

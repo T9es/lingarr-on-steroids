@@ -18,8 +18,20 @@ public class GeminiResponse
         [JsonPropertyName("candidatesTokenCount")]
         public int CandidatesTokenCount { get; set; }
 
+        /// <summary>
+        /// Tokens the model spent thinking. Reported apart from <see cref="CandidatesTokenCount"/>.
+        /// </summary>
+        [JsonPropertyName("thoughtsTokenCount")]
+        public int ThoughtsTokenCount { get; set; }
+
         [JsonPropertyName("totalTokenCount")]
         public int TotalTokenCount { get; set; }
+
+        /// <summary>
+        /// Output tokens as Gemini bills them: the visible answer plus the thinking behind it.
+        /// </summary>
+        [JsonIgnore]
+        public int OutputTokenCount => CandidatesTokenCount + ThoughtsTokenCount;
     }
 
     public class Candidate

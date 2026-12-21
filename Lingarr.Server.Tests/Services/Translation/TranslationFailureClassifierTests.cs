@@ -79,7 +79,7 @@ public class TranslationFailureClassifierTests
     [Fact]
     public void IsProviderUnavailable_ShouldDetectOpenCircuitBreaker()
     {
-        var exception = new ProviderCircuitOpenException("crofai", TimeSpan.FromSeconds(30), 3);
+        var exception = new ProviderCircuitOpenException("deepseek", TimeSpan.FromSeconds(30), 3);
 
         Assert.True(TranslationFailureClassifier.IsProviderUnavailable(exception));
     }

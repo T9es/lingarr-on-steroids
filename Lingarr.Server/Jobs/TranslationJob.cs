@@ -2,17 +2,20 @@ using Lingarr.Core.Configuration;
 using Lingarr.Core.Data;
 using Lingarr.Core.Entities;
 using Lingarr.Core.Enum;
+using Lingarr.Core.Interfaces;
 using Lingarr.Server.Exceptions;
 using Lingarr.Server.Interfaces.Services;
 using Lingarr.Server.Interfaces.Services.Subtitle;
 using Lingarr.Server.Interfaces.Services.Translation;
 using Lingarr.Server.Models;
 using Lingarr.Server.Models.FileSystem;
+using Lingarr.Server.Models.Subtitle;
 using Lingarr.Server.Models.Translation;
 using Lingarr.Server.Services;
 using Lingarr.Server.Extensions;
 using Lingarr.Server.Services.Subtitle;
 using System.Text.Json;
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.OpenApi.Extensions;
@@ -63,6 +66,15 @@ public class TranslationJob
     private readonly ITranslationPromptContextAccessor _translationPromptContextAccessor;
     private readonly IMkvEmbeddingService _mkvEmbeddingService;
     private readonly ITranslationSiblingSequenceApprovalService? _siblingSequenceApprovalService;
+    private readonly IMediaSubtitleProcessor? _mediaSubtitleProcessor;
+    private readonly IMediaDurationProvider? _mediaDurationProvider;
+
+    private const string UnsafeSourceFailureMessage =
+        "Translation failed before execution because the selected source is obsolete or unsafe.";
+
+    private const int UnsafeSourceRecoveryWindowMinutes = 60;
+
+    internal Func<Task>? BeforeFinalCompletionCommitAsync { get; set; }
 
     public TranslationJob(
         ILogger<TranslationJob> logger,
@@ -91,7 +103,9 @@ ISubtitleQualityValidatorService? subtitleQualityValidatorService = null,
         ITranslationDiagnosticsService? translationDiagnosticsService = null,
         ITranslationPromptContextAccessor? translationPromptContextAccessor = null,
         IMkvEmbeddingService? mkvEmbeddingService = null,
-        ITranslationSiblingSequenceApprovalService? siblingSequenceApprovalService = null)
+        ITranslationSiblingSequenceApprovalService? siblingSequenceApprovalService = null,
+        IMediaSubtitleProcessor? mediaSubtitleProcessor = null,
+        IMediaDurationProvider? mediaDurationProvider = null)
     {
         _logger = logger;
         _settings = settings;
@@ -131,6 +145,8 @@ _translationPromptContextAccessor = translationPromptContextAccessor ??
         _mkvEmbeddingService = mkvEmbeddingService ?? new MkvEmbeddingService(
             NullLogger<MkvEmbeddingService>.Instance);
         _siblingSequenceApprovalService = siblingSequenceApprovalService;
+        _mediaSubtitleProcessor = mediaSubtitleProcessor;
+        _mediaDurationProvider = mediaDurationProvider;
     }
 
     /// <summary>
@@ -138,10 +154,17 @@ _translationPromptContextAccessor = translationPromptContextAccessor ??
     /// Concurrency is managed by the worker service, not internally.
     /// </summary>
     public Task ExecuteAsync(int translationRequestId, CancellationToken cancellationToken)
-        => ExecuteCore(translationRequestId, cancellationToken);
+        => ExecuteCore(translationRequestId, null, cancellationToken);
+
+    internal Task ExecuteAsync(
+        int translationRequestId,
+        string ownershipToken,
+        CancellationToken cancellationToken)
+        => ExecuteCore(translationRequestId, ownershipToken, cancellationToken);
 
     private async Task ExecuteCore(
         int translationRequestId,
+        string? ownershipToken,
         CancellationToken cancellationToken)
     {
         // Fetch the fresh request from the database
@@ -154,6 +177,10 @@ _translationPromptContextAccessor = translationPromptContextAccessor ??
             _logger.LogWarning("Translation request {RequestId} not found - it may have been deleted. Aborting job.", translationRequestId);
             return;
         }
+
+        var executionOwnershipToken = string.IsNullOrWhiteSpace(ownershipToken)
+            ? translationRequest.JobId
+            : ownershipToken;
 
         var requestLogs = new List<TranslationRequestLog>();
         _translationPromptContextAccessor.Clear();
@@ -172,24 +199,121 @@ _translationPromptContextAccessor = translationPromptContextAccessor ??
         // Note: JobContextFilter may not be available without Hangfire context
         // This is fine - we can skip job name/id logging for worker-invoked jobs
 
-        // Register this job for cooperative cancellation and create a linked token
-        var jobCancellationToken = _cancellationService.RegisterJob(translationRequest.Id);
-        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, jobCancellationToken);
-        var effectiveCancellationToken = linkedCts.Token;
-
+        CancellationToken jobCancellationToken = CancellationToken.None;
+        CancellationToken effectiveCancellationToken = cancellationToken;
+        CancellationTokenSource? linkedCts = null;
         string? temporaryFilePath = null;
+        WrittenSubtitleOutput? pendingWrittenOutput = null;
         try
         {
             effectiveCancellationToken.ThrowIfCancellationRequested();
 
-            var request = await _translationRequestService.UpdateTranslationRequest(
-                translationRequest,
-                TranslationStatus.InProgress,
-                null); // No Hangfire job ID
+            TranslationRequest request;
+            if (!string.IsNullOrWhiteSpace(executionOwnershipToken))
+            {
+                var startedAt = DateTime.UtcNow;
+                var rowsUpdated = await _dbContext.TranslationRequests
+                    .Where(item => item.Id == translationRequest.Id &&
+                                   item.Status == TranslationStatus.InProgress &&
+                                   item.JobId == executionOwnershipToken)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(item => item.IsActive, (bool?)true)
+                        .SetProperty(item => item.StartedAt, startedAt)
+                        .SetProperty(item => item.UpdatedAt, startedAt),
+                        effectiveCancellationToken);
 
-            // Set when translation actually started
-            request.StartedAt = DateTime.UtcNow;
-            await _dbContext.SaveChangesAsync(effectiveCancellationToken);
+                if (rowsUpdated == 0)
+                {
+                    _logger.LogInformation(
+                        "Skipping translation request {RequestId} because its worker ownership was reclaimed before execution started",
+                        translationRequest.Id);
+                    return;
+                }
+
+                await _dbContext.Entry(translationRequest).ReloadAsync(cancellationToken);
+                if (translationRequest.Status != TranslationStatus.InProgress ||
+                    !string.Equals(
+                        translationRequest.JobId,
+                        executionOwnershipToken,
+                        StringComparison.Ordinal))
+                {
+                    _logger.LogInformation(
+                        "Skipping translation request {RequestId} because its worker ownership changed before cancellation registration",
+                        translationRequest.Id);
+                    return;
+                }
+
+                jobCancellationToken = _cancellationService.RegisterJob(
+                    translationRequest.Id,
+                    executionOwnershipToken!);
+                linkedCts = CancellationTokenSource.CreateLinkedTokenSource(
+                    cancellationToken,
+                    jobCancellationToken);
+                effectiveCancellationToken = linkedCts.Token;
+                effectiveCancellationToken.ThrowIfCancellationRequested();
+
+                var registrationRowsUpdated = await _dbContext.TranslationRequests
+                    .Where(item => item.Id == translationRequest.Id &&
+                                   item.Status == TranslationStatus.InProgress &&
+                                   item.JobId == executionOwnershipToken)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(item => item.IsActive, (bool?)true)
+                        .SetProperty(item => item.UpdatedAt, DateTime.UtcNow),
+                        effectiveCancellationToken);
+
+                if (registrationRowsUpdated == 0)
+                {
+                    _logger.LogInformation(
+                        "Skipping translation request {RequestId} because its worker ownership was lost during cancellation registration",
+                        translationRequest.Id);
+                    return;
+                }
+
+                request = translationRequest;
+            }
+            else
+            {
+                jobCancellationToken = _cancellationService.RegisterJob(translationRequest.Id);
+                linkedCts = CancellationTokenSource.CreateLinkedTokenSource(
+                    cancellationToken,
+                    jobCancellationToken);
+                effectiveCancellationToken = linkedCts.Token;
+                effectiveCancellationToken.ThrowIfCancellationRequested();
+
+                request = await _translationRequestService.UpdateTranslationRequest(
+                    translationRequest,
+                    TranslationStatus.InProgress,
+                    null); // Legacy/manual invocation without an attempt token
+
+                // Set when translation actually started
+                request.StartedAt = DateTime.UtcNow;
+                await _dbContext.SaveChangesAsync(effectiveCancellationToken);
+            }
+
+            translationRequest = request;
+
+            if (translationRequest.Status != TranslationStatus.Completed)
+            {
+                try
+                {
+                    // A crashed attempt may have left an MKV rollback backup in the temp
+                    // directory while the media container holds its uncommitted output.
+                    // Reconcile before extraction so a retry never reads from a
+                    // container that a previous attempt already modified. Requests that
+                    // already committed are skipped: their leftovers belong to the
+                    // commit-cleanup window and must not be reverted.
+                    RollbackBackupRecovery.ReconcileRequestEmbeddedBackups(
+                        translationRequest.Id,
+                        _logger);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "Failed to reconcile leftover MKV rollback backups for request {RequestId}",
+                        translationRequest.Id);
+                }
+            }
 
             var subtitlePathForLog = translationRequest.SubtitleToTranslate ?? "Unknown";
             _logger.LogInformation("TranslateJob started for subtitle: |Green|{filePath}|/Green|",
@@ -215,6 +339,7 @@ _translationPromptContextAccessor = translationPromptContextAccessor ??
                 SettingKeys.Translation.UseBatchTranslation,
                 SettingKeys.Translation.MaxBatchSize,
                 SettingKeys.Translation.RemoveLanguageTag,
+                SettingKeys.Translation.TargetLanguages,
                 SettingKeys.Translation.UseSubtitleTagging,
                 SettingKeys.Translation.SubtitleTag,
                 SettingKeys.Translation.SubtitleTagShort,
@@ -229,15 +354,19 @@ _translationPromptContextAccessor = translationPromptContextAccessor ??
                 SettingKeys.Translation.BatchContextEnabled,
                 SettingKeys.Translation.BatchContextBefore,
 SettingKeys.Translation.BatchContextAfter,
+                SettingKeys.Translation.IgnoreCaptions,
                 SettingKeys.Translation.TranslateSupplementalSubtitles,
                 SettingKeys.Translation.EmbedInContainer,
+                SettingKeys.Translation.EmbedWhenPathTooLong,
                 SettingKeys.SubtitleExtraction.OcrTranslationPromptEnabled
             ]);
             var serviceType = settings[SettingKeys.Translation.ServiceType];
             var stripSubtitleFormatting = settings[SettingKeys.Translation.StripSubtitleFormatting] == "true";
             var addTranslatorInfo = settings[SettingKeys.Translation.AddTranslatorInfo] == "true";
             var validateSubtitles = settings[SettingKeys.SubtitleValidation.ValidateSubtitles] != "false";
-            var removeLanguageTag = settings[SettingKeys.Translation.RemoveLanguageTag] != "false";
+            // Without the language, translations into several languages would share one file name.
+            var removeLanguageTag = settings[SettingKeys.Translation.RemoveLanguageTag] != "false" &&
+                                    !HasSeveralEntries(settings.GetValueOrDefault(SettingKeys.Translation.TargetLanguages));
 
             AddRequestLog(
                 "Information",
@@ -258,6 +387,9 @@ SettingKeys.Translation.BatchContextAfter,
             }
 
             var subtitlePath = request.SubtitleToTranslate;
+            PreparedTranslationSource? preparedTranslationSource = null;
+            // The video track a folder source was extracted from, when there was no subtitle file.
+            EmbeddedSubtitle? extractedCustomTrack = null;
             if (request.WorkloadKind == TranslationWorkloadKind.Upload)
             {
                 subtitlePath = await _uploadWorkspaceService.PrepareSubtitleForRequestAsync(
@@ -282,7 +414,8 @@ SettingKeys.Translation.BatchContextAfter,
 
                 if (request.CustomMediaItemId.HasValue)
                 {
-                    subtitlePath = await TryExtractCustomSourceSubtitleAsync(request, effectiveCancellationToken);
+                    (subtitlePath, extractedCustomTrack) =
+                        await TryExtractCustomSourceSubtitleAsync(request, effectiveCancellationToken);
                     if (!string.IsNullOrWhiteSpace(subtitlePath))
                     {
                         temporaryFilePath = subtitlePath;
@@ -305,6 +438,71 @@ SettingKeys.Translation.BatchContextAfter,
                 request.SubtitleToTranslate = subtitlePath;
                 _logger.LogInformation("Using extracted embedded subtitle: {Path}", subtitlePath);
                 AddRequestLog("Information", $"Using extracted embedded subtitle: {subtitlePath}");
+            }
+            else if (request.WorkloadKind == TranslationWorkloadKind.Library)
+            {
+                var hasManualStreamSelection = false;
+                string? manualStreamSelectionKey = null;
+                if (request.MediaId.HasValue)
+                {
+                    var streamSelectionKey = $"subtitle_stream_selection_{request.MediaId.Value}_{request.MediaType}";
+                    var preferredStreamIndexSetting = await _settings.GetSetting(streamSelectionKey);
+                    if (!string.IsNullOrEmpty(preferredStreamIndexSetting) &&
+                        int.TryParse(preferredStreamIndexSetting, out var parsedIndex))
+                    {
+                        hasManualStreamSelection = true;
+                        manualStreamSelectionKey = streamSelectionKey;
+                        request.SourceSnapshotStreamIndex = parsedIndex;
+                        _logger.LogInformation(
+                            "Using preferred stream index {StreamIndex} from manual selection",
+                            parsedIndex);
+                        AddRequestLog(
+                            "Information",
+                            $"Using preferred stream index {parsedIndex} from manual selection");
+                    }
+                }
+
+                var allowCaptionFallback = !string.Equals(
+                    settings.GetValueOrDefault(SettingKeys.Translation.IgnoreCaptions),
+                    "true",
+                    StringComparison.OrdinalIgnoreCase);
+                var isSupplementalRequest =
+                    !string.IsNullOrWhiteSpace(request.SourceDedupeKey) &&
+                    request.SourceDedupeKey.StartsWith("supplemental:", StringComparison.OrdinalIgnoreCase) &&
+                    SubtitleLanguageHelper.IsSupplementalSubtitleType(request.SourceSubtitleType);
+                preparedTranslationSource = await _sourceSubtitleResolver.PrepareTranslationSourceAsync(
+                    request,
+                    new TranslationSourcePreparationOptions(
+                        HasManualStreamSelection: hasManualStreamSelection,
+                        AllowCaptionFallback: allowCaptionFallback,
+                        IsSupplementalRequest: isSupplementalRequest,
+                        SupplementalTranslationEnabled: string.Equals(
+                            settings.GetValueOrDefault(SettingKeys.Translation.TranslateSupplementalSubtitles),
+                            "true",
+                            StringComparison.OrdinalIgnoreCase)),
+                    effectiveCancellationToken);
+
+                subtitlePath = preparedTranslationSource?.Path;
+                if (string.IsNullOrWhiteSpace(subtitlePath) || !File.Exists(subtitlePath))
+                {
+                    var errorMessage =
+                        $"Source subtitle could not be resolved to a readable file for request {request.Id}.";
+                    _logger.LogError(errorMessage);
+                    AddRequestLog("Error", errorMessage);
+                    throw new InvalidOperationException(errorMessage);
+                }
+
+                request.SubtitleToTranslate = subtitlePath;
+                if (manualStreamSelectionKey != null)
+                {
+                    await _settings.SetSetting(manualStreamSelectionKey, "");
+                }
+
+                if (SubtitleExtractionService.IsLingarrExtracted(subtitlePath))
+                {
+                    _logger.LogInformation("Using prepared embedded subtitle: {Path}", subtitlePath);
+                    AddRequestLog("Information", $"Using prepared embedded subtitle: {subtitlePath}");
+                }
             }
             else
             {
@@ -352,7 +550,7 @@ SettingKeys.Translation.BatchContextAfter,
             var preserveAssFormatting = false;
             var translationStripSubtitleFormatting = stripSubtitleFormatting;
 
-            async Task RefreshRequestOutputMetadataAsync()
+            async Task RefreshRequestOutputMetadataAsync(bool saveChanges = true)
             {
                 actualSourceFormat = SubtitleOutputModeHelper.NormalizeFormat(Path.GetExtension(request.SubtitleToTranslate));
                 requiredOutputFormats = SubtitleOutputModeHelper.GetRequiredOutputFormats(actualSourceFormat, subtitleOutputMode);
@@ -364,10 +562,13 @@ SettingKeys.Translation.BatchContextAfter,
                 request.SourceSubtitleFormat = actualSourceFormat;
                 request.SubtitleOutputMode = subtitleOutputMode.ToSettingValue();
                 request.RequiredOutputFormats = SubtitleOutputModeHelper.SerializeFormats(requiredOutputFormats);
-                await _dbContext.SaveChangesAsync(effectiveCancellationToken);
+                if (saveChanges)
+                {
+                    await _dbContext.SaveChangesAsync(effectiveCancellationToken);
+                }
             }
 
-            await RefreshRequestOutputMetadataAsync();
+            await RefreshRequestOutputMetadataAsync(saveChanges: preparedTranslationSource == null);
 
             // validate subtitles
             if (validateSubtitles)
@@ -408,24 +609,25 @@ SettingKeys.Translation.BatchContextAfter,
                     StripSubtitleFormatting = translationStripSubtitleFormatting
                 };
 
-                if (string.IsNullOrEmpty(request.SubtitleToTranslate) || !_subtitleService.ValidateSubtitle(request.SubtitleToTranslate, validationOptions))
-                {
-                    const string validationMessage = "Subtitle is not valid according to configured preferences.";
-                    _logger.LogWarning(validationMessage);
-                    AddRequestLog("Warning", validationMessage);
-                    throw new TaskCanceledException(validationMessage);
-                }
-
-                var isValid = _subtitleService.ValidateSubtitle(
-                    request.SubtitleToTranslate,
-                    validationOptions);
+                var isValid = !string.IsNullOrWhiteSpace(request.SubtitleToTranslate) &&
+                              _subtitleService.ValidateSubtitle(
+                                  request.SubtitleToTranslate,
+                                  validationOptions);
 
                 if (!isValid)
                 {
-                    const string validationMessage = "Subtitle is not valid according to configured preferences.";
-                    _logger.LogWarning(validationMessage);
-                    AddRequestLog("Warning", validationMessage);
-                    throw new TaskCanceledException(validationMessage);
+                    const string validationMessage =
+                        "Configured subtitle validation blocked this translation.";
+                    var validationDetails = string.IsNullOrWhiteSpace(request.SubtitleToTranslate)
+                        ? "No readable source subtitle path was available. Correct or replace the source subtitle, or adjust the validation settings, then retry."
+                        : $"Source subtitle '{request.SubtitleToTranslate}' failed one or more configured safety checks. Correct or replace the source subtitle, or adjust the validation settings, then retry.";
+
+                    _logger.LogWarning(
+                        "{ValidationMessage} {ValidationDetails}",
+                        validationMessage,
+                        validationDetails);
+                    AddRequestLog("Warning", validationMessage, validationDetails);
+                    throw new InvalidOperationException($"{validationMessage} {validationDetails}");
                 }
             }
 
@@ -446,7 +648,7 @@ SettingKeys.Translation.BatchContextAfter,
             // Generate file identifier early for logging
             var fileIdentifier = GenerateFileIdentifier(request.SubtitleToTranslate!);
 
-            EmbeddedSubtitle? selectedSubtitle = null;
+            EmbeddedSubtitle? selectedSubtitle = preparedTranslationSource?.SelectedSubtitle;
             while (true)
             {
                 subtitles = await ReadSubtitlesOrEmptyForFallbackAsync(
@@ -458,16 +660,20 @@ SettingKeys.Translation.BatchContextAfter,
                 if (subtitles.Count > 0)
                 {
                     request.SourceSubtitleEntryCount = subtitles.Count;
-                    selectedSubtitle = await GetEmbeddedSubtitleMetadata(request);
-                    var sourceIsEmbedded = ShouldUseEmbeddedSourceSubtitle(
-                        request.SubtitleToTranslate,
-                        selectedSubtitle);
+                    selectedSubtitle = preparedTranslationSource != null
+                        ? preparedTranslationSource.SelectedSubtitle
+                        : extractedCustomTrack ?? await GetEmbeddedSubtitleMetadata(request);
+                    var sourceIsEmbedded = preparedTranslationSource != null
+                        ? selectedSubtitle != null
+                        : ShouldUseEmbeddedSourceSubtitle(request.SubtitleToTranslate, selectedSubtitle);
 
                     if (sourceIsEmbedded && selectedSubtitle != null)
                     {
                         request.SelectedStreamTitle = selectedSubtitle.Title;
                         request.IsForcedSubtitle = selectedSubtitle.IsForced;
-                        request.SourceSubtitleType = SubtitleLanguageHelper.DetermineSubtitleType(selectedSubtitle);
+                        request.SourceSubtitleType = SubtitleLanguageHelper.DetermineSubtitleType(
+                            selectedSubtitle,
+                            subtitles.Count);
                         _logger.LogInformation(
                             "[{FileId}] Captured subtitle metadata: Type={Type}, Entries={Entries}, Title={Title}, Forced={Forced}",
                             fileIdentifier, request.SourceSubtitleType, request.SourceSubtitleEntryCount,
@@ -476,27 +682,19 @@ SettingKeys.Translation.BatchContextAfter,
                     else
                     {
                         // For external subtitle files, try to determine type from filename
+                        if (preparedTranslationSource != null)
+                        {
+                            request.SelectedStreamTitle = null;
+                            request.IsForcedSubtitle = false;
+                        }
+
                         request.SourceSubtitleType = SubtitleLanguageHelper.DetermineSubtitleTypeFromFilename(request.SubtitleToTranslate);
                         _logger.LogInformation(
                             "[{FileId}] External subtitle: Type={Type}, Entries={Entries}",
                             fileIdentifier, request.SourceSubtitleType, request.SourceSubtitleEntryCount);
                     }
 
-                    var sourceSnapshot = sourceIsEmbedded && selectedSubtitle != null
-                        ? _sourceSubtitleSnapshotService.CreateEmbeddedSnapshot(
-                            selectedSubtitle,
-                            request.SourceLanguage)
-                        : _sourceSubtitleSnapshotService.CreateExternalSnapshot(
-                            request.SubtitleToTranslate!,
-                            request.SourceLanguage);
-
-                    request.SourceSnapshotVersion = sourceSnapshot.Version;
-                    request.SourceSnapshotType = sourceSnapshot.SourceType;
-                    request.SourceSnapshotIdentity = sourceSnapshot.Identity;
-                    request.SourceSnapshotFingerprint = sourceSnapshot.Fingerprint;
-                    request.SourceSnapshotFileSizeBytes = sourceSnapshot.FileSizeBytes;
-                    request.SourceSnapshotLastWriteUtc = sourceSnapshot.LastWriteUtc;
-                    request.SourceSnapshotStreamIndex = sourceSnapshot.StreamIndex;
+                    RecordSourceSnapshot(request, sourceIsEmbedded ? selectedSubtitle : null);
                     await _dbContext.SaveChangesAsync(effectiveCancellationToken);
 
                     var promptContext = await BuildOcrTranslationPromptContextAsync(
@@ -524,12 +722,27 @@ SettingKeys.Translation.BatchContextAfter,
                             sourceIsEmbedded ? selectedSubtitle : null,
                             subtitles,
                             settings,
-                            effectiveCancellationToken))
+                            effectiveCancellationToken,
+                            executionOwnershipToken,
+                            allowAutoRecovery: preparedTranslationSource?.IsManualSelection != true))
                     {
                         return;
                     }
 
                     break;
+                }
+
+                if (preparedTranslationSource?.IsManualSelection == true)
+                {
+                    var selectedStreamIndex = selectedSubtitle?.StreamIndex ?? request.SourceSnapshotStreamIndex;
+                    throw new InvalidOperationException(
+                        $"Manual subtitle stream {selectedStreamIndex?.ToString() ?? "unknown"} contains no readable subtitle entries.");
+                }
+
+                if (preparedTranslationSource != null)
+                {
+                    throw new InvalidOperationException(
+                        $"Prepared source subtitle '{preparedTranslationSource.Path}' yielded no readable entries (preparation counted {preparedTranslationSource.EntryCount}).");
                 }
 
                 attempt++;
@@ -626,6 +839,13 @@ SettingKeys.Translation.BatchContextAfter,
                 if (cleanSourceAssDrawings && removedCount > 0)
                 {
                     await CleanSourceSubtitleFile(request.SubtitleToTranslate!, stripSubtitleFormatting);
+                    // The file was just rewritten. With the old fingerprint the finished translation
+                    // would count as outdated and be made a second time.
+                    RecordSourceSnapshot(
+                        request,
+                        request.SourceSnapshotType == SourceSubtitleSnapshot.EmbeddedType ? selectedSubtitle : null);
+                    await _dbContext.SaveChangesAsync(effectiveCancellationToken);
+
                     _logger.LogInformation("[{FileId}] Cleaned ASS drawing commands from source file", fileIdentifier);
                     AddRequestLog("Information",
                         $"[{fileIdentifier}] Cleaned ASS drawing commands from source subtitle file");
@@ -708,14 +928,25 @@ SettingKeys.Translation.BatchContextAfter,
                 );
             }
 
-            if (settings[SettingKeys.Translation.FixOverlappingSubtitles] == "true" && !writesPreservedAssOutput)
+            List<SubtitleItem> FinishPlainText(List<SubtitleItem> subtitlesToFinish)
             {
-                translatedSubtitles = _subtitleService.FixOverlappingSubtitles(translatedSubtitles);
+                if (settings[SettingKeys.Translation.FixOverlappingSubtitles] == "true")
+                {
+                    subtitlesToFinish = _subtitleService.FixOverlappingSubtitles(subtitlesToFinish);
+                }
+
+                if (addTranslatorInfo)
+                {
+                    _subtitleService.AddTranslatorInfo(serviceType, subtitlesToFinish, translationService);
+                }
+
+                return subtitlesToFinish;
             }
 
-            if (addTranslatorInfo && !writesPreservedAssOutput)
+            // An ASS output keeps its own timing and styling; its plain SRT copy is finished when written.
+            if (!writesPreservedAssOutput)
             {
-                _subtitleService.AddTranslatorInfo(serviceType, translatedSubtitles, translationService);
+                translatedSubtitles = FinishPlainText(translatedSubtitles);
             }
 
             if (translationStripSubtitleFormatting && translatedSubtitles.Count > 0)
@@ -748,9 +979,11 @@ SettingKeys.Translation.BatchContextAfter,
                 subtitleTagShort ?? "",
                 removeLanguageTag,
                 writesPreservedAssOutput,
+                FinishPlainText,
                 settings,
                 embedInContainer,
                 effectiveCancellationToken);
+            pendingWrittenOutput = writtenOutput;
             request.TranslatedSubtitle = writtenOutput.PrimaryPath;
             // Guard: TranslatedSubtitle should never equal SubtitleToTranslate
             if (string.Equals(request.TranslatedSubtitle, request.SubtitleToTranslate, StringComparison.OrdinalIgnoreCase))
@@ -768,11 +1001,30 @@ SettingKeys.Translation.BatchContextAfter,
             AddRequestLog(
                 "Information",
                 $"Translation completed successfully and subtitle file was written to: {writtenOutput.PrimaryPath}");
-            await HandleCompletion(request, writtenOutput.OutputPaths, effectiveCancellationToken);
+            var completionAccepted = await HandleCompletion(request, writtenOutput, effectiveCancellationToken);
+            if (!completionAccepted)
+            {
+                await CleanupUnclaimedOutputFilesAsync(request, writtenOutput);
+                return;
+            }
+            pendingWrittenOutput = null;
+        }
+        catch (OperationCanceledException) when (
+            cancellationToken.IsCancellationRequested &&
+            !jobCancellationToken.IsCancellationRequested)
+        {
+            // The host is stopping; the user did not cancel. Leave the request and its checkpoint
+            // alone so the worker can put the request back to Pending for the next start.
+            throw;
         }
         catch (ProviderPauseException ex)
         {
-            await HandleProviderPause(translationRequest, ex, requestLogs, effectiveCancellationToken);
+            await HandleProviderPause(
+                translationRequest,
+                ex,
+                requestLogs,
+                effectiveCancellationToken,
+                executionOwnershipToken);
         }
         catch (Exception ex) when (TranslationFailureClassifier.IsProviderUnavailable(ex))
         {
@@ -782,16 +1034,17 @@ SettingKeys.Translation.BatchContextAfter,
                 translationRequest,
                 new ProviderPauseException(serviceType, reason, DateTime.UtcNow.AddMinutes(15), ex),
                 requestLogs,
-                effectiveCancellationToken);
+                effectiveCancellationToken,
+                executionOwnershipToken);
         }
         catch (TaskCanceledException)
         {
-            await HandleCancellation(translationRequest);
+            await HandleCancellation(translationRequest, executionOwnershipToken);
         }
         catch (OperationCanceledException)
         {
             // Also catch OperationCanceledException for cooperative cancellation
-            await HandleCancellation(translationRequest);
+            await HandleCancellation(translationRequest, executionOwnershipToken);
         }
         catch (Exception ex)
         {
@@ -820,15 +1073,6 @@ SettingKeys.Translation.BatchContextAfter,
                 }
             }
 
-            try
-            {
-                await _translationRequestService.ClearMediaHash(translationRequest);
-            }
-            catch (Exception cleanupEx)
-            {
-                _logger.LogWarning(cleanupEx, "Error clearing media hash during failure handling");
-            }
-
             try 
             {
                 // Calculate exponential backoff for next retry
@@ -843,6 +1087,8 @@ SettingKeys.Translation.BatchContextAfter,
                 
                 var now = DateTime.UtcNow;
                 var nextRetryAt = now.Add(retryDelay);
+                var terminalStateLost = false;
+                var failureStatusUpdated = false;
                 
                 // Retry logic for status update - prevents jobs getting stuck in InProgress
                 // when database is temporarily unavailable
@@ -850,15 +1096,29 @@ SettingKeys.Translation.BatchContextAfter,
                 {
                     try
                     {
-                        // Update retry tracking fields before status update
-                        translationRequest.RetryCount++;
-                        translationRequest.FailedAt = now;
-                        translationRequest.NextRetryAt = nextRetryAt;
-                        
-                        translationRequest = await _translationRequestService.UpdateTranslationRequest(
+                        var failureClaimed = await TryMarkGenericFailureAsync(
                             translationRequest,
-                            TranslationStatus.Failed,
-                            null);
+                            now,
+                            nextRetryAt,
+                            effectiveCancellationToken,
+                            executionOwnershipToken);
+
+                        if (!failureClaimed)
+                        {
+                            terminalStateLost = true;
+                            break;
+                        }
+
+                        failureStatusUpdated = true;
+
+                        try
+                        {
+                            await _translationRequestService.ClearMediaHash(translationRequest);
+                        }
+                        catch (Exception cleanupEx)
+                        {
+                            _logger.LogWarning(cleanupEx, "Error clearing media hash during failure handling");
+                        }
 
                         // Update translation state to reflect failure
                         try
@@ -880,8 +1140,20 @@ SettingKeys.Translation.BatchContextAfter,
                     }
                 }
 
+                if (terminalStateLost)
+                {
+                    return;
+                }
+
+                if (!failureStatusUpdated)
+                {
+                    _logger.LogWarning(
+                        "Could not persist failed status for translation request {RequestId} after three attempts; deferring failure side effects until the job is retried",
+                        translationRequest.Id);
+                }
+
                 // Persist collected logs for failed translations
-                if (requestLogs.Count > 0)
+                if (failureStatusUpdated && requestLogs.Count > 0)
                 {
                     _dbContext.TranslationRequestLogs.AddRange(requestLogs);
                 }
@@ -894,7 +1166,7 @@ SettingKeys.Translation.BatchContextAfter,
                     : failureException.ToString();
                 _logger.LogError(failureException, "Translation failed for request {RequestId}", translationRequest.Id);
 
-                if (translationRequest.WorkloadKind == TranslationWorkloadKind.Upload)
+                if (failureStatusUpdated && translationRequest.WorkloadKind == TranslationWorkloadKind.Upload)
                 {
                     try
                     {
@@ -912,26 +1184,29 @@ SettingKeys.Translation.BatchContextAfter,
                     }
                 }
                 
-                // Log to dashboard
-                await _dashboardService.LogError(
-                    "TranslationJob",
-                    failureMessage,
-                    $"Request ID: {translationRequest.Id}\nMedia ID: {translationRequest.MediaId}",
-                    failureDetails
-                );
-                
-                _dbContext.TranslationRequestLogs.Add(new TranslationRequestLog
+                if (failureStatusUpdated)
                 {
-                    TranslationRequestId = translationRequest.Id,
-                    Level = "Error",
-                    Message = failureMessage,
-                    Details = failureDetails
-                });
+                    // Log to dashboard
+                    await _dashboardService.LogError(
+                        "TranslationJob",
+                        failureMessage,
+                        $"Request ID: {translationRequest.Id}\nMedia ID: {translationRequest.MediaId}",
+                        failureDetails
+                    );
 
-                await _dbContext.SaveChangesAsync();
+                    _dbContext.TranslationRequestLogs.Add(new TranslationRequestLog
+                    {
+                        TranslationRequestId = translationRequest.Id,
+                        Level = "Error",
+                        Message = failureMessage,
+                        Details = failureDetails
+                    });
 
-                await _translationRequestService.UpdateActiveCount();
-                await _progressService.Emit(translationRequest, 0);
+                    await _dbContext.SaveChangesAsync();
+
+                    await _translationRequestService.UpdateActiveCount();
+                    await _progressService.Emit(translationRequest, 0);
+                }
             }
             catch (DeepL.NotFoundException)
             {
@@ -955,7 +1230,17 @@ SettingKeys.Translation.BatchContextAfter,
         {
             _translationPromptContextAccessor.Clear();
             // Always unregister the job from cooperative cancellation
-            _cancellationService.UnregisterJob(translationRequest.Id);
+            if (jobCancellationToken != CancellationToken.None)
+            {
+                _cancellationService.UnregisterJob(translationRequest.Id, jobCancellationToken);
+            }
+
+            linkedCts?.Dispose();
+
+            if (pendingWrittenOutput != null)
+            {
+                await CleanupUnclaimedOutputFilesAsync(translationRequest, pendingWrittenOutput);
+            }
 
             await CleanupTemporaryExtractedSubtitleAsync(translationRequest, temporaryFilePath);
         }
@@ -1009,10 +1294,14 @@ SettingKeys.Translation.BatchContextAfter,
         string subtitleTagShort,
         bool removeLanguageTag,
         bool writesPreservedAssOutput,
+        Func<List<SubtitleItem>, List<SubtitleItem>> finishPlainText,
         IReadOnlyDictionary<string, string> settings,
         bool embedInContainer,
         CancellationToken cancellationToken)
     {
+        var stagedOutputs = new List<StagedSubtitleOutput>();
+        var stagedEmbeddedOutputs = new List<StagedEmbeddedSubtitleOutput>();
+
         try
         {
             var targetLanguage = removeLanguageTag ? "" : translationRequest.TargetLanguage;
@@ -1031,7 +1320,14 @@ SettingKeys.Translation.BatchContextAfter,
                 var renderSubtitles = BuildOutputSubtitles(
                     translatedSubtitles,
                     outputFormat,
-                    writesPreservedAssOutput);
+                    writesPreservedAssOutput,
+                    stripSubtitleFormatting);
+                if (writesPreservedAssOutput && !SubtitleOutputModeHelper.IsAssFormat(outputFormat))
+                {
+                    renderSubtitles = finishPlainText(
+                        renderSubtitles.OrderBy(subtitle => subtitle.StartTime).ToList());
+                }
+
                 var outputStripFormatting = stripSubtitleFormatting
                                             && !(writesPreservedAssOutput
                                                 && SubtitleOutputModeHelper.IsAssFormat(outputFormat));
@@ -1053,17 +1349,25 @@ SettingKeys.Translation.BatchContextAfter,
                             translationRequest.SourceSubtitleType)))
                     .Where(path => !IsSamePath(path, translationRequest.SubtitleToTranslate))
                     .ToList();
+                paths = await AvoidUserFilesAsync(
+                    translationRequest,
+                    paths,
+                    targetLanguage,
+                    [subtitleTag, subtitleTagShort],
+                    outputFormat,
+                    cancellationToken);
 
 Exception? lastException = null;
                 bool success = false;
                 bool allPathsTooLong = true;
+                string? embeddingFailureNote = null;
                 var anyPathExceedsLimit = paths.Any(p => _mkvEmbeddingService.WouldExceedPathLimit(p));
                 var embedWhenPathTooLong = settings.TryGetValue(SettingKeys.Translation.EmbedWhenPathTooLong, out var tooLongVal)
                     && string.Equals(tooLongVal, "true", StringComparison.OrdinalIgnoreCase);
 
                 if (embedInContainer || (embedWhenPathTooLong && anyPathExceedsLimit))
                 {
-                    var embeddedPath = await TryEmbedInMkvContainerAsync(
+                    var embeddedOutput = await StageSubtitleForMkvEmbeddingAsync(
                         translationRequest,
                         renderSubtitles,
                         outputFormat,
@@ -1071,17 +1375,25 @@ Exception? lastException = null;
                         translationRequest.TargetLanguage,
                         cancellationToken);
 
-                    if (embeddedPath != null)
+                    if (embeddedOutput != null)
                     {
                         success = true;
                         allPathsTooLong = false;
-                        writtenOutputs.Add((outputFormat, embeddedPath));
+                        writtenOutputs.Add((outputFormat, embeddedOutput.OutputPath));
+                        stagedEmbeddedOutputs.Add(embeddedOutput);
+                        await CheckEmbeddedOutputQualityAsync(
+                            translationRequest,
+                            embeddedOutput,
+                            outputFormat,
+                            cancellationToken);
                     }
                     else
                     {
                         lastException = new PathTooLongException(
                             $"All output file paths exceed filesystem limits for format {outputFormat}, " +
                             "and MKV embedding was not possible.");
+                        embeddingFailureNote =
+                            " MKV embedding was not possible (media is not an MKV, is missing, or embedding failed).";
 
                         _logger.LogWarning(
                             "Path exceeds filesystem limit and MKV embedding failed for format {Format} on request {RequestId}. Falling back to path write attempts.",
@@ -1092,94 +1404,95 @@ Exception? lastException = null;
 
                 if (!success)
                 {
-                    if (!anyPathExceedsLimit)
+                    foreach (var path in paths)
                     {
-                        foreach (var path in paths)
+                        // Skip candidates whose final filename cannot exist on the
+                        // filesystem before spending any work on them; the next,
+                        // shorter fallback variant is tried instead.
+                        if (_mkvEmbeddingService.WouldExceedPathLimit(path))
                         {
-                            try
+                            _logger.LogWarning("Path too long: {Path}. Trying fallback...", path);
+                            lastException = new PathTooLongException(
+                                $"The subtitle filename exceeds the filesystem limit (255 bytes): {Path.GetFileName(path)}");
+                            continue;
+                        }
+
+                        string? stagingPath = null;
+                        string? publicationPath = null;
+                        var preserveStagingArtifact = false;
+                        try
+                        {
+                            stagingPath = _translationDiagnosticsService.CreateQuarantinePath(
+                                translationRequest.Id,
+                                path);
+
+                            EnsureParentDirectory(stagingPath);
+                            await _subtitleService.WriteSubtitles(
+                                stagingPath,
+                                renderSubtitles,
+                                outputStripFormatting);
+
+                            var rejection = await CheckOutputQualityAsync(
+                                translationRequest,
+                                path,
+                                stagingPath,
+                                outputFormat,
+                                cancellationToken);
+                            if (rejection != null)
                             {
-                                var stagingPath = _translationDiagnosticsService.CreateQuarantinePath(
-                                    translationRequest.Id,
-                                    path);
-
-                                EnsureParentDirectory(stagingPath);
-                                await _subtitleService.WriteSubtitles(
-                                    stagingPath,
-                                    renderSubtitles,
-                                    outputStripFormatting);
-
-                                var validationResult = await _subtitleQualityValidatorService.ValidateAsync(
-                                    new SubtitleQualityValidationRequest
-                                    {
-                                        SourcePath = translationRequest.SubtitleToTranslate!,
-                                        TargetPath = stagingPath,
-                                        SourceLanguage = translationRequest.SourceLanguage,
-                                        TargetLanguage = translationRequest.TargetLanguage,
-                                        OutputFormat = outputFormat
-                                    },
-                                    cancellationToken);
-
-                                if (!validationResult.IsValid)
-                                {
-                                    await RecordOutputValidationFailureAsync(
-                                        translationRequest,
-                                        path,
-                                        stagingPath,
-                                        outputFormat,
-                                        validationResult,
-                                        cancellationToken);
-
-                                    var qualityGateSetting = await _settings.GetSetting(SettingKeys.Translation.EnablePostTranslationQualityGate);
-                                    var qualityGateEnabled = string.Equals(qualityGateSetting, "true", StringComparison.OrdinalIgnoreCase);
-
-                                    if (qualityGateEnabled)
-                                    {
-                                        throw new TranslationException(
-                                            $"Generated subtitle failed quality validation before publishing: {validationResult.Summary}");
-                                    }
-
-                                    _logger.LogWarning(
-                                        "Post-translation quality gate is disabled. Publishing subtitle despite validation failure: {Summary}",
-                                        validationResult.Summary);
-                                }
-
-                                EnsureParentDirectory(path);
-                                File.Copy(stagingPath, path, true);
-                                File.Delete(stagingPath);
-                                DeleteStaleTaggedFallbackSiblings(
-                                    paths,
-                                    path,
-                                    translationRequest.SubtitleToTranslate,
-                                    subtitleTag,
-                                    subtitleTagShort);
-
-                                success = true;
-                                allPathsTooLong = false;
-                                writtenOutputs.Add((outputFormat, path));
-                                break;
+                                preserveStagingArtifact = true;
+                                throw rejection;
                             }
-                            catch (TranslationException)
+
+                            EnsureParentDirectory(path);
+                            publicationPath = CreatePublicationPath(path);
+                            File.Copy(stagingPath, publicationPath!, true);
+                            success = true;
+                            allPathsTooLong = false;
+                            writtenOutputs.Add((outputFormat, path));
+                            stagedOutputs.Add(new StagedSubtitleOutput(
+                                outputFormat,
+                                path,
+                                stagingPath!,
+                                publicationPath!,
+                                paths,
+                                subtitleTag,
+                                subtitleTagShort,
+                                translationRequest.SubtitleToTranslate));
+                            break;
+                        }
+                        catch (TranslationException)
+                        {
+                            if (!preserveStagingArtifact)
                             {
-                                throw;
+                                DeleteFileIfExists(stagingPath);
                             }
-                            catch (PathTooLongException ex)
-                            {
-                                _logger.LogWarning("Path too long: {Path}. Trying fallback...", path);
-                                lastException = ex;
-                            }
-                            catch (Exception ex)
-                            {
-                                _logger.LogWarning(ex, "Failed to write subtitle to {Path}. Trying fallback...", path);
-                                lastException = ex;
-                                allPathsTooLong = false;
-                            }
+
+                            DeleteFileIfExists(publicationPath);
+
+                            throw;
+                        }
+                        catch (PathTooLongException ex)
+                        {
+                            DeleteFileIfExists(stagingPath);
+                            DeleteFileIfExists(publicationPath);
+                            _logger.LogWarning("Path too long: {Path}. Trying fallback...", path);
+                            lastException = ex;
+                        }
+                        catch (Exception ex)
+                        {
+                            DeleteFileIfExists(stagingPath);
+                            DeleteFileIfExists(publicationPath);
+                            _logger.LogWarning(ex, "Failed to write subtitle to {Path}. Trying fallback...", path);
+                            lastException = ex;
+                            allPathsTooLong = false;
                         }
                     }
                 }
 
                 if (!success && (embedInContainer || allPathsTooLong))
                 {
-                    var embeddedPath = await TryEmbedInMkvContainerAsync(
+                    var embeddedOutput = await StageSubtitleForMkvEmbeddingAsync(
                         translationRequest,
                         renderSubtitles,
                         outputFormat,
@@ -1187,10 +1500,21 @@ Exception? lastException = null;
                         translationRequest.TargetLanguage,
                         cancellationToken);
 
-                    if (embeddedPath != null)
+                    if (embeddedOutput != null)
                     {
                         success = true;
-                        writtenOutputs.Add((outputFormat, embeddedPath));
+                        writtenOutputs.Add((outputFormat, embeddedOutput.OutputPath));
+                        stagedEmbeddedOutputs.Add(embeddedOutput);
+                        await CheckEmbeddedOutputQualityAsync(
+                            translationRequest,
+                            embeddedOutput,
+                            outputFormat,
+                            cancellationToken);
+                    }
+                    else
+                    {
+                        embeddingFailureNote =
+                            " MKV embedding was attempted as a fallback but was not possible (media is not an MKV, is missing, or embedding failed).";
                     }
                 }
 
@@ -1209,7 +1533,7 @@ Exception? lastException = null;
                         throw lastException;
                     }
 
-                    throw new Exception($"Failed to write subtitle to any fallback path for format {outputFormat}.");
+                    throw new Exception($"Failed to write subtitle to any fallback path for format {outputFormat}.{embeddingFailureNote}");
                 }
 
             }
@@ -1232,14 +1556,169 @@ Exception? lastException = null;
             return new WrittenSubtitleOutput(
                 primaryPath,
                 generatedFormats,
-                writtenOutputs.Select(output => output.Path).ToList());
+                writtenOutputs.Select(output => output.Path).ToList(),
+                stagedOutputs,
+                stagedEmbeddedOutputs);
         }
         catch (Exception e)
         {
+            CleanupStagedOutputArtifacts(stagedOutputs, stagedEmbeddedOutputs);
             _logger.LogError(e, e.Message);
             throw;
         }
     }
+
+    /// <summary>
+    /// Checks a written subtitle before it is published. Returns the failure when the quality gate
+    /// rejects it, and null when it may be published.
+    /// </summary>
+    private async Task<TranslationException?> CheckOutputQualityAsync(
+        TranslationRequest translationRequest,
+        string finalPath,
+        string writtenPath,
+        string outputFormat,
+        CancellationToken cancellationToken)
+    {
+        var validationResult = await _subtitleQualityValidatorService.ValidateAsync(
+            new SubtitleQualityValidationRequest
+            {
+                SourcePath = translationRequest.SubtitleToTranslate!,
+                TargetPath = writtenPath,
+                SourceLanguage = translationRequest.SourceLanguage,
+                TargetLanguage = translationRequest.TargetLanguage,
+                OutputFormat = outputFormat
+            },
+            cancellationToken);
+        if (validationResult.IsValid)
+        {
+            return null;
+        }
+
+        await RecordOutputValidationFailureAsync(
+            translationRequest,
+            finalPath,
+            writtenPath,
+            outputFormat,
+            validationResult,
+            cancellationToken);
+
+        var qualityGateSetting = await _settings.GetSetting(SettingKeys.Translation.EnablePostTranslationQualityGate);
+        if (string.Equals(qualityGateSetting, "true", StringComparison.OrdinalIgnoreCase))
+        {
+            return new TranslationException(
+                $"Generated subtitle failed quality validation before publishing: {validationResult.Summary}");
+        }
+
+        _logger.LogWarning(
+            "Post-translation quality gate is disabled. Publishing subtitle despite validation failure: {Summary}",
+            validationResult.Summary);
+        return null;
+    }
+
+    /// <summary>
+    /// The same check for a subtitle that goes into the video. It runs on a copy, which stays behind
+    /// for review when the subtitle is rejected.
+    /// </summary>
+    private async Task CheckEmbeddedOutputQualityAsync(
+        TranslationRequest translationRequest,
+        StagedEmbeddedSubtitleOutput embeddedOutput,
+        string outputFormat,
+        CancellationToken cancellationToken)
+    {
+        var reviewPath = _translationDiagnosticsService.CreateQuarantinePath(
+            translationRequest.Id,
+            Path.ChangeExtension(embeddedOutput.MediaPath, outputFormat));
+        EnsureParentDirectory(reviewPath);
+        File.Copy(embeddedOutput.SubtitlePath, reviewPath, true);
+
+        var rejection = await CheckOutputQualityAsync(
+            translationRequest,
+            embeddedOutput.OutputPath,
+            reviewPath,
+            outputFormat,
+            cancellationToken);
+        if (rejection != null)
+        {
+            throw rejection;
+        }
+
+        DeleteFileIfExists(reviewPath);
+    }
+
+    /// <summary>
+    /// Drops output paths where a subtitle already exists that Lingarr did not write. When that
+    /// leaves none, because tagging is off, the translation gets a tagged name beside the user's file.
+    /// </summary>
+    private async Task<List<string>> AvoidUserFilesAsync(
+        TranslationRequest translationRequest,
+        List<string> paths,
+        string targetLanguage,
+        IReadOnlyCollection<string> subtitleTags,
+        string outputFormat,
+        CancellationToken cancellationToken)
+    {
+        const string distinguishingTag = "-ai-";
+
+        if (translationRequest.WorkloadKind == TranslationWorkloadKind.Upload || !paths.Any(File.Exists))
+        {
+            return paths;
+        }
+
+        var requests = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .Where(request => request.WorkloadKind == translationRequest.WorkloadKind &&
+                              request.MediaType == translationRequest.MediaType &&
+                              request.MediaId == translationRequest.MediaId &&
+                              request.CustomMediaItemId == translationRequest.CustomMediaItemId)
+            .ToListAsync(cancellationToken);
+        var writtenByLingarr = MediaSubtitleMatcher.ExtractGeneratedPaths(requests)
+            .Concat(requests.Select(request => request.TranslatedSubtitle).OfType<string>())
+            .Select(MediaSubtitleMatcher.NormalizePath)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var knownTags = NormalizeSubtitleTags([.. subtitleTags, distinguishingTag]);
+
+        bool IsAvailable(string path) =>
+            !File.Exists(path) ||
+            writtenByLingarr.Contains(MediaSubtitleMatcher.NormalizePath(path)) ||
+            HasConfiguredSubtitleTag(path, knownTags);
+
+        var availablePaths = paths.Where(IsAvailable).ToList();
+        if (availablePaths.Count > 0)
+        {
+            return availablePaths;
+        }
+
+        _logger.LogInformation(
+            "Keeping the existing subtitle {Path}, which Lingarr did not write. The translation gets a tagged file name.",
+            paths[0]);
+        return _subtitleService.CreateFallbackPaths(
+                await ResolveOutputBasePathAsync(translationRequest, cancellationToken),
+                targetLanguage,
+                distinguishingTag,
+                string.Empty,
+                outputFormat,
+                SubtitleLanguageHelper.GetSupplementalOutputCaption(translationRequest.SourceSubtitleType))
+            .Where(IsAvailable)
+            .ToList();
+    }
+
+    private static bool HasSeveralEntries(string? jsonArray)
+    {
+        if (string.IsNullOrWhiteSpace(jsonArray))
+        {
+            return false;
+        }
+
+        using var document = JsonDocument.Parse(jsonArray);
+        return document.RootElement.ValueKind == JsonValueKind.Array && document.RootElement.GetArrayLength() > 1;
+    }
+
+    private static List<string> NormalizeSubtitleTags(IEnumerable<string> tags) =>
+        tags
+            .Where(tag => !string.IsNullOrWhiteSpace(tag))
+            .Select(tag => tag.Trim().Trim('.').ToLowerInvariant())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
     private void DeleteStaleTaggedFallbackSiblings(
         IEnumerable<string> fallbackPaths,
@@ -1248,11 +1727,7 @@ Exception? lastException = null;
         string subtitleTag,
         string subtitleTagShort)
     {
-        var configuredTags = new[] { subtitleTag, subtitleTagShort }
-            .Where(tag => !string.IsNullOrWhiteSpace(tag))
-            .Select(tag => tag.Trim().Trim('.').ToLowerInvariant())
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var configuredTags = NormalizeSubtitleTags([subtitleTag, subtitleTagShort]);
 
         if (configuredTags.Count == 0)
         {
@@ -1305,7 +1780,7 @@ Exception? lastException = null;
                    StringComparison.OrdinalIgnoreCase);
     }
 
-    private async Task<string?> TryEmbedInMkvContainerAsync(
+    private async Task<StagedEmbeddedSubtitleOutput?> StageSubtitleForMkvEmbeddingAsync(
         TranslationRequest translationRequest,
         List<SubtitleItem> renderSubtitles,
         string outputFormat,
@@ -1314,6 +1789,18 @@ Exception? lastException = null;
         CancellationToken cancellationToken)
     {
         var basePath = await ResolveOutputBasePathAsync(translationRequest, cancellationToken);
+        if (!string.Equals(Path.GetExtension(basePath), ".mkv", StringComparison.OrdinalIgnoreCase) ||
+            !File.Exists(basePath))
+        {
+            // The write base may be an external subtitle sitting next to the media
+            // container; embedding must target the managed media file instead.
+            var managedMediaPath = await ResolveManagedMediaPathAsync(translationRequest, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(managedMediaPath))
+            {
+                basePath = managedMediaPath;
+            }
+        }
+
         if (string.IsNullOrEmpty(basePath))
         {
             _logger.LogWarning("Cannot embed subtitle in MKV: no base media path resolved for request {RequestId}", translationRequest.Id);
@@ -1361,50 +1848,27 @@ Exception? lastException = null;
             EnsureParentDirectory(tempSubtitlePath);
             await _subtitleService.WriteSubtitles(tempSubtitlePath, renderSubtitles, outputStripFormatting);
 
-            var trackName = $"{normalizedLanguage} (Lingarr)";
-            var result = await _mkvEmbeddingService.EmbedSubtitleAsync(
+            var trackName = LingarrTrackName.Create(
+                normalizedLanguage,
+                SubtitleLanguageHelper.GetSupplementalOutputCaption(translationRequest.SourceSubtitleType));
+            var embeddedMarker = $"mkv-embedded:stream0";
+            return new StagedEmbeddedSubtitleOutput(
+                $"{embeddedMarker}|{basePath}",
                 basePath,
                 tempSubtitlePath,
                 normalizedLanguage,
-                trackName,
-                cancellationToken);
-
-            if (!result.Success)
-            {
-                _logger.LogWarning(
-                    "MKV embedding failed for request {RequestId}: {Error}",
-                    translationRequest.Id,
-                    result.Error);
-                return null;
-            }
-
-            _logger.LogInformation(
-                "Successfully embedded subtitle in MKV container for request {RequestId}. Language: {Language}, Track: {TrackName}",
-                translationRequest.Id,
-                normalizedLanguage,
                 trackName);
-
-            var embeddedMarker = $"mkv-embedded:stream0";
-            return $"{embeddedMarker}|{basePath}";
+        }
+        catch (OperationCanceledException)
+        {
+            DeleteFileIfExists(tempSubtitlePath);
+            throw;
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to embed subtitle in MKV container for request {RequestId}", translationRequest.Id);
+            DeleteFileIfExists(tempSubtitlePath);
+            _logger.LogWarning(ex, "Failed to stage subtitle for MKV embedding for request {RequestId}", translationRequest.Id);
             return null;
-        }
-        finally
-        {
-            if (tempSubtitlePath != null && File.Exists(tempSubtitlePath))
-            {
-                try
-                {
-                    File.Delete(tempSubtitlePath);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Failed to delete temporary subtitle file: {Path}", tempSubtitlePath);
-                }
-            }
         }
     }
 
@@ -1420,6 +1884,34 @@ Exception? lastException = null;
             return translationRequest.SubtitleToTranslate!;
         }
 
+        var managedMediaPath = await ResolveManagedMediaPathAsync(translationRequest, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(managedMediaPath))
+        {
+            return managedMediaPath;
+        }
+
+        _logger.LogWarning(
+            "Could not resolve media file path for embedded-cache translation request {RequestId}. Falling back to cache source path.",
+            translationRequest.Id);
+        return translationRequest.SubtitleToTranslate!;
+    }
+
+    /// <summary>
+    /// Resolves the managed media file (movie/episode container) for a library
+    /// translation request, or null when the media record is missing or its file
+    /// cannot be located. Used by MKV embedding so the subtitle is embedded into
+    /// the actual media container even when the source was an external subtitle.
+    /// </summary>
+    private async Task<string?> ResolveManagedMediaPathAsync(
+        TranslationRequest translationRequest,
+        CancellationToken cancellationToken)
+    {
+        if (translationRequest.WorkloadKind != TranslationWorkloadKind.Library ||
+            !translationRequest.MediaId.HasValue)
+        {
+            return null;
+        }
+
         if (translationRequest.MediaType == MediaType.Movie)
         {
             var movie = await _dbContext.Movies
@@ -1428,11 +1920,7 @@ Exception? lastException = null;
                 .Select(item => new { item.Path, item.FileName })
                 .FirstOrDefaultAsync(cancellationToken);
 
-            var moviePath = ResolveMediaFilePath(movie?.Path, movie?.FileName);
-            if (!string.IsNullOrWhiteSpace(moviePath))
-            {
-                return moviePath;
-            }
+            return ResolveMediaFilePath(movie?.Path, movie?.FileName);
         }
 
         if (translationRequest.MediaType == MediaType.Episode)
@@ -1443,17 +1931,10 @@ Exception? lastException = null;
                 .Select(item => new { item.Path, item.FileName })
                 .FirstOrDefaultAsync(cancellationToken);
 
-            var episodePath = ResolveMediaFilePath(episode?.Path, episode?.FileName);
-            if (!string.IsNullOrWhiteSpace(episodePath))
-            {
-                return episodePath;
-            }
+            return ResolveMediaFilePath(episode?.Path, episode?.FileName);
         }
 
-        _logger.LogWarning(
-            "Could not resolve media file path for embedded-cache translation request {RequestId}. Falling back to cache source path.",
-            translationRequest.Id);
-        return translationRequest.SubtitleToTranslate!;
+        return null;
     }
 
     private static string? ResolveMediaFilePath(string? directoryPath, string? fileName)
@@ -1556,10 +2037,20 @@ Exception? lastException = null;
         }
     }
 
+    private static string CreatePublicationPath(string finalPath)
+    {
+        // The publication temp file must use a short, fixed-length name independent of
+        // the final filename: appending a suffix to a near-limit (255-byte) filename
+        // would exceed the filesystem per-component limit before the rename completes.
+        var directory = Path.GetDirectoryName(finalPath) ?? string.Empty;
+        return Path.Combine(directory, $".lingarr-publish-{Guid.NewGuid():N}.tmp");
+    }
+
     private static List<SubtitleItem> BuildOutputSubtitles(
         List<SubtitleItem> translatedSubtitles,
         string outputFormat,
-        bool writesPreservedAssOutput)
+        bool writesPreservedAssOutput,
+        bool stripSubtitleFormatting)
     {
         if (writesPreservedAssOutput && SubtitleOutputModeHelper.IsAssFormat(outputFormat))
         {
@@ -1580,6 +2071,11 @@ Exception? lastException = null;
                 continue;
             }
 
+            // Only styling from SRT and WebVTT sources is kept: ASS tags mean nothing in those files.
+            var keepsStyling = !stripSubtitleFormatting &&
+                               subtitle.SsaDialogue == null &&
+                               SimpleStyling.IsUsedIn(translatedText);
+
             renderedSubtitles.Add(new SubtitleItem
             {
                 Position = subtitle.Position,
@@ -1587,7 +2083,9 @@ Exception? lastException = null;
                 EndTime = subtitle.EndTime,
                 Lines = [.. subtitle.Lines],
                 PlaintextLines = [.. subtitle.PlaintextLines],
-                TranslatedLines = plainTextLines,
+                TranslatedLines = keepsStyling
+                    ? translatedText.Split("\\N").SelectMany(line => SimpleStyling.Keep(line).SplitIntoLines(42)).ToList()
+                    : plainTextLines,
                 SsaDialogue = subtitle.SsaDialogue,
                 SsaFormat = subtitle.SsaFormat
             });
@@ -1596,53 +2094,775 @@ Exception? lastException = null;
         return renderedSubtitles;
     }
 
+    private sealed record StagedEmbeddedSubtitleOutput(
+        string OutputPath,
+        string MediaPath,
+        string SubtitlePath,
+        string LanguageCode,
+        string TrackName);
+
+    private sealed record StagedSubtitleOutput(
+        string Format,
+        string FinalPath,
+        string StagingPath,
+        string PublicationPath,
+        IReadOnlyCollection<string> CandidatePaths,
+        string SubtitleTag,
+        string SubtitleTagShort,
+        string? SourcePath);
+
+    private sealed record PublishedSubtitleArtifact(
+        string FinalPath,
+        string? BackupPath,
+        bool HadExistingFile,
+        string ExpectedContentHash);
+
+    private sealed class EmbeddedPublicationTransaction
+    {
+        public List<EmbeddedPublicationBackup> Backups { get; } = [];
+    }
+
+    private sealed class EmbeddedPublicationBackup
+    {
+        public EmbeddedPublicationBackup(
+            string mediaPath,
+            string backupPath,
+            string originalHash)
+        {
+            MediaPath = mediaPath;
+            BackupPath = backupPath;
+            OriginalHash = originalHash;
+        }
+
+        public string MediaPath { get; }
+
+        public string BackupPath { get; }
+
+        public string OriginalHash { get; }
+
+        public string? ExpectedPublishedHash { get; set; }
+    }
+
     private sealed record WrittenSubtitleOutput(
         string PrimaryPath,
         string GeneratedFormats,
-        IReadOnlyCollection<string> OutputPaths);
+        IReadOnlyCollection<string> OutputPaths,
+        IReadOnlyCollection<StagedSubtitleOutput> StagedOutputs,
+        IReadOnlyCollection<StagedEmbeddedSubtitleOutput> StagedEmbeddedOutputs);
 
-    private async Task HandleProviderPause(
+    private Task CleanupUnclaimedOutputFilesAsync(
+        TranslationRequest translationRequest,
+        WrittenSubtitleOutput writtenOutput)
+    {
+        CleanupStagedOutputArtifacts(writtenOutput.StagedOutputs, writtenOutput.StagedEmbeddedOutputs);
+
+        return Task.CompletedTask;
+    }
+
+    private void CleanupStagedOutputArtifacts(
+        IReadOnlyCollection<StagedSubtitleOutput> stagedOutputs,
+        IReadOnlyCollection<StagedEmbeddedSubtitleOutput> stagedEmbeddedOutputs)
+    {
+        foreach (var stagedOutput in stagedOutputs)
+        {
+            DeleteFileIfExists(stagedOutput.StagingPath);
+            DeleteFileIfExists(stagedOutput.PublicationPath);
+        }
+
+        foreach (var embeddedOutput in stagedEmbeddedOutputs)
+        {
+            DeleteFileIfExists(embeddedOutput.SubtitlePath);
+        }
+    }
+
+    private void DeleteFileIfExists(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        {
+            return;
+        }
+
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to delete subtitle artifact {Path}", path);
+        }
+    }
+
+    private void PublishStagedOutputs(
+        WrittenSubtitleOutput writtenOutput,
+        List<PublishedSubtitleArtifact> publishedOutputs,
+        int requestId,
+        CancellationToken cancellationToken)
+    {
+        foreach (var stagedOutput in writtenOutput.StagedOutputs)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!File.Exists(stagedOutput.PublicationPath))
+            {
+                throw new FileNotFoundException(
+                    $"Staged subtitle output was not found for format {stagedOutput.Format}.",
+                    stagedOutput.PublicationPath);
+            }
+
+            try
+            {
+                RollbackBackupRecovery.ReconcileSubtitleBackups(
+                    stagedOutput.FinalPath,
+                    requestId,
+                    _logger);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Failed to reconcile stale rollback backups for {Path}",
+                    stagedOutput.FinalPath);
+            }
+
+            EnsureParentDirectory(stagedOutput.FinalPath);
+            var backupPath = CreateRollbackBackupPath(stagedOutput.FinalPath);
+            var hadExistingFile = File.Exists(stagedOutput.FinalPath);
+            var originalHash = hadExistingFile ? ComputeFileHash(stagedOutput.FinalPath) : null;
+            var expectedContentHash = ComputeFileHash(stagedOutput.PublicationPath);
+            try
+            {
+                if (hadExistingFile)
+                {
+                    // The manifest is written before the original file is moved aside so
+                    // the backup is always accompanied by its manifest; a crash between
+                    // these two steps leaves only a harmless orphan manifest, never an
+                    // unrecoverable backup.
+                    RollbackBackupRecovery.WriteManifest(backupPath, new RollbackBackupManifest
+                    {
+                        RequestId = requestId,
+                        TargetPath = stagedOutput.FinalPath,
+                        OriginalHash = originalHash,
+                        ExpectedPublishedHash = expectedContentHash
+                    });
+
+                    File.Move(stagedOutput.FinalPath, backupPath);
+                }
+
+                File.Move(stagedOutput.PublicationPath, stagedOutput.FinalPath, true);
+                publishedOutputs.Add(new PublishedSubtitleArtifact(
+                    stagedOutput.FinalPath,
+                    backupPath,
+                    hadExistingFile,
+                    expectedContentHash));
+                DeleteFileIfExists(stagedOutput.StagingPath);
+            }
+            catch
+            {
+                RestorePublishedSubtitleArtifact(
+                    new PublishedSubtitleArtifact(
+                        stagedOutput.FinalPath,
+                        backupPath,
+                        hadExistingFile,
+                        expectedContentHash));
+                throw;
+            }
+        }
+
+    }
+
+    private void FinalizePublishedOutputs(
+        WrittenSubtitleOutput writtenOutput,
+        IReadOnlyCollection<PublishedSubtitleArtifact> publishedOutputs)
+    {
+        foreach (var publishedOutput in publishedOutputs)
+        {
+            RollbackBackupRecovery.DeleteBackup(publishedOutput.BackupPath);
+        }
+
+        foreach (var stagedOutput in writtenOutput.StagedOutputs)
+        {
+            DeleteStaleTaggedFallbackSiblings(
+                stagedOutput.CandidatePaths,
+                stagedOutput.FinalPath,
+                stagedOutput.SourcePath,
+                stagedOutput.SubtitleTag,
+                stagedOutput.SubtitleTagShort);
+        }
+    }
+
+    private void CleanupLoserBackups(
+        IReadOnlyCollection<PublishedSubtitleArtifact> publishedOutputs,
+        EmbeddedPublicationTransaction? embeddedPublication)
+    {
+        foreach (var publishedOutput in publishedOutputs)
+        {
+            RollbackBackupRecovery.DeleteBackup(publishedOutput.BackupPath);
+        }
+
+        if (embeddedPublication != null)
+        {
+            foreach (var backup in embeddedPublication.Backups)
+            {
+                RollbackBackupRecovery.DeleteBackup(backup.BackupPath);
+            }
+        }
+    }
+
+    private void CleanupPublicationBackups(
+        IReadOnlyCollection<PublishedSubtitleArtifact> publishedOutputs)
+    {
+        foreach (var publishedOutput in publishedOutputs)
+        {
+            RollbackBackupRecovery.DeleteBackup(publishedOutput.BackupPath);
+        }
+    }
+
+    private void RollbackPublishedOutputs(
+        IReadOnlyList<PublishedSubtitleArtifact> publishedOutputs)
+    {
+        for (var index = publishedOutputs.Count - 1; index >= 0; index--)
+        {
+            try
+            {
+                RestorePublishedSubtitleArtifact(publishedOutputs[index]);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Failed to roll back subtitle publication for {Path}",
+                    publishedOutputs[index].FinalPath);
+            }
+        }
+    }
+
+    private void RestorePublishedSubtitleArtifact(PublishedSubtitleArtifact publishedOutput)
+    {
+        var finalExists = File.Exists(publishedOutput.FinalPath);
+        var publicationStillOwnsFinal = false;
+        if (finalExists)
+        {
+            if (!TryComputeFileHash(publishedOutput.FinalPath, out var currentHash))
+            {
+                _logger.LogWarning(
+                    "Could not verify ownership of subtitle output {Path} during rollback; leaving the current file and backup untouched",
+                    publishedOutput.FinalPath);
+                return;
+            }
+
+            publicationStillOwnsFinal = string.Equals(
+                currentHash,
+                publishedOutput.ExpectedContentHash,
+                StringComparison.Ordinal);
+        }
+
+        var canRestoreOriginal = publishedOutput.HadExistingFile &&
+                                 publishedOutput.BackupPath != null &&
+                                 File.Exists(publishedOutput.BackupPath);
+        if (!finalExists || publicationStillOwnsFinal)
+        {
+            if (!finalExists && publishedOutput.HadExistingFile && !canRestoreOriginal)
+            {
+                _logger.LogWarning(
+                    "Subtitle output {Path} is missing and its rollback backup is also missing; the pre-publication file cannot be recovered",
+                    publishedOutput.FinalPath);
+            }
+
+            if (publicationStillOwnsFinal && (canRestoreOriginal || !publishedOutput.HadExistingFile))
+            {
+                DeleteFileIfExists(publishedOutput.FinalPath);
+            }
+            else if (publicationStillOwnsFinal && publishedOutput.HadExistingFile)
+            {
+                // The original existed but its backup is gone: the current file is the
+                // only surviving content — never delete it.
+                _logger.LogWarning(
+                    "Keeping subtitle output {Path} during rollback: the original existed but its rollback backup is missing",
+                    publishedOutput.FinalPath);
+            }
+
+            if (canRestoreOriginal)
+            {
+                try
+                {
+                    EnsureParentDirectory(publishedOutput.FinalPath);
+                    File.Move(publishedOutput.BackupPath, publishedOutput.FinalPath);
+                    RollbackBackupRecovery.DeleteManifest(publishedOutput.BackupPath);
+                }
+                catch (Exception ex)
+                {
+                    // The backup is deliberately kept: it holds the pre-publication original.
+                    _logger.LogWarning(
+                        ex,
+                        "Failed to restore previous subtitle output {Path} after publication rollback; keeping rollback backup {BackupPath}",
+                        publishedOutput.FinalPath,
+                        publishedOutput.BackupPath);
+                }
+            }
+        }
+        else if (publishedOutput.BackupPath != null &&
+                 File.Exists(publishedOutput.BackupPath))
+        {
+            // A foreign writer owns the final file: keep the backup — it holds the
+            // pre-publication original and must survive for manual or automatic recovery.
+            _logger.LogWarning(
+                "Rollback skipped for {Path}: current file was not produced by this publication. Keeping rollback backup {BackupPath}.",
+                publishedOutput.FinalPath,
+                publishedOutput.BackupPath);
+        }
+    }
+
+    private static string CreateRollbackBackupPath(string finalPath)
+    {
+        // Short sibling name so the backup never exceeds the filesystem per-component
+        // limit even when the final filename is close to 255 bytes.
+        var directory = Path.GetDirectoryName(finalPath) ?? string.Empty;
+        return Path.Combine(directory, $".lingarr-rollback-{Guid.NewGuid():N}.bak");
+    }
+
+    private static IEnumerable<string> GetPublicationPaths(WrittenSubtitleOutput writtenOutput)
+    {
+        return writtenOutput.StagedOutputs
+            .Select(output => output.FinalPath)
+            .Concat(writtenOutput.StagedEmbeddedOutputs.Select(output => output.MediaPath));
+    }
+
+    private async Task<EmbeddedPublicationTransaction?> CreateEmbeddedPublicationTransactionAsync(
+        WrittenSubtitleOutput writtenOutput,
+        string? ownershipToken,
+        int requestId,
+        CancellationToken cancellationToken)
+    {
+        var mediaPaths = writtenOutput.StagedEmbeddedOutputs
+            .Select(output => output.MediaPath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (mediaPaths.Count == 0)
+        {
+            return null;
+        }
+
+        var transaction = new EmbeddedPublicationTransaction();
+        try
+        {
+            foreach (var mediaPath in mediaPaths)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!File.Exists(mediaPath))
+                {
+                    throw new FileNotFoundException(
+                        $"Media container for MKV embedding was not found: {mediaPath}",
+                        mediaPath);
+                }
+
+                try
+                {
+                    RollbackBackupRecovery.ReconcileEmbeddedBackups(mediaPath, requestId, _logger);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "Failed to reconcile stale MKV rollback backups for {MediaPath}",
+                        mediaPath);
+                }
+
+                var backupPath = CreateEmbeddedPublicationBackupPath(ownershipToken);
+                var originalHash = ComputeFileHash(mediaPath);
+                try
+                {
+                    await CopyFileAsync(mediaPath, backupPath, cancellationToken);
+                }
+                catch
+                {
+                    DeleteFileIfExists(backupPath);
+                    throw;
+                }
+
+                transaction.Backups.Add(new EmbeddedPublicationBackup(
+                    mediaPath,
+                    backupPath,
+                    originalHash));
+                RollbackBackupRecovery.WriteManifest(backupPath, new RollbackBackupManifest
+                {
+                    RequestId = requestId,
+                    TargetPath = mediaPath,
+                    OriginalHash = originalHash
+                });
+            }
+
+            return transaction;
+        }
+        catch
+        {
+            RollbackEmbeddedPublication(transaction);
+            throw;
+        }
+    }
+
+    private void RollbackEmbeddedPublication(EmbeddedPublicationTransaction? transaction)
+    {
+        if (transaction == null)
+        {
+            return;
+        }
+
+        foreach (var backup in transaction.Backups.AsEnumerable().Reverse())
+        {
+            try
+            {
+                var shouldRestore = !File.Exists(backup.MediaPath);
+                string? currentHash = null;
+                if (!shouldRestore)
+                {
+                    currentHash = ComputeFileHash(backup.MediaPath);
+                    shouldRestore = backup.ExpectedPublishedHash == null
+                        ? !string.Equals(currentHash, backup.OriginalHash, StringComparison.Ordinal)
+                        : string.Equals(currentHash, backup.ExpectedPublishedHash, StringComparison.Ordinal);
+                }
+
+                if (shouldRestore)
+                {
+                    if (File.Exists(backup.BackupPath))
+                    {
+                        if (File.Exists(backup.MediaPath))
+                        {
+                            File.Delete(backup.MediaPath);
+                        }
+
+                        File.Move(backup.BackupPath, backup.MediaPath);
+                        RollbackBackupRecovery.DeleteManifest(backup.BackupPath);
+                    }
+                    else
+                    {
+                        _logger.LogWarning(
+                            "MKV rollback backup {BackupPath} for {MediaPath} is missing; leaving the current container untouched",
+                            backup.BackupPath,
+                            backup.MediaPath);
+                    }
+                }
+                else if (currentHash != null &&
+                         string.Equals(currentHash, backup.OriginalHash, StringComparison.Ordinal))
+                {
+                    // Media is untouched: the backup is a redundant copy.
+                    RollbackBackupRecovery.DeleteBackup(backup.BackupPath);
+                }
+                else
+                {
+                    // A foreign writer owns the media: keep the backup — it holds the
+                    // pre-publication original and must survive for recovery.
+                    _logger.LogWarning(
+                        "Keeping MKV rollback backup {BackupPath} for {MediaPath}: current file was not produced by this publication",
+                        backup.BackupPath,
+                        backup.MediaPath);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Failed to roll back MKV publication for {MediaPath}",
+                    backup.MediaPath);
+            }
+        }
+    }
+
+    private void CleanupEmbeddedPublicationBackups(EmbeddedPublicationTransaction? transaction)
+    {
+        if (transaction == null)
+        {
+            return;
+        }
+
+        foreach (var backup in transaction.Backups)
+        {
+            RollbackBackupRecovery.DeleteBackup(backup.BackupPath);
+        }
+    }
+
+    private static async Task CopyFileAsync(
+        string sourcePath,
+        string destinationPath,
+        CancellationToken cancellationToken)
+    {
+        EnsureParentDirectory(destinationPath);
+        await using var source = new FileStream(
+            sourcePath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete,
+            bufferSize: 64 * 1024,
+            options: FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await using var destination = new FileStream(
+            destinationPath,
+            FileMode.CreateNew,
+            FileAccess.Write,
+            FileShare.None,
+            bufferSize: 64 * 1024,
+            options: FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await source.CopyToAsync(destination, cancellationToken);
+        await destination.FlushAsync(cancellationToken);
+    }
+
+    private static string ComputeFileHash(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream));
+    }
+
+    private static bool TryComputeFileHash(string path, out string hash)
+    {
+        try
+        {
+            hash = ComputeFileHash(path);
+            return true;
+        }
+        catch (Exception)
+        {
+            hash = string.Empty;
+            return false;
+        }
+    }
+
+    private static string CreateEmbeddedPublicationBackupPath(string? ownershipToken)
+    {
+        var token = string.IsNullOrWhiteSpace(ownershipToken) ? "legacy" : ownershipToken;
+        return Path.Combine(
+            Path.GetTempPath(),
+            $"lingarr_normal_embed_{token}_{Guid.NewGuid():N}.bak");
+    }
+
+    private async Task PublishStagedEmbeddedOutputsAsync(
+        WrittenSubtitleOutput writtenOutput,
+        EmbeddedPublicationTransaction? transaction,
+        CancellationToken cancellationToken)
+    {
+        var embeddedOutputs = writtenOutput.StagedEmbeddedOutputs.ToList();
+        if (embeddedOutputs.Count == 0)
+        {
+            return;
+        }
+
+        if (transaction == null)
+        {
+            throw new InvalidOperationException(
+                "MKV embedding cannot be published without a reversible publication transaction.");
+        }
+
+        foreach (var embeddedOutput in embeddedOutputs)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!File.Exists(embeddedOutput.SubtitlePath))
+            {
+                throw new FileNotFoundException(
+                    "Staged subtitle for MKV embedding was not found.",
+                    embeddedOutput.SubtitlePath);
+            }
+        }
+
+        var mediaPaths = embeddedOutputs
+            .Select(output => output.MediaPath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (mediaPaths.Count != 1)
+        {
+            throw new TranslationException(
+                "MKV embedding was not published because one translation request staged subtitles for multiple media containers. " +
+                "The request will remain retryable and no container embedding was started.");
+        }
+
+        if (embeddedOutputs.Count == 1)
+        {
+            var embeddedOutput = embeddedOutputs[0];
+            var publication = transaction.Backups.Single(backup =>
+                string.Equals(
+                    backup.MediaPath,
+                    embeddedOutput.MediaPath,
+                    StringComparison.OrdinalIgnoreCase));
+            var result = await _mkvEmbeddingService.EmbedSubtitleAsync(
+                embeddedOutput.MediaPath,
+                embeddedOutput.SubtitlePath,
+                embeddedOutput.LanguageCode,
+                embeddedOutput.TrackName,
+                cancellationToken);
+
+            if (result is null || !result.Success)
+            {
+                throw new TranslationException(
+                    $"MKV embedding failed for request output {embeddedOutput.OutputPath}: " +
+                    $"{result?.Error ?? "The embedding service returned no result."}");
+            }
+
+            publication.ExpectedPublishedHash = ComputeFileHash(embeddedOutput.MediaPath);
+            RollbackBackupRecovery.UpdateManifest(
+                publication.BackupPath,
+                manifest => manifest.ExpectedPublishedHash = publication.ExpectedPublishedHash);
+
+            DeleteFileIfExists(embeddedOutput.SubtitlePath);
+            _logger.LogInformation(
+                "Successfully embedded subtitle in MKV container. Language: {Language}, Track: {TrackName}",
+                embeddedOutput.LanguageCode,
+                embeddedOutput.TrackName);
+            return;
+        }
+
+        var batchInputs = embeddedOutputs
+            .Select(output => new MkvSubtitleInput(
+                output.SubtitlePath,
+                output.LanguageCode,
+                output.TrackName))
+            .ToList();
+        var batchResult = await _mkvEmbeddingService.EmbedSubtitlesAsync(
+            mediaPaths[0],
+            batchInputs,
+            cancellationToken);
+
+        if (batchResult is null || !batchResult.Success)
+        {
+            var error = batchResult?.Error ?? "The batch embedding service returned no result.";
+            _logger.LogError(
+                "Batch MKV embedding failed for request outputs {OutputPaths}. " +
+                "The container was not accepted as published and the request will be retried. Error: {Error}",
+                string.Join(", ", embeddedOutputs.Select(output => output.OutputPath)),
+                error);
+            throw new TranslationException(
+                $"Batch MKV embedding failed for request outputs " +
+                $"{string.Join(", ", embeddedOutputs.Select(output => output.OutputPath))}. " +
+                $"No multi-output container publication was accepted; the request remains retryable. {error}");
+        }
+
+        var batchPublication = transaction.Backups.Single(backup =>
+            string.Equals(
+                backup.MediaPath,
+                mediaPaths[0],
+                StringComparison.OrdinalIgnoreCase));
+        batchPublication.ExpectedPublishedHash = ComputeFileHash(mediaPaths[0]);
+        RollbackBackupRecovery.UpdateManifest(
+            batchPublication.BackupPath,
+            manifest => manifest.ExpectedPublishedHash = batchPublication.ExpectedPublishedHash);
+
+        foreach (var embeddedOutput in embeddedOutputs)
+        {
+            DeleteFileIfExists(embeddedOutput.SubtitlePath);
+            _logger.LogInformation(
+                "Successfully embedded subtitle in MKV container. Language: {Language}, Track: {TrackName}",
+                embeddedOutput.LanguageCode,
+                embeddedOutput.TrackName);
+        }
+    }
+
+    internal async Task<bool> TryMarkGenericFailureAsync(
+        TranslationRequest request,
+        DateTime failedAt,
+        DateTime nextRetryAt,
+        CancellationToken cancellationToken,
+        string? ownershipToken = null)
+    {
+        ownershipToken = ResolveOwnershipToken(request, ownershipToken);
+        var query = _dbContext.TranslationRequests
+            .Where(item => item.Id == request.Id &&
+                          item.Status == TranslationStatus.InProgress &&
+                          item.JobId == ownershipToken);
+
+        var rowsUpdated = await query
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(item => item.Status, TranslationStatus.Failed)
+                .SetProperty(item => item.IsActive, (bool?)null)
+                .SetProperty(item => item.RetryCount, item => item.RetryCount + 1)
+                .SetProperty(item => item.FailedAt, failedAt)
+                .SetProperty(item => item.NextRetryAt, nextRetryAt)
+                .SetProperty(item => item.CompletedAt, (DateTime?)null)
+                .SetProperty(item => item.PausedAt, (DateTime?)null)
+                .SetProperty(item => item.PauseReason, (string?)null)
+                .SetProperty(item => item.PausedProvider, (string?)null)
+                .SetProperty(item => item.JobId, (string?)null)
+                .SetProperty(item => item.UpdatedAt, failedAt),
+                cancellationToken);
+
+        if (rowsUpdated == 0)
+        {
+            await _dbContext.Entry(request).ReloadAsync(cancellationToken);
+            _logger.LogInformation(
+                "Skipping failure for translation request {RequestId} because it is no longer active",
+                request.Id);
+            return false;
+        }
+
+        await _dbContext.Entry(request).ReloadAsync(cancellationToken);
+        await _translationRequestService.UpdateActiveCount();
+        return true;
+    }
+
+    internal async Task<bool> HandleProviderPause(
         TranslationRequest request,
         ProviderPauseException exception,
         List<TranslationRequestLog> requestLogs,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? ownershipToken = null)
     {
+        ownershipToken = ResolveOwnershipToken(request, ownershipToken);
         var now = DateTime.UtcNow;
         var reason = string.IsNullOrWhiteSpace(exception.Reason)
             ? "Translation provider paused the request."
             : exception.Reason;
 
-        var translationRequest =
-            await _dbContext.TranslationRequests.FirstOrDefaultAsync(
-                translationRequest => translationRequest.Id == request.Id,
-                cancellationToken);
+        var currentRequestQuery = _dbContext.TranslationRequests
+            .AsNoTracking()
+            .Where(translationRequest => translationRequest.Id == request.Id &&
+                                         translationRequest.JobId == ownershipToken);
 
-        if (translationRequest == null)
+        var currentRequest = await currentRequestQuery.FirstOrDefaultAsync(cancellationToken);
+
+        if (currentRequest == null)
         {
             _logger.LogWarning(
                 "Paused translation request {RequestId} was not found during pause handling",
                 request.Id);
-            return;
+            return false;
         }
 
         var apiDelay = (exception.ResumeAt ?? now.AddSeconds(60)) - now;
-        var pauseDelay = translationRequest.RetryCount switch
-        {
-            0 => apiDelay,
-            1 => TimeSpan.FromSeconds(120),
-            2 => TimeSpan.FromSeconds(240),
-            _ => TimeSpan.FromSeconds(300)
-        };
+        // A known reset time is honoured exactly; a flaky provider is given a little longer each time.
+        var pauseDelay = exception.HasFixedResumeTime
+            ? apiDelay
+            : currentRequest.RetryCount switch
+            {
+                0 => apiDelay,
+                1 => TimeSpan.FromSeconds(120),
+                2 => TimeSpan.FromSeconds(240),
+                _ => TimeSpan.FromSeconds(300)
+            };
         var resumeAt = now + pauseDelay;
-        translationRequest.RetryCount++;
+        // Waiting for a known reset is not a failed attempt, so it must not use up a retry.
+        var retryIncrement = exception.HasFixedResumeTime ? 0 : 1;
+        var pauseQuery = _dbContext.TranslationRequests
+            .Where(translationRequest => translationRequest.Id == request.Id &&
+                                         translationRequest.Status == TranslationStatus.InProgress &&
+                                         translationRequest.RetryCount == currentRequest.RetryCount &&
+                                         translationRequest.JobId == ownershipToken);
 
-        translationRequest.Status = TranslationStatus.Paused;
-        translationRequest.IsActive = true;
-        translationRequest.PausedAt = now;
-        translationRequest.PauseReason = reason;
-        translationRequest.PausedProvider = exception.Provider;
-        translationRequest.NextRetryAt = resumeAt;
-        translationRequest.CompletedAt = null;
+        var rowsUpdated = await pauseQuery
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(translationRequest => translationRequest.Status, TranslationStatus.Paused)
+                .SetProperty(translationRequest => translationRequest.IsActive, (bool?)true)
+                .SetProperty(translationRequest => translationRequest.PausedAt, now)
+                .SetProperty(translationRequest => translationRequest.PauseReason, reason)
+                .SetProperty(translationRequest => translationRequest.PausedProvider, exception.Provider)
+                .SetProperty(translationRequest => translationRequest.NextRetryAt, resumeAt)
+                .SetProperty(translationRequest => translationRequest.CompletedAt, (DateTime?)null)
+                .SetProperty(translationRequest => translationRequest.RetryCount, translationRequest => translationRequest.RetryCount + retryIncrement)
+                .SetProperty(translationRequest => translationRequest.UpdatedAt, now),
+                cancellationToken);
+
+        if (rowsUpdated == 0)
+        {
+            _logger.LogInformation(
+                "Skipping pause for translation request {RequestId} because it is no longer the active job",
+                request.Id);
+            return false;
+        }
+
+        await _dbContext.Entry(request).ReloadAsync(cancellationToken);
+        var translationRequest = request;
 
         if (requestLogs.Count > 0)
         {
@@ -1677,28 +2897,261 @@ Exception? lastException = null;
             exception.Provider,
             resumeAt,
             reason);
+
+        return true;
     }
 
-    private async Task HandleCompletion(
+    internal async Task<bool> HandleCompletion(
         TranslationRequest translationRequest,
         IReadOnlyCollection<string> outputPaths,
         CancellationToken cancellationToken)
     {
-        translationRequest.CompletedAt = DateTime.UtcNow;
-        translationRequest.Status = TranslationStatus.Completed;
-        translationRequest.IsActive = null;
-        translationRequest.PausedAt = null;
-        translationRequest.PauseReason = null;
-        translationRequest.PausedProvider = null;
-        translationRequest.RetryCount = 0;
-        translationRequest.NextRetryAt = null;
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        var writtenOutput = new WrittenSubtitleOutput(
+            translationRequest.TranslatedSubtitle ?? outputPaths.FirstOrDefault() ?? string.Empty,
+            translationRequest.GeneratedOutputFormats ?? string.Empty,
+            outputPaths,
+            [],
+            []);
+        return await HandleCompletion(translationRequest, writtenOutput, cancellationToken);
+    }
+
+    private async Task<bool> HandleCompletion(
+        TranslationRequest translationRequest,
+        WrittenSubtitleOutput writtenOutput,
+        CancellationToken cancellationToken)
+    {
+        var now = DateTime.UtcNow;
+        var translatedSubtitle = translationRequest.TranslatedSubtitle;
+        var generatedOutputFormats = translationRequest.GeneratedOutputFormats;
+        var generatedSubtitlePaths = translationRequest.GeneratedSubtitlePaths;
+
+        var ownershipToken = translationRequest.JobId;
+        var completionQuery = _dbContext.TranslationRequests
+            .Where(item => item.Id == translationRequest.Id &&
+                          item.Status == TranslationStatus.InProgress &&
+                          item.JobId == ownershipToken);
+
+        var publishedOutputs = new List<PublishedSubtitleArtifact>();
+        EmbeddedPublicationTransaction? embeddedPublication = null;
+        var completionCommitted = false;
+        var commitAttempted = false;
+        IAsyncDisposable? publicationLease = null;
+        Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? transaction = null;
+        try
+        {
+            publicationLease = await MkvEmbeddingService.AcquirePublicationLeaseAsync(
+                GetPublicationPaths(writtenOutput),
+                cancellationToken);
+
+            var stillOwnsRequest = await completionQuery.AnyAsync(cancellationToken);
+            if (!stillOwnsRequest)
+            {
+                await _dbContext.Entry(translationRequest).ReloadAsync(cancellationToken);
+                CleanupStagedOutputArtifacts(
+                    writtenOutput.StagedOutputs,
+                    writtenOutput.StagedEmbeddedOutputs);
+                _logger.LogInformation(
+                    "Skipping completion for translation request {RequestId} because it is no longer active",
+                    translationRequest.Id);
+                return false;
+            }
+
+            PublishStagedOutputs(writtenOutput, publishedOutputs, translationRequest.Id, cancellationToken);
+            embeddedPublication = await CreateEmbeddedPublicationTransactionAsync(
+                writtenOutput,
+                ownershipToken,
+                translationRequest.Id,
+                cancellationToken);
+            await PublishStagedEmbeddedOutputsAsync(
+                writtenOutput,
+                embeddedPublication,
+                cancellationToken);
+
+            if (BeforeFinalCompletionCommitAsync != null)
+            {
+                await BeforeFinalCompletionCommitAsync();
+            }
+
+            (transaction, var rowsUpdated) = await _dbContext.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                var tx = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+                try
+                {
+                    var rows = await completionQuery
+                        .ExecuteUpdateAsync(setters => setters
+                            .SetProperty(item => item.TranslatedSubtitle, translatedSubtitle)
+                            .SetProperty(item => item.GeneratedOutputFormats, generatedOutputFormats)
+                            .SetProperty(item => item.GeneratedSubtitlePaths, generatedSubtitlePaths)
+                            .SetProperty(item => item.CompletedAt, now)
+                            .SetProperty(item => item.Status, TranslationStatus.Completed)
+                            .SetProperty(item => item.IsActive, (bool?)null)
+                            .SetProperty(item => item.PausedAt, (DateTime?)null)
+                            .SetProperty(item => item.PauseReason, (string?)null)
+                            .SetProperty(item => item.PausedProvider, (string?)null)
+                            .SetProperty(item => item.RetryCount, 0)
+                            .SetProperty(item => item.NextRetryAt, (DateTime?)null)
+                            .SetProperty(item => item.JobId, (string?)null)
+                            .SetProperty(item => item.UpdatedAt, now), cancellationToken);
+                    return (tx, rows);
+                }
+                catch
+                {
+                    try
+                    {
+                        await tx.RollbackAsync(CancellationToken.None);
+                    }
+                    finally
+                    {
+                        await tx.DisposeAsync();
+                    }
+
+                    throw;
+                }
+            });
+
+            if (rowsUpdated == 0)
+            {
+                await transaction!.RollbackAsync(cancellationToken);
+                await _dbContext.Entry(translationRequest).ReloadAsync(cancellationToken);
+                var completedByOthers = translationRequest.Status == TranslationStatus.Completed;
+                if (!completedByOthers)
+                {
+                    RollbackPublishedOutputs(publishedOutputs);
+                    RollbackEmbeddedPublication(embeddedPublication);
+                }
+                else
+                {
+                    // Another worker committed the request. This attempt's backups must
+                    // not survive: a live manifest could later make the reconciler
+                    // restore the pre-publication original over the committed output.
+                    _logger.LogInformation(
+                        "Completed by another worker; removing this attempt's rollback backups for request {RequestId}",
+                        translationRequest.Id);
+                    CleanupLoserBackups(publishedOutputs, embeddedPublication);
+                }
+
+                CleanupStagedOutputArtifacts(
+                    writtenOutput.StagedOutputs,
+                    writtenOutput.StagedEmbeddedOutputs);
+                _logger.LogInformation(
+                    "Skipping completion for translation request {RequestId} because it is no longer active",
+                    translationRequest.Id);
+                return false;
+            }
+
+            commitAttempted = true;
+            await transaction!.CommitAsync(CancellationToken.None);
+            completionCommitted = true;
+            CleanupEmbeddedPublicationBackups(embeddedPublication);
+            FinalizePublishedOutputs(writtenOutput, publishedOutputs);
+        }
+        catch
+        {
+            if (transaction != null)
+            {
+                try
+                {
+                    await transaction.RollbackAsync(CancellationToken.None);
+                }
+                catch (Exception rollbackException)
+                {
+                    _logger.LogWarning(
+                        rollbackException,
+                        "Failed to roll back translation request state after publication failure for request {RequestId}",
+                        translationRequest.Id);
+                }
+            }
+
+            if (!completionCommitted && commitAttempted)
+            {
+                try
+                {
+                    completionCommitted = await _dbContext.TranslationRequests
+                        .AsNoTracking()
+                        .AnyAsync(item => item.Id == translationRequest.Id &&
+                                          item.Status == TranslationStatus.Completed &&
+                                          item.JobId == null &&
+                                          item.TranslatedSubtitle == translatedSubtitle &&
+                                          item.GeneratedSubtitlePaths == generatedSubtitlePaths,
+                            CancellationToken.None);
+                }
+                catch (Exception probeException)
+                {
+                    _logger.LogWarning(
+                        probeException,
+                        "Could not determine whether translation completion committed for request {RequestId}",
+                        translationRequest.Id);
+                }
+            }
+
+            if (!completionCommitted)
+            {
+                // The commit probe could not confirm the completion. Before rolling
+                // back files, check whether another worker completed the request: a
+                // committed replacement's files must not be rolled back.
+                var completedByOthers = false;
+                try
+                {
+                    completedByOthers = await _dbContext.TranslationRequests
+                        .Where(item => item.Id == translationRequest.Id)
+                        .Select(item => item.Status)
+                        .FirstOrDefaultAsync(CancellationToken.None) == TranslationStatus.Completed;
+                }
+                catch (Exception stateQueryException)
+                {
+                    _logger.LogWarning(
+                        stateQueryException,
+                        "Could not verify request state for translation request {RequestId}; keeping the existing rollback behavior",
+                        translationRequest.Id);
+                }
+
+                if (!completedByOthers)
+                {
+                    RollbackPublishedOutputs(publishedOutputs);
+                    RollbackEmbeddedPublication(embeddedPublication);
+                }
+                else
+                {
+                    // Another worker committed the request. This attempt's backups must
+                    // not survive: a live manifest could later make the reconciler
+                    // restore the pre-publication original over the committed output.
+                    _logger.LogInformation(
+                        "Completed by another worker; removing this attempt's rollback backups for request {RequestId}",
+                        translationRequest.Id);
+                    CleanupLoserBackups(publishedOutputs, embeddedPublication);
+                }
+            }
+            else
+            {
+                CleanupEmbeddedPublicationBackups(embeddedPublication);
+                CleanupPublicationBackups(publishedOutputs);
+            }
+
+            CleanupStagedOutputArtifacts(
+                writtenOutput.StagedOutputs,
+                writtenOutput.StagedEmbeddedOutputs);
+            throw;
+        }
+        finally
+        {
+            if (transaction != null)
+            {
+                await transaction.DisposeAsync();
+            }
+
+            if (publicationLease != null)
+            {
+                await publicationLease.DisposeAsync();
+            }
+        }
+
+        await _dbContext.Entry(translationRequest).ReloadAsync(cancellationToken);
 
         if (translationRequest.WorkloadKind == TranslationWorkloadKind.Upload)
         {
             await _uploadWorkspaceService.HandleRequestCompletedAsync(
                 translationRequest,
-                outputPaths,
+                writtenOutput.OutputPaths,
                 cancellationToken);
         }
 
@@ -1706,14 +3159,17 @@ Exception? lastException = null;
         await _progressService.Emit(translationRequest, 100);
         if (_translationCheckpointService != null)
         {
-            await _translationCheckpointService.DeleteAsync(translationRequest.Id, cancellationToken);
+            await _translationCheckpointService.DeleteAsync(
+                translationRequest.Id,
+                cancellationToken,
+                ownershipToken);
         }
 
         try
         {
             await RefreshEmbeddedSubtitleIndexAfterEmbeddedOutputAsync(
                 translationRequest,
-                outputPaths,
+                writtenOutput.OutputPaths,
                 cancellationToken);
         }
         catch (Exception ex)
@@ -1732,6 +3188,8 @@ Exception? lastException = null;
         {
             _logger.LogWarning(ex, "Failed to update translation state after completion");
         }
+
+        return true;
     }
 
     private async Task RefreshEmbeddedSubtitleIndexAfterEmbeddedOutputAsync(
@@ -1766,78 +3224,207 @@ Exception? lastException = null;
         }
     }
 
-    private async Task HandleCancellation(TranslationRequest request)
+    internal async Task HandleCancellation(
+        TranslationRequest request,
+        string? ownershipToken = null)
     {
+        ownershipToken = ResolveOwnershipToken(request, ownershipToken);
         var cleanupToken = CancellationToken.None;
 
-        _logger.LogInformation("Translation cancelled for subtitle: |Orange|{subtitlePath}|/Orange|",
-            request.SubtitleToTranslate);
         var translationRequest =
             await _dbContext.TranslationRequests.FirstOrDefaultAsync(translationRequest =>
                 translationRequest.Id == request.Id, cleanupToken);
 
-        if (translationRequest != null)
+        if (translationRequest == null)
         {
-            translationRequest.CompletedAt = DateTime.UtcNow;
-            translationRequest.Status = TranslationStatus.Cancelled;
-            translationRequest.IsActive = null;
-            translationRequest.PausedAt = null;
-            translationRequest.PauseReason = null;
-            translationRequest.PausedProvider = null;
+            return;
+        }
 
-            await _dbContext.SaveChangesAsync(cleanupToken);
-            if (translationRequest.WorkloadKind == TranslationWorkloadKind.Upload)
+        var now = DateTime.UtcNow;
+        var expectedStatus = translationRequest.Status;
+        var cleanupOwner = $"cancellation:{Guid.NewGuid():N}";
+        var ownershipQuery = _dbContext.TranslationRequests
+            .Where(item => item.Id == request.Id &&
+                           item.Status == expectedStatus &&
+                           item.JobId == ownershipToken &&
+                           (item.Status == TranslationStatus.Pending ||
+                            item.Status == TranslationStatus.InProgress ||
+                            item.Status == TranslationStatus.Paused));
+
+        var rowsClaimed = await ownershipQuery
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(item => item.Status, TranslationStatus.InProgress)
+                .SetProperty(item => item.JobId, cleanupOwner)
+                .SetProperty(item => item.UpdatedAt, now), cleanupToken);
+
+        if (rowsClaimed == 0)
+        {
+            return;
+        }
+
+        await _dbContext.Entry(translationRequest).ReloadAsync(cleanupToken);
+        await DeleteCheckpointSafelyAsync(
+            translationRequest.Id,
+            cleanupOwner,
+            cleanupToken);
+
+        var rowsUpdated = await _dbContext.TranslationRequests
+            .Where(item => item.Id == request.Id &&
+                           item.Status == TranslationStatus.InProgress &&
+                           item.JobId == cleanupOwner)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(item => item.CompletedAt, now)
+                .SetProperty(item => item.Status, TranslationStatus.Cancelled)
+                .SetProperty(item => item.IsActive, (bool?)null)
+                .SetProperty(item => item.PausedAt, (DateTime?)null)
+                .SetProperty(item => item.PauseReason, (string?)null)
+                .SetProperty(item => item.PausedProvider, (string?)null)
+                .SetProperty(item => item.NextRetryAt, (DateTime?)null)
+                .SetProperty(item => item.JobId, (string?)null)
+                .SetProperty(item => item.UpdatedAt, now), cleanupToken);
+
+        if (rowsUpdated == 0)
+        {
+            return;
+        }
+
+        await _dbContext.Entry(translationRequest).ReloadAsync(cleanupToken);
+        _logger.LogInformation("Translation cancelled for subtitle: |Orange|{subtitlePath}|/Orange|",
+            translationRequest.SubtitleToTranslate);
+        if (translationRequest.WorkloadKind == TranslationWorkloadKind.Upload)
+        {
+            await _uploadWorkspaceService.HandleRequestCancelledAsync(translationRequest, cleanupToken);
+        }
+
+        await _translationRequestService.ClearMediaHash(translationRequest);
+        await _translationRequestService.UpdateActiveCount();
+        await _progressService.Emit(translationRequest, 0);
+        await RefreshTranslationStateAsync(translationRequest, cleanupToken);
+    }
+
+    /// <summary>
+    /// Resolves the full-dialogue entry floor for the request's media runtime. Returns the
+    /// legacy fixed threshold when the duration cannot be resolved (upload workloads, missing
+    /// media file, ffprobe unavailable) so existing behaviour is preserved.
+    /// </summary>
+    private async Task<int> ResolveMinimumDialogueEntriesAsync(
+        TranslationRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (_mediaDurationProvider == null ||
+            !request.MediaId.HasValue ||
+            request.WorkloadKind != TranslationWorkloadKind.Library ||
+            request.MediaType is not (MediaType.Movie or MediaType.Episode))
+        {
+            return SubtitleExtractionService.MinimumDialogueEntries;
+        }
+
+        try
+        {
+            var mediaPath = await ResolveManagedMediaPathAsync(request, cancellationToken);
+            if (string.IsNullOrWhiteSpace(mediaPath))
             {
-                await _uploadWorkspaceService.HandleRequestCancelledAsync(translationRequest, cleanupToken);
+                return SubtitleExtractionService.MinimumDialogueEntries;
             }
 
-            await _translationRequestService.ClearMediaHash(translationRequest);
-            await _translationRequestService.UpdateActiveCount();
-            await _progressService.Emit(translationRequest, 0);
-            if (_translationCheckpointService != null)
-            {
-                await _translationCheckpointService.DeleteAsync(translationRequest.Id, cleanupToken);
-            }
-            await RefreshTranslationStateAsync(translationRequest, cleanupToken);
+            var durationSeconds = await _mediaDurationProvider.GetDurationSecondsAsync(
+                mediaPath,
+                cancellationToken);
+            return SubtitleExtractionService.GetMinimumDialogueEntries(durationSeconds);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(
+                ex,
+                "Could not resolve a duration-aware dialogue threshold for request {RequestId}",
+                request.Id);
+            return SubtitleExtractionService.MinimumDialogueEntries;
         }
     }
 
-    private async Task<bool> TryCancelObsoleteUnsafeSourceAsync(
+    internal async Task<bool> TryCancelObsoleteUnsafeSourceAsync(
         TranslationRequest request,
         EmbeddedSubtitle? selectedSubtitle,
         IReadOnlyList<SubtitleItem> subtitles,
         IReadOnlyDictionary<string, string> settings,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? ownershipToken = null,
+        bool allowAutoRecovery = true)
     {
+        ownershipToken = ResolveOwnershipToken(request, ownershipToken);
+        var minimumDialogueEntries = await ResolveMinimumDialogueEntriesAsync(request, cancellationToken);
         var reason = GetUnsafeSourceCancellationReason(
             request,
             selectedSubtitle,
             subtitles,
-            settings);
+            settings,
+            minimumDialogueEntries);
 
         if (string.IsNullOrWhiteSpace(reason))
         {
             return false;
         }
 
-        _logger.LogWarning(
-            "Cancelling obsolete unsafe translation request {RequestId}: {Reason}",
+        var now = DateTime.UtcNow;
+        var cleanupOwner = $"unsafe-source:{Guid.NewGuid():N}";
+
+        var unsafeSourceQuery = _dbContext.TranslationRequests
+            .Where(item => item.Id == request.Id &&
+                          item.Status == TranslationStatus.InProgress &&
+                          item.JobId == ownershipToken);
+
+        var rowsClaimed = await unsafeSourceQuery
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(item => item.JobId, cleanupOwner)
+                .SetProperty(item => item.UpdatedAt, now), cancellationToken);
+
+        if (rowsClaimed == 0)
+        {
+            _logger.LogInformation(
+                "Skipping obsolete unsafe source failure for translation request {RequestId} because it is no longer active",
+                request.Id);
+            return true;
+        }
+
+        await _dbContext.Entry(request).ReloadAsync(cancellationToken);
+        await DeleteCheckpointSafelyAsync(request.Id, cleanupOwner, cancellationToken);
+
+        var rowsUpdated = await _dbContext.TranslationRequests
+            .Where(item => item.Id == request.Id &&
+                          item.Status == TranslationStatus.InProgress &&
+                          item.JobId == cleanupOwner)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(item => item.CompletedAt, (DateTime?)null)
+                .SetProperty(item => item.Status, TranslationStatus.Failed)
+                .SetProperty(item => item.FailedAt, now)
+                .SetProperty(item => item.RetryCount, item => item.RetryCount + 1)
+                .SetProperty(item => item.IsActive, (bool?)null)
+                .SetProperty(item => item.PausedAt, (DateTime?)null)
+                .SetProperty(item => item.PauseReason, (string?)null)
+                .SetProperty(item => item.PausedProvider, (string?)null)
+                .SetProperty(item => item.NextRetryAt, (DateTime?)null)
+                .SetProperty(item => item.JobId, (string?)null)
+                .SetProperty(item => item.UpdatedAt, now), cancellationToken);
+
+        if (rowsUpdated == 0)
+        {
+            _logger.LogInformation(
+                "Skipping obsolete unsafe source failure for translation request {RequestId} because its cleanup ownership was lost",
+                request.Id);
+            return true;
+        }
+
+        await _dbContext.Entry(request).ReloadAsync(cancellationToken);
+        _logger.LogError(
+            "Marking obsolete unsafe translation request {RequestId} as failed: {Reason}",
             request.Id,
             reason);
-
-        request.CompletedAt = DateTime.UtcNow;
-        request.Status = TranslationStatus.Cancelled;
-        request.IsActive = null;
-        request.PausedAt = null;
-        request.PauseReason = null;
-        request.PausedProvider = null;
-        request.NextRetryAt = null;
 
         _dbContext.TranslationRequestLogs.Add(new TranslationRequestLog
         {
             TranslationRequestId = request.Id,
-            Level = "Warning",
-            Message = "Translation cancelled before execution because the selected source is obsolete or unsafe.",
+            Level = "Error",
+            Message = UnsafeSourceFailureMessage,
             Details = reason
         });
 
@@ -1845,20 +3432,151 @@ Exception? lastException = null;
         await _translationRequestService.ClearMediaHash(request);
         await _translationRequestService.UpdateActiveCount();
         await _progressService.Emit(request, 0);
-        if (_translationCheckpointService != null)
-        {
-            await _translationCheckpointService.DeleteAsync(request.Id, cancellationToken);
-        }
 
         await RefreshTranslationStateAsync(request, cancellationToken);
+        if (allowAutoRecovery)
+        {
+            await AttemptSafeRequeueAfterUnsafeKillAsync(request, now, cancellationToken);
+        }
+
         return true;
+    }
+
+    /// <summary>
+    /// After an unsafe-source kill, re-processes the media once so a since-replaced or
+    /// since-validated source recovers within minutes instead of waiting for the nightly
+    /// retry job.
+    /// Loop safety: at most one auto-recovery attempt per media per hour. Every unsafe kill
+    /// writes an error log (see <see cref="UnsafeSourceFailureMessage"/>); any kill for this
+    /// media within the last 60 minutes — including re-kills of the same request row after a
+    /// nightly retry — suppresses the next recovery. The log written for the current kill is
+    /// excluded via CreatedAt &lt; <paramref name="killTime"/>, the moment captured before that
+    /// log was written. If the re-queued request is killed again, the window blocks further
+    /// auto-recovery and the nightly job resumes its normal retry cadence.
+    /// </summary>
+    private async Task AttemptSafeRequeueAfterUnsafeKillAsync(
+        TranslationRequest request,
+        DateTime killTime,
+        CancellationToken cancellationToken)
+    {
+        if (_mediaSubtitleProcessor == null ||
+            request.WorkloadKind != TranslationWorkloadKind.Library ||
+            !request.MediaId.HasValue ||
+            (request.MediaType != MediaType.Movie && request.MediaType != MediaType.Episode))
+        {
+            return;
+        }
+
+        var windowStart = killTime.AddMinutes(-UnsafeSourceRecoveryWindowMinutes);
+        var mediaRequestIds = _dbContext.TranslationRequests
+            .Where(item => item.MediaId == request.MediaId.Value &&
+                           item.MediaType == request.MediaType &&
+                           item.WorkloadKind == TranslationWorkloadKind.Library)
+            .Select(item => item.Id);
+        var recentUnsafeKills = await _dbContext.TranslationRequestLogs.CountAsync(log =>
+            log.Level == "Error" &&
+            log.Message == UnsafeSourceFailureMessage &&
+            log.CreatedAt >= windowStart &&
+            log.CreatedAt < killTime &&
+            mediaRequestIds.Contains(log.TranslationRequestId), cancellationToken);
+
+        if (recentUnsafeKills > 0)
+        {
+            _logger.LogInformation(
+                "Skipping auto-recovery for {MediaType} {MediaId} after unsafe source kill of request {RequestId}: another unsafe kill occurred within the last {Window} minutes",
+                request.MediaType,
+                request.MediaId.Value,
+                request.Id,
+                UnsafeSourceRecoveryWindowMinutes);
+            return;
+        }
+
+        IMedia? media = request.MediaType == MediaType.Movie
+            ? await _dbContext.Movies.FindAsync([request.MediaId.Value], cancellationToken)
+            : await _dbContext.Episodes.FindAsync([request.MediaId.Value], cancellationToken);
+        if (media == null || string.IsNullOrWhiteSpace(media.Path))
+        {
+            return;
+        }
+
+        // Re-process re-probes embedded streams and external subtitles, re-selects a safe
+        // source, and only queues a new request when a valid one exists.
+        // forcePriority bypasses only the completed-request dedupe (gate 2), allowing a new
+        // request alongside Completed rows. It does NOT bypass the active-request dedupe
+        // (gate 1); forceRequeue is what excludes the just-killed Failed row there, since
+        // its SourceDedupeKey ("primary" for non-supplemental tracks) otherwise matches the
+        // enqueue attempt and makes the processor skip it as "already active".
+        try
+        {
+            var queuedCount = await _mediaSubtitleProcessor.ProcessMediaForceAsync(
+                media,
+                request.MediaType,
+                forceProcess: true,
+                forceTranslation: false,
+                forcePriority: true,
+                forceRequeue: true);
+
+            _logger.LogInformation(
+                "Auto-recovery after unsafe source kill of request {RequestId}: re-processed {MediaType} {MediaId} and queued {Count} translation request(s)",
+                request.Id,
+                request.MediaType,
+                media.Id,
+                queuedCount);
+        }
+        catch (Exception ex)
+        {
+            // The kill itself already succeeded; recovery is best-effort and the nightly
+            // retry job remains the fallback.
+            _logger.LogWarning(
+                ex,
+                "Auto-recovery re-process failed after unsafe source kill of request {RequestId}; the nightly retry job will handle {MediaType} {MediaId}",
+                request.Id,
+                request.MediaType,
+                media.Id);
+        }
+    }
+
+    private async Task DeleteCheckpointSafelyAsync(
+        int requestId,
+        string? ownershipToken,
+        CancellationToken cancellationToken)
+    {
+        if (_translationCheckpointService == null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _translationCheckpointService.DeleteAsync(
+                requestId,
+                cancellationToken,
+                ownershipToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to delete the translation checkpoint for request {RequestId} before releasing attempt ownership",
+                requestId);
+        }
+    }
+
+    private static string? ResolveOwnershipToken(
+        TranslationRequest request,
+        string? ownershipToken)
+    {
+        return string.IsNullOrWhiteSpace(ownershipToken)
+            ? request.JobId
+            : ownershipToken;
     }
 
     internal static string? GetUnsafeSourceCancellationReason(
         TranslationRequest request,
         EmbeddedSubtitle? selectedSubtitle,
         IReadOnlyList<SubtitleItem> subtitles,
-        IReadOnlyDictionary<string, string> settings)
+        IReadOnlyDictionary<string, string> settings,
+        int minimumDialogueEntries = SubtitleExtractionService.MinimumDialogueEntries)
     {
         var supplementalEnabled = settings.TryGetValue(
                                       SettingKeys.Translation.TranslateSupplementalSubtitles,
@@ -1876,20 +3594,17 @@ Exception? lastException = null;
         }
 
         if (request.SourceSubtitleEntryCount > 0 &&
-            request.SourceSubtitleEntryCount < SubtitleExtractionService.MinimumDialogueEntries &&
+            request.SourceSubtitleEntryCount < minimumDialogueEntries &&
             !(supplementalEnabled && isSupplementalSource))
         {
-            return $"Selected source has only {request.SourceSubtitleEntryCount} entries; minimum full-dialogue threshold is {SubtitleExtractionService.MinimumDialogueEntries}.";
-        }
-
-        if (LooksPathologicalAssSource(request, subtitles))
-        {
-            return "Selected ASS/SSA source is drawing-heavy/pathological and is not safe to translate.";
+            return $"Selected source has only {request.SourceSubtitleEntryCount} entries; minimum full-dialogue threshold is {minimumDialogueEntries}.";
         }
 
         if (EmbeddedSourceLanguageMismatchesRequest(request, selectedSubtitle))
         {
-            return $"Selected embedded source language '{selectedSubtitle!.Language}' does not match request source language '{request.SourceLanguage}'.";
+            var effectiveLanguage = SubtitleLanguageHelper.GetEffectiveLanguage(selectedSubtitle!)
+                                    ?? selectedSubtitle!.Language;
+            return $"Selected embedded source language '{effectiveLanguage}' does not match request source language '{request.SourceLanguage}'.";
         }
 
         return null;
@@ -1906,8 +3621,12 @@ Exception? lastException = null;
             return false;
         }
 
-        return !SubtitleLanguageHelper.LanguageMatches(
-            selectedSubtitle.Language,
+        // A stream adopted because its content contradicts its container tag carries the
+        // detected language as the effective one. Comparing the raw tag here would kill the
+        // very request the resolver just repaired, so match on the same effective language
+        // (confidence and algorithm version gated) that source selection uses.
+        return !SubtitleLanguageHelper.LanguageMatchesEffective(
+            selectedSubtitle,
             request.SourceLanguage);
     }
     
@@ -1937,6 +3656,22 @@ Exception? lastException = null;
         return fileName.Length > 30 ? fileName[..30] + "..." : fileName;
     }
     
+    private void RecordSourceSnapshot(TranslationRequest request, EmbeddedSubtitle? embeddedSource)
+    {
+        var snapshot = embeddedSource != null
+            ? _sourceSubtitleSnapshotService.CreateEmbeddedSnapshot(embeddedSource, request.SourceLanguage)
+            : _sourceSubtitleSnapshotService.CreateExternalSnapshot(
+                request.SubtitleToTranslate!,
+                request.SourceLanguage);
+        request.SourceSnapshotVersion = snapshot.Version;
+        request.SourceSnapshotType = snapshot.SourceType;
+        request.SourceSnapshotIdentity = snapshot.Identity;
+        request.SourceSnapshotFingerprint = snapshot.Fingerprint;
+        request.SourceSnapshotFileSizeBytes = snapshot.FileSizeBytes;
+        request.SourceSnapshotLastWriteUtc = snapshot.LastWriteUtc;
+        request.SourceSnapshotStreamIndex = snapshot.StreamIndex;
+    }
+
     /// <summary>
     /// Cleans ASS drawing commands from the source subtitle file by reading, filtering, and rewriting it.
     /// </summary>
@@ -2118,26 +3853,26 @@ Exception? lastException = null;
         }
     }
 
-    private async Task<string?> TryExtractCustomSourceSubtitleAsync(
+    internal async Task<(string? Path, EmbeddedSubtitle? Track)> TryExtractCustomSourceSubtitleAsync(
         TranslationRequest request,
         CancellationToken cancellationToken)
     {
         if (!request.CustomMediaItemId.HasValue)
         {
-            return null;
+            return default;
         }
 
         var customItem = await _dbContext.CustomMediaItems
             .FirstOrDefaultAsync(item => item.Id == request.CustomMediaItemId.Value, cancellationToken);
         if (customItem == null)
         {
-            return null;
+            return default;
         }
 
         var outputDirectory = Path.GetDirectoryName(customItem.Path);
         if (string.IsNullOrWhiteSpace(outputDirectory))
         {
-            return null;
+            return default;
         }
 
         var embeddedSubtitles = (await _extractionService.ProbeEmbeddedSubtitles(customItem.Path))
@@ -2164,15 +3899,24 @@ Exception? lastException = null;
 
         if (candidate == null)
         {
-            return null;
+            return default;
         }
 
-        return await _extractionService.ExtractSubtitle(
+        var extractedPath = await _extractionService.ExtractSubtitle(
             customItem.Path,
             candidate.StreamIndex,
             outputDirectory,
             candidate.CodecName,
             candidate.Language);
+        if (extractedPath == null)
+        {
+            return default;
+        }
+
+        // With the path on the track, the finished request records an embedded source. Recorded
+        // as the temporary file instead, it never matches again and the item reads as stale.
+        candidate.ExtractedPath = extractedPath;
+        return (extractedPath, candidate);
     }
 
     internal static bool IsPreExistingExtractionPath(
@@ -2410,18 +4154,4 @@ Exception? lastException = null;
             : $"OCR from {selectedSubtitle?.CodecName ?? "image-based"} subtitles";
     }
 
-    private static bool LooksPathologicalAssSource(
-        TranslationRequest request,
-        IReadOnlyList<SubtitleItem> subtitles)
-    {
-        if (subtitles.Count == 0 ||
-            !SubtitleOutputModeHelper.IsAssFormat(
-                request.SourceSubtitleFormat ?? Path.GetExtension(request.SubtitleToTranslate)))
-        {
-            return false;
-        }
-
-        var analysis = AssSubtitleSourceAnalyzer.AnalyzeSubtitleItems(subtitles);
-        return analysis.IsPathological;
-    }
 }

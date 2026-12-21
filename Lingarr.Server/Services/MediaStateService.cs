@@ -25,7 +25,7 @@ public class MediaStateService : IMediaStateService
     private readonly ISubtitleService _subtitleService;
     private readonly ISourceSubtitleSnapshotService _sourceSubtitleSnapshotService;
     private readonly ISubtitleSourceSelectionService _subtitleSourceSelectionService;
-    private readonly ITranslationQualityScorer? _qualityScorer;
+    private readonly IMediaDurationProvider? _mediaDurationProvider;
     private readonly IEmbeddedSubtitleCacheService _embeddedSubtitleCacheService;
     private readonly ILogger<MediaStateService> _logger;
 
@@ -37,7 +37,7 @@ public class MediaStateService : IMediaStateService
         IEmbeddedSubtitleCacheService embeddedSubtitleCacheService,
         ILogger<MediaStateService> logger,
         ISubtitleSourceSelectionService? subtitleSourceSelectionService = null,
-        ITranslationQualityScorer? qualityScorer = null)
+        IMediaDurationProvider? mediaDurationProvider = null)
     {
         _dbContext = dbContext;
         _settingService = settingService;
@@ -48,7 +48,7 @@ public class MediaStateService : IMediaStateService
             new SubtitleSourceSelectionService(
                 subtitleService,
                 NullLogger<SubtitleSourceSelectionService>.Instance);
-        _qualityScorer = qualityScorer;
+        _mediaDurationProvider = mediaDurationProvider;
         _logger = logger;
     }
 
@@ -84,7 +84,10 @@ public class MediaStateService : IMediaStateService
             movie?.EmbeddedSubtitles ?? episode!.EmbeddedSubtitles,
             movie?.ExcludeFromTranslation ?? episode!.ExcludeFromTranslation,
             episode?.Season?.ExcludeFromTranslation ?? false,
-            episode?.Season?.Show?.ExcludeFromTranslation ?? false);
+            episode?.Season?.Show?.ExcludeFromTranslation ?? false,
+            isFinishedWithTheseSettings:
+                (movie?.TranslationState ?? episode!.TranslationState) == TranslationState.Complete &&
+                (movie?.StateSettingsVersion ?? episode!.StateSettingsVersion) == currentVersion);
     
         // Update entity
         if (movie != null)
@@ -116,7 +119,8 @@ public class MediaStateService : IMediaStateService
         List<EmbeddedSubtitle> embeddedSubtitles,
         bool mediaExcluded,
         bool seasonExcluded,
-        bool showExcluded)
+        bool showExcluded,
+        bool isFinishedWithTheseSettings)
     {
         // 1. Check exclusions
         if (mediaExcluded || seasonExcluded || showExcluded)
@@ -156,6 +160,8 @@ public class MediaStateService : IMediaStateService
         // 4. Check for active translation request
         if (await HasActiveTranslationRequestAsync(media.Id, mediaType))
         {
+            // Touch OCR cache files referenced by paused requests so they survive until resume
+            await TouchOcrFilesForPausedRequestsAsync(media.Id, mediaType);
             return TranslationState.InProgress;
         }
 
@@ -167,13 +173,13 @@ public class MediaStateService : IMediaStateService
             try
             {
                 var allSubs = await _subtitleService.GetAllSubtitles(media.Path);
-                var knownGeneratedPaths = await GetKnownGeneratedSubtitlePathsAsync(media.Id, mediaType);
+                var knownGeneratedLanguages = await GetKnownGeneratedLanguagesAsync(media.Id, mediaType);
                 knownForcedDialogueGeneratedPaths =
                     await GetKnownForcedDialogueGeneratedSubtitlePathsAsync(media.Id, mediaType);
                 externalSubtitles = MediaSubtitleMatcher.FilterMatchingSubtitles(
                     media.FileName,
                     allSubs,
-                    knownGeneratedPaths);
+                    knownGeneratedLanguages);
             }
             catch (Exception ex)
             {
@@ -181,27 +187,63 @@ public class MediaStateService : IMediaStateService
             }
         }
 
-        bool hasExternalSource, hasEmbeddedSource;
+        var targetDialogueFloor = await TargetDialogueFloor.ResolveAsync(
+            _mediaDurationProvider,
+            media,
+            externalSubtitles,
+            targetLanguages);
+
+        var readableEmbeddedSubtitles = embeddedSubtitles
+            .Where(subtitle => subtitle.IsReadableSource())
+            .ToList();
+        var sourceRuntimeSeconds = await SourceSelectionRuntime.ResolveAsync(
+            _mediaDurationProvider,
+            media,
+            readableEmbeddedSubtitles);
+
+        // The same steps the processor takes: an external file first, then the embedded tracks. A
+        // state based on anything else promises a translation that is never queued.
+        var externalSource = await _sourceSubtitleSnapshotService.ResolveExternalSourceWithAutoAsync(
+            media,
+            externalSubtitles,
+            isAutoMode,
+            targetLanguages);
+        var embeddedSelection = await _subtitleSourceSelectionService.SelectPrimaryAsync(
+            readableEmbeddedSubtitles,
+            isAutoMode ? [] : sourceLanguages,
+            allowCaptionFallback: !ignoreCaptions,
+            targetLanguages: isAutoMode ? targetLanguages : null,
+            contentDurationSeconds: sourceRuntimeSeconds);
 
         // Resolve target format requirements before source check
         // so we can short-circuit if targets are already satisfied
         var formatSourceLanguages = isAutoMode ? [] : sourceLanguages;
-        var requiredOutputFormats = await ResolveRequiredOutputFormatsAsync(
-            externalSubtitles,
-            embeddedSubtitles,
-            formatSourceLanguages,
-            ignoreCaptions,
-            subtitleOutputMode);
+        var requiredOutputFormats = subtitleOutputMode is SubtitleOutputMode.MatchSource or SubtitleOutputMode.AssOnly
+            ? SubtitleOutputModeHelper.GetRequiredOutputFormats(
+                externalSource != null
+                    ? ResolveSubtitleFormat(externalSource.Subtitle)
+                    : MapEmbeddedSubtitleFormat(embeddedSelection.SelectedSubtitle?.GetReadableSourceFormat()),
+                subtitleOutputMode)
+            : await ResolveRequiredOutputFormatsAsync(
+                externalSubtitles,
+                embeddedSubtitles,
+                formatSourceLanguages,
+                ignoreCaptions,
+                subtitleOutputMode,
+                sourceRuntimeSeconds);
 
+        var embeddedTargetCandidates = EmbeddedTargetSubtitleHelper.SelectTargetCandidates(
+            embeddedSubtitles,
+            skipWhenTargetEmbedded);
         var existingTargetFormats = BuildExistingTargetFormats(
             externalSubtitles,
-            embeddedSubtitles,
+            embeddedTargetCandidates,
             targetLanguages,
-            skipWhenTargetEmbedded,
+            targetDialogueFloor,
             knownForcedDialogueGeneratedPaths);
-        var embeddedSatisfiedTargetLanguages = skipWhenTargetEmbedded
-            ? EmbeddedTargetSubtitleHelper.GetSatisfiedTargetLanguages(embeddedSubtitles, targetLanguages)
-            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var embeddedSatisfiedTargetLanguages = EmbeddedTargetSubtitleHelper.GetSatisfiedTargetLanguages(
+            embeddedTargetCandidates,
+            targetLanguages);
 
         var missingTargets = targetLanguages
             .Where(targetLanguage => !EmbeddedTargetSubtitleHelper.IsSatisfiedTargetLanguage(
@@ -212,73 +254,32 @@ public class MediaStateService : IMediaStateService
                 requiredOutputFormats.Any(requiredFormat => !formats.Contains(requiredFormat)))
             .ToList();
 
-        if (isAutoMode)
+        // A forced track nobody has read yet may hold the full dialogue. The processor reads it and
+        // stores the answer, so this only counts as a source until then.
+        var hasSource = externalSource != null ||
+                        embeddedSelection.SelectedSubtitle != null ||
+                        embeddedSelection.SupplementalCandidates.Any(candidate =>
+                            candidate.Subtitle.IsUnverifiedForcedDialogue());
+        if (!hasSource)
         {
-            // Auto mode: use quality scorer to find best source from ALL streams
-            var autoSource = await FindAutoSourceCandidateAsync(
-                embeddedSubtitles, externalSubtitles, targetLanguages);
-            if (autoSource != null)
+            if (missingTargets.Count == 0)
             {
-                _logger.LogInformation(
-                    "Auto mode selected source language '{Language}' via quality scoring",
-                    autoSource.Value.Language);
-                hasEmbeddedSource = autoSource.Value.IsEmbedded;
-                hasExternalSource = !autoSource.Value.IsEmbedded;
+                return TranslationState.Complete;
             }
-            else
+
+            // Auto mode accepts image-based subtitles in any language.
+            IReadOnlyCollection<string> ocrLanguages = isAutoMode ? [] : sourceLanguages;
+            if (ocrEnabled && OcrSourceCandidates.HasPending(embeddedSubtitles, ocrLanguages, ignoreCaptions))
             {
-                if (missingTargets.Count == 0)
-                {
-                    return TranslationState.Complete;
-                }
-
-                // Check if OCR is needed for image-based subtitles (any language)
-                if (ocrEnabled && HasOcrBlockedSourceCandidate(embeddedSubtitles, [], ignoreCaptions))
-                {
-                    return TranslationState.OcrBlocked;
-                }
-
-                if (ocrEnabled && HasOcrPendingSourceCandidate(embeddedSubtitles, [], ignoreCaptions))
-                {
-                    return TranslationState.OcrPending;
-                }
-
-                return TranslationState.AwaitingSource;
+                return TranslationState.OcrPending;
             }
-        }
-        else
-        {
-            // Manual mode: use configured source languages
-            var externalSourceSelection = ExternalSubtitleCandidateHelper.SelectPrimarySourceCandidate(
-                externalSubtitles,
-                sourceLanguages,
-                ignoreCaptions);
-            hasExternalSource = externalSourceSelection != null;
-            var embeddedPrimarySelection = await _subtitleSourceSelectionService.SelectPrimaryAsync(
-                embeddedSubtitles.Where(subtitle => subtitle.IsReadableSource()).ToList(),
-                sourceLanguages.ToList(),
-                allowCaptionFallback: !ignoreCaptions);
-            hasEmbeddedSource = embeddedPrimarySelection.SelectedSubtitle != null;
 
-            if (!hasExternalSource && !hasEmbeddedSource)
+            if (ocrEnabled && OcrSourceCandidates.HasBlocked(embeddedSubtitles, ocrLanguages, ignoreCaptions))
             {
-                if (missingTargets.Count == 0)
-                {
-                    return TranslationState.Complete;
-                }
-
-                if (ocrEnabled && HasOcrBlockedSourceCandidate(embeddedSubtitles, sourceLanguages, ignoreCaptions))
-                {
-                    return TranslationState.OcrBlocked;
-                }
-
-                if (ocrEnabled && HasOcrPendingSourceCandidate(embeddedSubtitles, sourceLanguages, ignoreCaptions))
-                {
-                    return TranslationState.OcrPending;
-                }
-
-                return TranslationState.AwaitingSource;
+                return TranslationState.OcrBlocked;
             }
+
+            return TranslationState.AwaitingSource;
         }
 
         // 6. Check which targets are satisfied
@@ -291,9 +292,43 @@ public class MediaStateService : IMediaStateService
             isAutoMode,
             targetLanguages);
 
+        var effectiveTargetLanguages = targetLanguages;
+        if (isAutoMode)
+        {
+            var resolvedSourceLanguage = sourceSnapshot?.SourceLanguage;
+            if (!string.IsNullOrWhiteSpace(resolvedSourceLanguage))
+            {
+                effectiveTargetLanguages = targetLanguages
+                    .Where(targetLanguage =>
+                        !SubtitleLanguageHelper.LanguageMatches(resolvedSourceLanguage, targetLanguage))
+                    .ToList();
+                missingTargets = effectiveTargetLanguages
+                    .Where(targetLanguage => !EmbeddedTargetSubtitleHelper.IsSatisfiedTargetLanguage(
+                        embeddedSatisfiedTargetLanguages,
+                        targetLanguage))
+                    .Where(targetLanguage =>
+                        !existingTargetFormats.TryGetValue(targetLanguage, out var formats) ||
+                        requiredOutputFormats.Any(requiredFormat => !formats.Contains(requiredFormat)))
+                    .ToList();
+            }
+        }
+
+        // With the same settings, finished media only misses something because another source is
+        // preferred now: one in another format, or one whose language was the source before. Its
+        // translation is still good. The check below catches a source that really changed.
+        if (isFinishedWithTheseSettings)
+        {
+            missingTargets.RemoveAll(targetLanguage =>
+                (subtitleOutputMode == SubtitleOutputMode.MatchSource &&
+                 existingTargetFormats.TryGetValue(targetLanguage, out var formats) &&
+                 formats.Count > 0) ||
+                (isAutoMode && targetLanguages.Count > 1 && readableEmbeddedSubtitles.Any(subtitle =>
+                    SubtitleLanguageHelper.LanguageMatchesEffective(subtitle, targetLanguage))));
+        }
+
         if (missingTargets.Count == 0)
         {
-            var staleCheckTargetLanguages = targetLanguages
+            var staleCheckTargetLanguages = effectiveTargetLanguages
                 .Where(targetLanguage => !EmbeddedTargetSubtitleHelper.IsSatisfiedTargetLanguage(
                     embeddedSatisfiedTargetLanguages,
                     targetLanguage))
@@ -325,13 +360,6 @@ public class MediaStateService : IMediaStateService
             }
 
             return TranslationState.Complete;
-        }
-
-        // Re-check source availability: if the source was from stale DB records
-        // that have since been cleaned up, AwaitingSource takes precedence over Failed
-        if (!hasExternalSource && !hasEmbeddedSource)
-        {
-            return TranslationState.AwaitingSource;
         }
 
         if (await HasFailedTranslationRequestAsync(media.Id, mediaType))
@@ -376,6 +404,7 @@ public class MediaStateService : IMediaStateService
         var moviesQuery = _dbContext.Movies
             .Include(m => m.EmbeddedSubtitles)
             .Where(m => !m.ExcludeFromTranslation)
+            .Where(m => m.MissingSince == null)
             .Where(m => m.TranslationState == TranslationState.Pending 
                      || m.TranslationState == TranslationState.Stale
                      || m.TranslationState == TranslationState.OcrPending
@@ -409,6 +438,7 @@ public class MediaStateService : IMediaStateService
             .Where(e => !e.ExcludeFromTranslation)
             .Where(e => !e.Season.ExcludeFromTranslation)
             .Where(e => !e.Season.Show.ExcludeFromTranslation)
+            .Where(e => e.MissingSince == null)
             .Where(e => e.TranslationState == TranslationState.Pending 
                      || e.TranslationState == TranslationState.Stale
                      || e.TranslationState == TranslationState.OcrPending
@@ -475,6 +505,32 @@ public class MediaStateService : IMediaStateService
             tr.Status == TranslationStatus.Failed);
     }
 
+    /// <summary>
+    /// Touches managed cache files referenced by paused translation requests so they do
+    /// not expire under the age-based cleaner while the request waits to resume. Mirrors
+    /// the Complete-state touch below: paused requests do not reach that branch because
+    /// the active-request check above short-circuits to InProgress.
+    /// </summary>
+    private async Task TouchOcrFilesForPausedRequestsAsync(int mediaId, MediaType mediaType)
+    {
+        var pausedPaths = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .Where(request => request.WorkloadKind == TranslationWorkloadKind.Library)
+            .Where(request => request.MediaId == mediaId && request.MediaType == mediaType)
+            .Where(request => request.Status == TranslationStatus.Paused)
+            .Where(request => request.SubtitleToTranslate != null)
+            .Select(request => request.SubtitleToTranslate!)
+            .ToListAsync();
+
+        foreach (var path in pausedPaths)
+        {
+            if (_embeddedSubtitleCacheService.IsManagedCachePath(path))
+            {
+                _embeddedSubtitleCacheService.Touch(path);
+            }
+        }
+    }
+
     private async Task<List<string>> GetConfiguredLanguages(string settingKey)
     {
         try
@@ -515,7 +571,8 @@ public class MediaStateService : IMediaStateService
         IReadOnlyCollection<EmbeddedSubtitle> embeddedSubtitles,
         IReadOnlyCollection<string> sourceLanguages,
         bool ignoreCaptions,
-        SubtitleOutputMode subtitleOutputMode)
+        SubtitleOutputMode subtitleOutputMode,
+        double? sourceRuntimeSeconds)
     {
         var externalSource = ExternalSubtitleCandidateHelper.SelectPrimarySourceCandidate(
             externalSubtitles,
@@ -537,7 +594,8 @@ public class MediaStateService : IMediaStateService
         var embeddedSelection = await _subtitleSourceSelectionService.SelectPrimaryAsync(
             embeddedSourceCandidates,
             sourceLanguageList,
-            allowCaptionFallback: !ignoreCaptions);
+            allowCaptionFallback: !ignoreCaptions,
+            contentDurationSeconds: sourceRuntimeSeconds);
         if (embeddedSelection.SelectedSubtitle != null)
         {
             return SubtitleOutputModeHelper.GetRequiredOutputFormats(
@@ -579,14 +637,14 @@ public class MediaStateService : IMediaStateService
         IReadOnlyCollection<Subtitles> externalSubtitles,
         IReadOnlyCollection<EmbeddedSubtitle> embeddedSubtitles,
         IReadOnlyCollection<string> targetLanguages,
-        bool includeEmbeddedTargets,
+        int minimumTargetDialogueEntries,
         IReadOnlySet<string>? knownGeneratedPrimaryTargetPaths = null)
     {
         var existingTargetFormats = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var externalSubtitle in externalSubtitles)
         {
-            if (ShouldSkipAsMainTarget(externalSubtitle, knownGeneratedPrimaryTargetPaths))
+            if (ShouldSkipAsMainTarget(externalSubtitle, minimumTargetDialogueEntries, knownGeneratedPrimaryTargetPaths))
             {
                 continue;
             }
@@ -613,27 +671,21 @@ public class MediaStateService : IMediaStateService
             formats.Add(normalizedFormat);
         }
 
-        if (!includeEmbeddedTargets)
-        {
-            return existingTargetFormats;
-        }
-
         foreach (var embedded in embeddedSubtitles)
         {
-            if (!embedded.IsTextBased || string.IsNullOrWhiteSpace(embedded.Language))
+            if (!embedded.IsTextBased || SubtitleLanguageHelper.GetEffectiveLanguage(embedded) == null)
             {
                 continue;
             }
 
             foreach (var targetLanguage in targetLanguages)
             {
-                if (!SubtitleLanguageHelper.LanguageMatches(embedded.Language, targetLanguage))
+                if (!SubtitleLanguageHelper.LanguageMatchesEffective(embedded, targetLanguage))
                 {
                     continue;
                 }
 
-                var isLingarrGeneratedTarget = IsLingarrGeneratedEmbeddedTarget(embedded);
-                if (!isLingarrGeneratedTarget &&
+                if (!LingarrTrackName.IsLingarrTrack(embedded.Title) &&
                     SubtitleLanguageHelper.ScoreSubtitleCandidate(embedded, targetLanguage) < 30)
                 {
                     break;
@@ -659,16 +711,12 @@ public class MediaStateService : IMediaStateService
         return existingTargetFormats;
     }
 
-    private static bool IsLingarrGeneratedEmbeddedTarget(EmbeddedSubtitle embedded)
-    {
-        return embedded.Title?.Contains("(Lingarr)", StringComparison.OrdinalIgnoreCase) == true;
-    }
-
     private static bool ShouldSkipAsMainTarget(
         Subtitles subtitle,
+        int minimumTargetDialogueEntries,
         IReadOnlySet<string>? knownGeneratedPrimaryTargetPaths)
     {
-        return ExternalSubtitleCandidateHelper.ShouldSkipAsMainTarget(subtitle) &&
+        return ExternalSubtitleCandidateHelper.ShouldSkipAsMainTarget(subtitle, minimumTargetDialogueEntries) &&
                !IsKnownGeneratedPrimaryTarget(subtitle, knownGeneratedPrimaryTargetPaths);
     }
 
@@ -681,7 +729,7 @@ public class MediaStateService : IMediaStateService
                    MediaSubtitleMatcher.NormalizePath(subtitle.Path)) == true;
     }
 
-    private async Task<HashSet<string>> GetKnownGeneratedSubtitlePathsAsync(
+    private async Task<Dictionary<string, string>> GetKnownGeneratedLanguagesAsync(
         int mediaId,
         MediaType mediaType)
     {
@@ -693,7 +741,7 @@ public class MediaStateService : IMediaStateService
             .Where(request => request.GeneratedSubtitlePaths != null && request.GeneratedSubtitlePaths != string.Empty)
             .ToListAsync();
 
-        return MediaSubtitleMatcher.ExtractGeneratedPaths(requests);
+        return MediaSubtitleMatcher.ExtractGeneratedLanguages(requests);
     }
 
     private async Task<HashSet<string>> GetKnownForcedDialogueGeneratedSubtitlePathsAsync(
@@ -724,157 +772,5 @@ public class MediaStateService : IMediaStateService
         }
 
         return paths;
-    }
-
-    private static bool HasOcrPendingSourceCandidate(
-        IReadOnlyCollection<EmbeddedSubtitle> embeddedSubtitles,
-        IReadOnlyCollection<string> sourceLanguages,
-        bool ignoreCaptions)
-    {
-        return GetOcrSourceCandidates(embeddedSubtitles, sourceLanguages, ignoreCaptions)
-            .Any(subtitle => subtitle.OcrStatus is SubtitleOcrStatus.NotStarted
-                or SubtitleOcrStatus.Queued
-                or SubtitleOcrStatus.Processing
-                || (subtitle.OcrStatus == SubtitleOcrStatus.Succeeded && !subtitle.HasUsableOcr()));
-    }
-
-    private static bool HasOcrBlockedSourceCandidate(
-        IReadOnlyCollection<EmbeddedSubtitle> embeddedSubtitles,
-        IReadOnlyCollection<string> sourceLanguages,
-        bool ignoreCaptions)
-    {
-        return GetOcrSourceCandidates(embeddedSubtitles, sourceLanguages, ignoreCaptions)
-            .Any(subtitle => subtitle.OcrStatus is SubtitleOcrStatus.BlockedLowQuality
-                or SubtitleOcrStatus.Failed);
-    }
-
-    private static IEnumerable<EmbeddedSubtitle> GetOcrSourceCandidates(
-        IReadOnlyCollection<EmbeddedSubtitle> embeddedSubtitles,
-        IReadOnlyCollection<string> sourceLanguages,
-        bool ignoreCaptions)
-    {
-        var candidates = embeddedSubtitles
-            .Where(subtitle => !subtitle.IsTextBased)
-            .Where(subtitle => IsSupportedOcrCodec(subtitle.CodecName))
-            .Where(subtitle => !ignoreCaptions ||
-                               !SubtitleLanguageHelper.IsCaptionSubtitleType(
-                                   SubtitleLanguageHelper.DetermineSubtitleType(subtitle)))
-            .Where(subtitle => !SubtitleLanguageHelper.IsSupplementalSubtitleType(
-                SubtitleLanguageHelper.DetermineSubtitleType(subtitle)));
-
-        if (sourceLanguages.Count == 0)
-        {
-            return candidates.OrderBy(subtitle => subtitle.StreamIndex);
-        }
-
-        return candidates
-            .Where(subtitle => sourceLanguages.Any(language =>
-                SubtitleLanguageHelper.LanguageMatches(subtitle.Language, language)))
-            .OrderByDescending(subtitle => sourceLanguages.Max(language =>
-                SubtitleLanguageHelper.ScoreSubtitleCandidate(subtitle, language)))
-            .ThenBy(subtitle => subtitle.StreamIndex);
-    }
-
-    private static bool IsSupportedOcrCodec(string? codecName)
-    {
-        return !string.IsNullOrWhiteSpace(codecName) &&
-               (codecName.Equals("hdmv_pgs_subtitle", StringComparison.OrdinalIgnoreCase) ||
-                codecName.Equals("pgssub", StringComparison.OrdinalIgnoreCase));
-    }
-
-    private async Task<(string Language, bool IsEmbedded)?> FindAutoSourceCandidateAsync(
-        List<EmbeddedSubtitle> embeddedSubtitles,
-        List<Subtitles> externalSubtitles,
-        IReadOnlyList<string> targetLanguages)
-    {
-        if (_qualityScorer == null)
-        {
-            _logger.LogWarning("Auto mode unavailable: TranslationQualityScorer is not registered");
-            return null;
-        }
-
-        var scorer = _qualityScorer;
-        var minAcceptable = scorer.MinimumAcceptableScore;
-
-        // Score all candidates and pick the best one
-        var bestCandidate = (Language: null as string, BestScore: 0.0, IsEmbedded: false);
-
-        // Check embedded subtitles first (preferred)
-        foreach (var subtitle in embeddedSubtitles.Where(s => s.IsReadableSource()))
-        {
-            if (string.IsNullOrWhiteSpace(subtitle.Language) ||
-                subtitle.Language.Equals("und", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            // Compute aggregate score across all target languages
-            var totalScore = 0.0;
-            var scoredTargets = 0;
-            foreach (var target in targetLanguages)
-            {
-                var score = scorer.ScoreDirection(subtitle.Language, target);
-                if (score.HasValue)
-                {
-                    totalScore += score.Value;
-                    scoredTargets++;
-                }
-            }
-
-            if (scoredTargets == 0) continue;
-
-            var avgScore = totalScore / scoredTargets;
-            if (avgScore >= minAcceptable && avgScore > bestCandidate.BestScore)
-            {
-                bestCandidate = (subtitle.Language, avgScore, true);
-                _logger.LogDebug(
-                    "Auto mode: embedded stream {StreamIndex} ({Language}) average score {Score:F1} across {Count} targets",
-                    subtitle.StreamIndex, subtitle.Language, avgScore, scoredTargets);
-            }
-        }
-
-        // Check external subtitles
-        foreach (var subtitle in externalSubtitles)
-        {
-            var language = SubtitleLanguageHelper.DetectLanguageFromFileName(subtitle.FileName);
-            if (string.IsNullOrWhiteSpace(language) ||
-                language.Equals("und", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            var totalScore = 0.0;
-            var scoredTargets = 0;
-            foreach (var target in targetLanguages)
-            {
-                var score = scorer.ScoreDirection(language, target);
-                if (score.HasValue)
-                {
-                    totalScore += score.Value;
-                    scoredTargets++;
-                }
-            }
-
-            if (scoredTargets == 0) continue;
-
-            var avgScore = totalScore / scoredTargets;
-            if (avgScore >= minAcceptable && avgScore > bestCandidate.BestScore)
-            {
-                bestCandidate = (language, avgScore, false);
-                _logger.LogDebug(
-                    "Auto mode: external subtitle '{FileName}' ({Language}) average score {Score:F1} across {Count} targets",
-                    subtitle.FileName, language, avgScore, scoredTargets);
-            }
-        }
-
-        if (bestCandidate.Language != null)
-        {
-            _logger.LogInformation(
-                "Auto mode selected best source: {Language} ({Source}) with average score {Score:F1}",
-                bestCandidate.Language, bestCandidate.IsEmbedded ? "embedded" : "external", bestCandidate.BestScore);
-            return (bestCandidate.Language, bestCandidate.IsEmbedded);
-        }
-
-        return null;
     }
 }

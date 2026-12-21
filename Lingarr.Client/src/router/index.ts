@@ -22,9 +22,14 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/pages/TranslationPage.vue')
     },
     {
-        name: 'translation-test',
+        name: 'upload',
+        path: '/upload',
+        component: () => import('@/pages/UploadPage.vue')
+    },
+    {
         path: '/translation-test',
-        component: () => import('@/pages/TranslationTestPage.vue')
+        // The test tool is a panel on the Services page. What to try stays in the query.
+        redirect: (to) => ({ name: 'services-settings', query: { ...to.query, try: '1' } })
     },
     {
         path: '/settings',
@@ -52,19 +57,19 @@ const routes: RouteRecordRaw[] = [
                 component: () => import('@/pages/settings/IntegrityCheckPage.vue')
             },
             {
-                name: 'mapping-settings',
+                // path mapping is a section on Integrations; keeps old bookmarks working
                 path: 'mapping',
-                component: () => import('@/pages/settings/MappingPage.vue')
+                redirect: { name: 'integration-settings', hash: '#path-mapping' }
             },
             {
-                name: 'custom-sources-settings',
+                // folders are managed on Integrations; keeps old bookmarks working
                 path: 'custom-sources',
-                component: () => import('@/pages/settings/CustomSourcesPage.vue')
+                redirect: { name: 'integration-settings' }
             },
             {
-                name: 'upload-workspace-settings',
+                // the upload settings live on the Upload page now
                 path: 'upload-workspace',
-                component: () => import('@/pages/settings/UploadWorkspacePage.vue')
+                redirect: { name: 'upload' }
             },
             {
                 name: 'tasks-settings',
@@ -81,20 +86,13 @@ const routes: RouteRecordRaw[] = [
     {
         path: '/help',
         component: () => import('@/pages/HelpPage.vue'),
-        name: 'help',
-        redirect: { name: 'help-about' },
-        children: [
-            {
-                name: 'help-onboarding',
-                path: 'onboarding',
-                component: () => import('@/pages/help/OnboardingPage.vue')
-            },
-            {
-                name: 'help-about',
-                path: 'about',
-                component: () => import('@/pages/help/AboutPage.vue')
-            }
-        ]
+        name: 'help'
+    },
+    // Help was two tabs; old links still lead there.
+    {
+        path: '/help/:section(onboarding|about)',
+        // A path, so that the section is not passed on to a route that has no such parameter.
+        redirect: '/help'
     }
 ] as RouteRecordRaw[]
 

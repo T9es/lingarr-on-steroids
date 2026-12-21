@@ -17,9 +17,19 @@
 >
 > Actualizando desde v1.x? La versión 2.0.0 introduce breaking changes. MySQL/MariaDB ya no esta soportado, la configuración no se migra automáticamente y hace falta un inicio limpio.
 >
-> Actualizando desde v2.x a v3.0.0? Consulta el [CHANGELOG](CHANGELOG.md) para las notas de migración. La página de Schedule pasa a llamarse Tasks. El asístente de onboarding, el programador de trabajos configurable y el post-translation quality gate han cambiado. CrofAI se ha añadido como proveedor de IA. La insignia de versión de la esquina inferior izquierda ahora muestra la versión real del dev-build en lugar de "Dev Build".
+> Actualizando desde v2.x a v3.0.0? Consulta el [CHANGELOG](CHANGELOG.md) para las notas de migración. La página de Schedule pasa a llamarse Tasks. El asístente de onboarding, el programador de trabajos configurable y el post-translation quality gate han cambiado. La insignia de versión de la esquina inferior izquierda ahora muestra la versión real del dev-build en lugar de "Dev Build".
 
 ---
+
+## Qué hay de nuevo en v3.1.0
+
+- **Las instalaciones nuevas vuelven a funcionar**, con PostgreSQL y SQLite.
+- **Interfaz rediseñada** con carátulas, filtros y paneles laterales, también para el móvil.
+- **Mejores subtítulos de origen:** Lingarr elige la mejor pista y evita los archivos cortados.
+- **Progreso en directo** y **límites diarios de tokens** también en la traducción por lotes.
+- **Tus propios archivos de subtítulos nunca se sobrescriben.**
+
+Todos los cambios están en las [notas de la versión](https://github.com/T9es/lingarr-on-steroids/releases/tag/v3.1.0) (en inglés).
 
 ## Qué hay de nuevo en v3.0.0
 
@@ -27,7 +37,7 @@ La versión v3 trae cambios importantes respecto a v2.5.0. Si solo vas a leer un
 
 - **Versiónado consciente de Git.** La versión del assembly se resuelve desde `git describe` en tiempo de compilacion y el build de Docker reenvia un argumento `VERSION`. Para sacar un release basta con etiquetar `v3.0.0` y hacer push de la etiqueta. Ya no hace falta editar `Lingarr.Core.csproj` a maño.
 - **La insignia Dev Build muestra la versión real.** La insignia de la esquina inferior izquierda ahora lee `Dev <versión>` (por ejemplo, `Dev 3.0.0-216-g39ae09b2`) en lugar del texto generico anterior.
-- **CrofAI, NanoGPT, Chutes.ai y LocalAI** se unen como nuevos backends de traduccion soportados, cada uno con seguimiento de cuotas.
+- **NanoGPT, Chutes.ai y LocalAI** se unen como nuevos backends de traduccion soportados, cada uno con seguimiento de cuotas.
 - **OCR para subtítulos bitmap.** DVD/VobSub, PGS y otras pistas de imagen se pasan por OCR y luego se traducen como cualquier otra fuente. Dos nuevos estados (`OcrPending`, `OcrBlocked`) cubren el ciclo de vida OCR.
 - **Circuit breaker por proveedor.** Si un proveedor empieza a fallar con 5xx, el circuito se abre y las peticiones se pausan, en vez de gastar tu cuota de API durante la caida.
 - **Reanudacion de traducciónes pausadas.** Los 429 del proveedor (por ejemplo, limites de Gemini) ya no matan la traducción. El worker retiene el slot y continua cuando se levanta el limite.
@@ -39,7 +49,7 @@ La versión v3 trae cambios importantes respecto a v2.5.0. Si solo vas a leer un
 - **Programador de trabajos configurable en la nueva página Tasks.** Cada trabajo de Hangfire y de traducción tiene su propio interruptor y una expresion cron. La página Tasks sustituye a la antigua Schedule, con componentes CardComponent compartidos, una rejilla 1/2/3 responsive, estados de carga y vacio, y limpieza de SignalR corregida. El bloque antiguo de automatización de la tarjeta limits se ha eliminado.
 - **Embedding y detección de idioma configurables, con nueva UI.** Ajustes de frontend para comportamiento de embedding MKV, detección de idioma en streams sin etiqueta y limite de reintentos por peticion.
 - **Fallback de embedding MKV para rutas largas.** Si la ruta del subtítulo traducido excede limites habituales del sistema de archivos (los nombres de archivo de anime son los casos tipicos), la traducción se embebe en el MKV original.
-- **Upload workspace movido bajo translations.** Upload Workspace vive ahora como pestana dentro de la página Translations, reduciendo saltos entre páginas.
+- **Upload Workspace como página dedicada.** Upload Workspace tiene su propia página en la navegación principal para traducir archivos sueltos de subtítulos o vídeo.
 - **Scroll infinito en el dashboard, completed translation compare viewer, mejoras del widget de uso de API.** Mejoras de calidad de vida para bibliotecas grandes.
 - **Plantillas de issues de GitHub** para bug, feature y setup viven en `.github/ISSUE_TEMPLATE/`. Usalas al abrir issues.
 
@@ -90,7 +100,7 @@ Este fork se centra en colas mas fiables, bibliotecas con varias instancias, rep
 - Los fallos aparecen en un audit de quality gate donde puedes editar el cue problematico y aceptarlo o rechazarlo. Los lotes fallidos se pueden reencolar o descartar en bloque.
 - Un completed translation compare viewer permite diff entre origen y traducción tras finalizar.
 - El widget de historial del dashboard usa scroll infinito en vez de páginacion, lo que importa en bibliotecas grandes.
-- Upload Workspace es ahora una pestana dentro de la página Translations para reducir saltos entre páginas. Custom Sources sigue siendo una entrada propia dentro de los ajustes.
+- Upload Workspace cuenta con su propia página en la navegación principal. Custom Sources sigue siendo una entrada propia dentro de los ajustes.
 - El programador de trabajos configurable vive en la nueva página Tasks (antes Schedule), con interruptores por trabajo, expresiones cron, CardComponent compartidos, rejilla responsive y estados de carga y vacio.
 - El cliente incluye 11 temas integrados, no solo un interruptor claro/oscuro.
 - La UI esta traducida a ingles, neerlandes, aleman, frances, español, polaco y chino simplificado.
@@ -104,7 +114,7 @@ Este fork se centra en colas mas fiables, bibliotecas con varias instancias, rep
 - La reanudacion de traducciónes pausadas retiene el slot del worker cuando se llega a un rate limit y reanuda automáticamente cuando se levanta.
 - El silent token streaming para proveedores de IA reduce la latencia del primer token en traducciónes largas.
 - Las colas de traducción propias respetan la prioridad del medio y evitan head-of-line blocking cuando una traducción de baja prioridad se atasca.
-- Las integraciónes de Chutes, NañoGPT y CrofAI incluyen gestion de cuotas, controles específicos del proveedor y UI en este fork.
+- Las integraciónes de Chutes y NañoGPT incluyen gestion de cuotas, controles específicos del proveedor y UI en este fork.
 
 ---
 
@@ -119,7 +129,6 @@ Esto es lo que funcióna hoy en nuestro fork. Parte de estos servicios también 
 - [DeepSeek](https://deepseek.com/)
 - [Chutes.ai](https://chutes.ai/) (con seguimiento de cuota y pausa automática)
 - [NañoGPT](https://naño-gpt.com/) (con uso de suscripcion, reservas y pausa automática)
-- [CrofAI](https://crof.ai/) (seguimiento solo por creditos; pausa las traducciónes automáticamente al agotar el saldo)
 - LocalAI / Ollama (autoalojado)
 
 

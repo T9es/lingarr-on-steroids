@@ -5,7 +5,7 @@
         </label>
         <div
             ref="triggerRef"
-            class="border-accent flex h-12 cursor-pointer items-center justify-between rounded-md border px-4 py-2"
+            class="border-field flex h-12 cursor-pointer items-center justify-between rounded-md border px-4 py-2"
             @click="toggleDropdown">
             <span v-if="!selected" class="!text-secondary-content">{{ displayPlaceholder }}</span>
             <div v-else class="flex max-h-12 flex-wrap gap-2 overflow-auto">
@@ -25,18 +25,18 @@
             <ul
                 v-show="isOpen"
                 ref="dropdownRef"
-                class="border-accent bg-primary z-[100] max-h-60 overflow-auto rounded-md border shadow-lg"
+                class="border-field bg-primary z-[100] max-h-60 overflow-auto rounded-md border shadow-lg"
                 :style="{
                     position: 'fixed',
                     top: dropdownPosition.top + 'px',
                     left: dropdownPosition.left + 'px',
                     width: dropdownPosition.width + 'px'
                 }">
-                <li v-if="enableSearch" class="border-secondary border-b p-2">
+                <li v-if="enableSearch" class="border-field border-b p-2">
                     <input
                         v-model="searchQuery"
                         type="text"
-                        class="border-secondary text-primary-content focus:ring-accent w-full rounded border bg-transparent px-2 py-1 text-sm outline-hidden focus:border-transparent focus:ring-2"
+                        class="border-field text-primary-content focus:ring-accent w-full rounded border bg-transparent px-2 py-1 text-sm outline-hidden focus:border-transparent focus:ring-2"
                         :placeholder="translate('settings.services.modelSearchPlaceholder')" />
                 </li>
                 <li v-if="!filteredOptions.length" class="text-primary-content p-3">

@@ -151,6 +151,8 @@ public static class ServiceCollectionExtensions
         builder.Services.AddScoped<IUploadWorkspaceService>(sp => sp.GetRequiredService<UploadWorkspaceService>());
         builder.Services.AddScoped<IUploadWorkspaceCleanupService>(sp => sp.GetRequiredService<UploadWorkspaceService>());
         builder.Services.AddScoped<IMediaService, MediaService>();
+        builder.Services.AddScoped<IMediaAccessService, MediaAccessService>();
+        builder.Services.AddScoped<IBlockedMediaService, BlockedMediaService>();
         builder.Services.AddScoped<IProgressService, ProgressService>();
         builder.Services.AddScoped<IRadarrService, RadarrService>();
         builder.Services.AddScoped<ISonarrService, SonarrService>();
@@ -172,8 +174,10 @@ public static class ServiceCollectionExtensions
         builder.Services.AddScoped<ISubtitleIntegrityService, SubtitleIntegrityService>();
         builder.Services.AddScoped<ISubtitleAlignmentCheckService, SubtitleAlignmentCheckService>();
         builder.Services.AddScoped<ISubtitleQualityValidatorService, SubtitleQualityValidatorService>();
+        builder.Services.AddScoped<ILibraryCheckService, LibraryCheckService>();
         builder.Services.AddScoped<ITranslationDiagnosticsService, TranslationDiagnosticsService>();
         builder.Services.AddScoped<ISubtitleSourceSelectionService, SubtitleSourceSelectionService>();
+        builder.Services.AddSingleton<IMediaDurationProvider, MediaDurationProvider>();
         builder.Services.AddScoped<ISourceSubtitleSnapshotService, SourceSubtitleSnapshotService>();
         builder.Services.AddScoped<ISourceSubtitleResolver, SourceSubtitleResolver>();
         builder.Services.AddScoped<IOrphanSubtitleCleanupService, OrphanSubtitleCleanupService>();
@@ -183,6 +187,7 @@ public static class ServiceCollectionExtensions
         builder.Services.AddScoped<IMkvEmbeddingService, MkvEmbeddingService>();
         builder.Services.AddSingleton<ITranslationQualityScorer, TranslationQualityScorer>();
         builder.Services.AddScoped<ISubtitleLanguageDetectionService, SubtitleLanguageDetectionService>();
+        builder.Services.AddScoped<ISubtitleLanguageContradictionDetector, SubtitleLanguageContradictionDetector>();
 
         // Register translate services
         builder.Services.AddScoped<ITranslationPromptContextAccessor, TranslationPromptContextAccessor>();
@@ -211,7 +216,6 @@ public static class ServiceCollectionExtensions
         builder.Services.AddScoped<IStatisticsService, StatisticsService>();
         builder.Services.AddScoped<IChutesUsageService, ChutesUsageService>();
         builder.Services.AddScoped<INanoGptUsageService, NanoGptUsageService>();
-        builder.Services.AddScoped<ICrofAiUsageService, CrofAiUsageService>();
         builder.Services.AddScoped<ITokenUsageService, TokenUsageService>();
         builder.Services.AddScoped<ITranslationCheckpointService, TranslationCheckpointService>();
         builder.Services.AddScoped<IFailedTranslationCompletionService, FailedTranslationCompletionService>();
@@ -314,7 +318,7 @@ public static class ServiceCollectionExtensions
                 configuration.UsePostgreSqlStorage(opts => opts
                     .UseNpgsqlConnection(connectionString), new PostgreSqlStorageOptions
                     {
-                        // Increase lock timeout for long-running jobs (e.g., BulkIntegrityCheck, SyncJobs)
+                        // Increase lock timeout for long-running jobs (e.g., LibraryCheck, SyncJobs)
                         // Default is 10 minutes which causes premature lock expiration
                         DistributedLockTimeout = TimeSpan.FromHours(24)
                     });

@@ -5,7 +5,7 @@
         </label>
         <div
             ref="excludeClickOutside"
-            class="border-accent flex h-12 cursor-pointer items-center justify-between rounded-md border px-4 py-2"
+            class="border-field flex h-12 cursor-pointer items-center justify-between rounded-md border px-4 py-2"
             @click="toggleDropdown">
             <span v-if="!displayLabel" class="text-primary-content/60">
                 {{ translate('settings.automation.translationScheduleLabel') }}
@@ -18,7 +18,7 @@
         <ul
             v-show="isOpen"
             ref="clickOutside"
-            class="border-accent bg-primary absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md border shadow-lg">
+            class="border-field bg-primary absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md border shadow-lg">
             <li
                 v-for="option in scheduleOptions"
                 :key="option.value"
@@ -38,17 +38,31 @@
                 validation-type="cron"
                 @update:validation="(val) => (customCronIsValid = val)"
                 @update:model-value="handleCustomCronChange" />
-            <p class="text-primary-content/60 text-xs">
+            <p class="text-secondary-content text-xs">
                 Format:
-                <code class="bg-accent/30 rounded px-1">minute</code>
-                <code class="bg-accent/30 rounded px-1">hour</code>
-                <code class="bg-accent/30 rounded px-1">day</code>
-                <code class="bg-accent/30 rounded px-1">month</code>
-                <code class="bg-accent/30 rounded px-1">weekday</code>
+                <code class="border-field bg-secondary text-primary-content rounded border px-1">
+                    minute
+                </code>
+                <code class="border-field bg-secondary text-primary-content rounded border px-1">
+                    hour
+                </code>
+                <code class="border-field bg-secondary text-primary-content rounded border px-1">
+                    day
+                </code>
+                <code class="border-field bg-secondary text-primary-content rounded border px-1">
+                    month
+                </code>
+                <code class="border-field bg-secondary text-primary-content rounded border px-1">
+                    weekday
+                </code>
                 · Use
-                <code class="bg-accent/30 rounded px-1">*</code>
+                <code class="border-field bg-secondary text-primary-content rounded border px-1">
+                    *
+                </code>
                 for "every" ·
-                <code class="bg-accent/30 rounded px-1">*/15</code>
+                <code class="border-field bg-secondary text-primary-content rounded border px-1">
+                    */15
+                </code>
                 = every 15
             </p>
         </div>

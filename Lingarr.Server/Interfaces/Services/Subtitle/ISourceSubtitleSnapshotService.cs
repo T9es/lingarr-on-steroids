@@ -48,6 +48,14 @@ public interface ISourceSubtitleSnapshotService
 
     SourceSubtitleSnapshot CreateEmbeddedSnapshot(EmbeddedSubtitle subtitle, string sourceLanguage);
 
+    /// <summary>
+    /// Points a library request at the source that would be selected now. Returns false when there
+    /// is none, or when it is the source the request already uses.
+    /// </summary>
+    Task<bool> TrySwitchToCurrentSourceAsync(
+        TranslationRequest request,
+        CancellationToken cancellationToken = default);
+
     bool IsRequestStaleForSnapshot(TranslationRequest request, SourceSubtitleSnapshot currentSnapshot);
 
     Task<HashSet<string>> GetStaleTargetLanguagesAsync(

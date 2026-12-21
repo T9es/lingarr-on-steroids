@@ -44,8 +44,6 @@ export const SETTINGS = {
     CHUTES_USAGE_LIMIT_OVERRIDE: 'chutes_usage_limit_override',
     NANOGPT_MODEL: 'nanogpt_model',
     NANOGPT_API_KEY: 'nanogpt_api_key',
-    CROFAI_MODEL: 'crofai_model',
-    CROFAI_API_KEY: 'crofai_api_key',
     NANOGPT_SUBSCRIPTION_MODELS_ONLY: 'nanogpt_subscription_models_only',
     NANOGPT_WEEKLY_TOKEN_ALLOWANCE: 'nanogpt_weekly_token_allowance',
     NANOGPT_TOKEN_RESERVE: 'nanogpt_token_reserve',
@@ -68,8 +66,6 @@ export const SETTINGS = {
     SUBTITLE_VALIDATION_MAXSUBTITLELENGTH: 'subtitle_validation_maxsubtitlelength',
     SUBTITLE_VALIDATION_MAXFILESIZEBYTES: 'subtitle_validation_maxfilesizebytes',
     SUBTITLE_INTEGRITY_VALIDATION_ENABLED: 'subtitle_integrity_validation_enabled',
-    BULK_INTEGRITY_AUTO_QUEUE: 'bulk_integrity_auto_queue',
-    BULK_INTEGRITY_MAX_AUTO_QUEUE_PER_RUN: 'bulk_integrity_max_auto_queue_per_run',
     AI_CONTEXT_PROMPT_ENABLED: 'ai_context_prompt_enabled',
     AI_CONTEXT_PROMPT: 'ai_context_prompt',
     AI_CONTEXT_BEFORE: 'ai_context_before',
@@ -121,6 +117,9 @@ export const SETTINGS = {
     MAINTENANCE_STATISTICS_SCHEDULE: 'maintenance_statistics_schedule',
     MAINTENANCE_RETRY_FAILED_ENABLED: 'maintenance_retry_failed_enabled',
     MAINTENANCE_RETRY_FAILED_SCHEDULE: 'maintenance_retry_failed_schedule',
+    MAINTENANCE_SUBTITLE_LANGUAGE_CHECK_ENABLED: 'maintenance_subtitle_language_check_enabled',
+    MAINTENANCE_SUBTITLE_LANGUAGE_CHECK_SCHEDULE: 'maintenance_subtitle_language_check_schedule',
+    MAINTENANCE_SUBTITLE_LANGUAGE_CHECK_MAX_ITEMS: 'maintenance_subtitle_language_check_max_items',
     MAX_REQUEST_RETRIES: 'max_request_retries',
     RADARR_INSTANCES: 'radarr_instances',
     SONARR_INSTANCES: 'sonarr_instances',
@@ -138,7 +137,6 @@ export const SETTINGS = {
     LOCALAI_TOKEN_LIMIT_ENABLED: 'localai_token_limit_enabled',
     CHUTES_TOKEN_LIMIT: 'chutes_token_limit',
     NANOGPT_TOKEN_LIMIT: 'nanogpt_token_limit',
-    CROFAI_TOKEN_LIMIT: 'crofai_token_limit',
     CHUTES_MODE: 'chutes_mode',
     TOKEN_LIMIT_RESET_TIME: 'token_limit_reset_time'
 } as const
@@ -155,7 +153,6 @@ export const ENCRYPTED_SETTING_KEYS = new Set<string>([
     SETTINGS.DEEPSEEK_API_KEY,
     SETTINGS.CHUTES_API_KEY,
     SETTINGS.NANOGPT_API_KEY,
-    SETTINGS.CROFAI_API_KEY,
     SETTINGS.RADARR_INSTANCES,
     SETTINGS.SONARR_INSTANCES
 ])
@@ -205,8 +202,6 @@ export interface ISettings {
     nanogpt_token_reserve: string
     nanogpt_daily_unit_reserve: string
     nanogpt_monthly_unit_reserve: string
-    crofai_model: string
-    crofai_api_key: string
     ai_prompt: string
     movie_age_threshold: string
     show_age_threshold: string
@@ -224,8 +219,6 @@ export interface ISettings {
     subtitle_validation_mindurationms: string
     subtitle_validation_maxdurationsecs: string
     subtitle_integrity_validation_enabled: string
-    bulk_integrity_auto_queue: string
-    bulk_integrity_max_auto_queue_per_run: string
     ai_context_prompt_enabled: string
     ai_context_prompt: string
     ai_context_before: string
@@ -293,7 +286,6 @@ export interface ISettings {
     localai_token_limit_enabled: string
     chutes_token_limit: string
     nanogpt_token_limit: string
-    crofai_token_limit: string
     chutes_mode: string
     token_limit_reset_time: string
 }
@@ -316,8 +308,7 @@ export const SERVICE_TYPE = {
     MICROSOFT: 'microsoft',
     YANDEX: 'yandex',
     CHUTES: 'chutes',
-    NANOGPT: 'nanogpt',
-    CROFAI: 'crofai'
+    NANOGPT: 'nanogpt'
 } as const
 
 export type ServiceType = (typeof SERVICE_TYPE)[keyof typeof SERVICE_TYPE]

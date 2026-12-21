@@ -36,14 +36,7 @@
             :no-options="errorMessage || translate('settings.services.loadingModels')"
             @fetch-options="loadOptions" />
 
-        <p class="text-secondary-content text-sm leading-6">
-            {{ translate('settings.services.batchSupportAvailable') }}
-            <a
-                class="text-accent cursor-pointer underline transition hover:brightness-125"
-                @click="router.push({ name: 'subtitle-settings' })">
-                {{ translate('settings.services.batchSupportLink') }}
-            </a>
-        </p>
+        <BatchSupportNote />
     </div>
 </template>
 
@@ -53,8 +46,8 @@ import { useSettingStore } from '@/store/setting'
 import { SETTINGS, type SelectComponentExpose } from '@/ts'
 import SelectComponent from '@/components/common/SelectComponent.vue'
 import InputComponent from '@/components/common/InputComponent.vue'
-import { useRouter } from 'vue-router'
 import { useI18n } from '@/plugins/i18n'
+import BatchSupportNote from '@/components/features/settings/services/BatchSupportNote.vue'
 import { useModelOptions } from '@/composables/useModelOptions'
 
 const { translate } = useI18n()
@@ -64,7 +57,6 @@ const { options, errorMessage, loadOptions } = useModelOptions(selectRef)
 const settingsStore = useSettingStore()
 const emit = defineEmits(['save'])
 const apiKeyIsValid = ref(false)
-const router = useRouter()
 
 const automationEnabled = computed(() => settingsStore.getSetting(SETTINGS.AUTOMATION_ENABLED))
 

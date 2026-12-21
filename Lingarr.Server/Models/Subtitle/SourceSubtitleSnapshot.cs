@@ -15,4 +15,9 @@ public class SourceSubtitleSnapshot
     public long? FileSizeBytes { get; init; }
     public DateTime? LastWriteUtc { get; init; }
     public int? StreamIndex { get; init; }
+
+    /// <summary>
+    /// The file has no language in its name; it was identified by its text. Never stored.
+    /// </summary>
+    public bool IsLanguageInferred { get; set; }
 }

@@ -24,7 +24,6 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
     private readonly string? _endpoint = "https://generativelanguage.googleapis.com/v1beta";
     private readonly HttpClient _httpClient;
     private readonly IDashboardService? _dashboardService;
-    private readonly ITokenUsageService? _tokenUsageService;
     private readonly IProviderCircuitBreaker? _circuitBreaker;
     private const string ServiceName = "gemini";
     private string? _model;
@@ -46,14 +45,12 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
         HttpClient httpClient,
         ILogger<GoogleGeminiService> logger,
         IDashboardService? dashboardService = null,
-        ITokenUsageService? tokenUsageService = null,
         ITranslationPromptAugmenter? translationPromptAugmenter = null,
         IProviderCircuitBreaker? circuitBreaker = null)
         : base(settings, logger, "/app/Statics/ai_languages.json", translationPromptAugmenter)
     {
         _httpClient = httpClient;
         _dashboardService = dashboardService;
-        _tokenUsageService = tokenUsageService;
         _circuitBreaker = circuitBreaker;
     }
 
@@ -114,7 +111,7 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
             _httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
             _maxRetries = int.TryParse(settings[SettingKeys.Translation.MaxRetries], out var maxRetries) 
-                ? maxRetries 
+                ? Math.Max(1, maxRetries) 
                 : 5;
             var retryDelaySeconds = int.TryParse(settings[SettingKeys.Translation.RetryDelay], out var delaySeconds) 
                 ? delaySeconds 
@@ -144,11 +141,6 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
         await InitializeAsync(sourceLanguage, targetLanguage);
 
         await EnsureProviderCircuitAllowedAsync(cancellationToken);
-
-        if (_tokenUsageService != null)
-        {
-            await _tokenUsageService.EnsureTokensAvailableAsync(ServiceName, cancellationToken);
-        }
 
         text = ApplyContextIfEnabled(text, contextLinesBefore, contextLinesAfter);
         using var retry = new CancellationTokenSource();
@@ -188,7 +180,7 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
 
                 await Task.Delay(effectiveDelay, linked.Token).ConfigureAwait(false);
                 
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
             }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.ServiceUnavailable || 
                 ex.StatusCode == HttpStatusCode.GatewayTimeout || ex.StatusCode == HttpStatusCode.BadGateway)
@@ -202,7 +194,7 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
                 }
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
                 
                 _logger.LogWarning(
                     "Gemini service unavailable ({StatusCode}). Retrying in {Delay}... (Attempt {Attempt}/{MaxRetries})",
@@ -225,7 +217,7 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
                     delay, attempt, _maxRetries);
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
             }
             catch (TranslationException)
             {
@@ -329,7 +321,7 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
             if (geminiResponse?.UsageMetadata != null)
             {
                 promptTokens = geminiResponse.UsageMetadata.PromptTokenCount;
-                completionTokens = geminiResponse.UsageMetadata.CandidatesTokenCount;
+                completionTokens = geminiResponse.UsageMetadata.OutputTokenCount;
                 tokensUsed = promptTokens + completionTokens;
             }
             await _dashboardService.LogApiUsage(ServiceName, tokensUsed, stopwatch.ElapsedMilliseconds, true, null, promptTokens, completionTokens);
@@ -443,14 +435,38 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
         using var retry = new CancellationTokenSource();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, retry.Token);
         
+        var translations = new Dictionary<int, string>();
+        var remainingLines = subtitleBatch;
         var delay = _retryDelay;
         for (var attempt = 1; attempt <= _maxRetries; attempt++)
         {
+            var receivedLines = false;
             try
             {
-                var result = await TranslateBatchWithGeminiApi(subtitleBatch, preContext, postContext, targetLanguage, linked.Token);
+                var reply = await TranslateBatchWithGeminiApi(
+                    remainingLines,
+                    BuildRemainingPreContext(subtitleBatch, remainingLines, preContext),
+                    postContext,
+                    linked.Token);
+                foreach (var (position, translation) in reply.Translations)
+                {
+                    translations[position] = translation;
+                }
+
+                receivedLines = reply.Translations.Count > 0;
+                remainingLines = remainingLines
+                    .Where(line => !translations.ContainsKey(line.Position))
+                    .ToList();
+                if (reply.InterruptedBy is { } interruptedBy && remainingLines.Count > 0)
+                {
+                    throw new HttpRequestException(
+                        $"Gemini stopped partway through the batch reply with status {(int)interruptedBy} ({interruptedBy}).",
+                        null,
+                        interruptedBy);
+                }
+
                 _circuitBreaker?.RecordSuccess(ServiceName);
-                return result;
+                return translations;
             }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.TooManyRequests)
             {
@@ -477,12 +493,17 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
 
                 await Task.Delay(effectiveDelay, linked.Token).ConfigureAwait(false);
                 
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
             }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.ServiceUnavailable || 
                 ex.StatusCode == HttpStatusCode.GatewayTimeout || ex.StatusCode == HttpStatusCode.BadGateway)
             {
-                await RecordProviderFailureAsync(ex, cancellationToken);
+                // A reply that delivered lines before stopping shows that Gemini still answers, and
+                // pausing now would throw those lines away. Only empty-handed attempts count.
+                if (!receivedLines)
+                {
+                    await RecordProviderFailureAsync(ex, cancellationToken);
+                }
 
                 if (attempt == _maxRetries)
                 {
@@ -495,7 +516,7 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
                     ex.StatusCode, delay, attempt, _maxRetries);
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -514,7 +535,16 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
                     delay, attempt, _maxRetries);
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
+            }
+            catch (TranslationException ex) when (translations.Count > 0)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Gemini failed after an interrupted batch reply. Keeping the {ReceivedLines} line(s) it had already translated; {RemainingLines} remain.",
+                    translations.Count,
+                    remainingLines.Count);
+                return translations;
             }
             catch (TranslationException)
             {
@@ -530,11 +560,34 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
         throw new TranslationException("Batch translation failed after maximum retry attempts.");
     }
 
-    private async Task<Dictionary<int, string>> TranslateBatchWithGeminiApi(
+    /// <summary>
+    /// The context before the lines still to translate. Lines finished before an interruption move
+    /// into it, so the rest is still translated with the dialogue right before it. Keeps the size of
+    /// the requested context, and adds none when none was requested.
+    /// </summary>
+    private static List<string>? BuildRemainingPreContext(
+        List<BatchSubtitleItem> subtitleBatch,
+        List<BatchSubtitleItem> remainingLines,
+        List<string>? preContext)
+    {
+        if (preContext is not { Count: > 0 } || remainingLines.Count == subtitleBatch.Count)
+        {
+            return preContext;
+        }
+
+        var firstRemainingPosition = remainingLines[0].Position;
+        return preContext
+            .Concat(subtitleBatch
+                .TakeWhile(line => line.Position != firstRemainingPosition)
+                .Select(line => line.Line))
+            .TakeLast(preContext.Count)
+            .ToList();
+    }
+
+    private async Task<GeminiBatchReply> TranslateBatchWithGeminiApi(
         List<BatchSubtitleItem> subtitleBatch,
         List<string>? preContext,
         List<string>? postContext,
-        string targetLanguage,
         CancellationToken cancellationToken)
     {
         // Build user content with context wrapper
@@ -649,26 +702,50 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
             throw new TranslationException(failureMessage);
         }
 
-        var (translatedJson, promptTokens, completionTokens, totalTokens) =
-            await GeminiStreamAccumulator.AccumulateAsync(response, cancellationToken);
+        var streamResult = await GeminiStreamAccumulator.AccumulateAsync(response, cancellationToken);
+        LogAbnormalStreamEnd(streamResult, subtitleBatch.Count);
 
+        // Whatever Gemini reported is billed, including for a reply it broke off.
+        if (_dashboardService != null && (streamResult.Content.Length > 0 || streamResult.TotalTokens != null))
+        {
+            await _dashboardService.LogApiUsage(
+                ServiceName,
+                streamResult.TotalTokens,
+                stopwatch.ElapsedMilliseconds,
+                true,
+                null,
+                streamResult.PromptTokens,
+                streamResult.CompletionTokens);
+        }
+
+        if (streamResult.StreamErrorStatus is not { } errorStatus || !IsTemporaryInterruption(errorStatus))
+        {
+            return new GeminiBatchReply(ParseBatchReply(streamResult.Content, subtitleBatch), null);
+        }
+
+        try
+        {
+            return new GeminiBatchReply(ParseBatchReply(streamResult.Content, subtitleBatch), errorStatus);
+        }
+        catch (TranslationException)
+        {
+            // The reply broke off before its first complete line.
+            return new GeminiBatchReply([], errorStatus);
+        }
+    }
+
+    /// <summary>
+    /// Reads the translated lines out of a batch reply, keeping the complete lines of a truncated one.
+    /// </summary>
+    private Dictionary<int, string> ParseBatchReply(
+        string translatedJson,
+        List<BatchSubtitleItem> subtitleBatch)
+    {
         if (string.IsNullOrEmpty(translatedJson))
         {
             throw new TranslationException("Empty response received from streaming Gemini API");
         }
 
-        // Log token usage from streaming accumulator
-        if (_dashboardService != null)
-        {
-            await _dashboardService.LogApiUsage(
-                ServiceName,
-                totalTokens,
-                stopwatch.ElapsedMilliseconds,
-                true,
-                null,
-                promptTokens,
-                completionTokens);
-        }
         try
         {
             translatedJson = StructuredJsonResponseSanitizer.SanitizeInvalidEscapes(
@@ -680,18 +757,6 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
             if (translatedItems == null)
             {
                 throw new TranslationException("Failed to deserialize translated subtitles");
-            }
-            // Log warning if language field doesn't match target
-            foreach (var item in translatedItems)
-            {
-                if (!string.IsNullOrWhiteSpace(item.Language) &&
-                    !string.Equals(item.Language, targetLanguage, StringComparison.OrdinalIgnoreCase))
-                {
-                    _logger.LogWarning(
-                        "Gemini reported language '{ReportedLanguage}' for position {Position}, " +
-                        "but target language is '{TargetLanguage}'. This may indicate a translation quality issue.",
-                        item.Language, item.Position, targetLanguage);
-                }
             }
 
             return BatchTranslationResponseMapper.MapAlignedTranslationsSafe(
@@ -716,17 +781,6 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
                     var translatedItems = JsonSerializer.Deserialize<List<StructuredBatchResponse>>(repairedJson);
                     if (translatedItems != null)
                     {
-                        foreach (var item in translatedItems)
-                        {
-                            if (!string.IsNullOrWhiteSpace(item.Language) &&
-                                !string.Equals(item.Language, targetLanguage, StringComparison.OrdinalIgnoreCase))
-                            {
-                                _logger.LogWarning(
-                                    "Gemini reported language '{ReportedLanguage}' for position {Position} " +
-                                    "(repaired response), but target language is '{TargetLanguage}'.",
-                                    item.Language, item.Position, targetLanguage);
-                            }
-                        }
                         _logger.LogWarning("Successfully repaired the truncated JSON response from Gemini. Please verify the result.");
                         return BatchTranslationResponseMapper.MapAlignedTranslationsSafe(
                             subtitleBatch,
@@ -744,6 +798,47 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
             _logger.LogError(ex, "Failed to parse translated JSON: {Json}", translatedJson);
             throw new TranslationException("Failed to parse translated subtitles", ex);
         }
+    }
+
+    /// <summary>
+    /// Logs why a batch reply ended when it did not end normally, so cut-off replies can be
+    /// told apart: token limit, safety stop, blocked prompt, an error sent inside the stream,
+    /// or a stream that simply stopped.
+    /// </summary>
+    private void LogAbnormalStreamEnd(GeminiStreamResult streamResult, int requestedLineCount)
+    {
+        if (streamResult.BlockReason != null)
+        {
+            _logger.LogWarning(
+                "Gemini blocked the batch prompt for {RequestedLines} line(s): blockReason={BlockReason}",
+                requestedLineCount,
+                streamResult.BlockReason);
+            return;
+        }
+
+        if (streamResult.StreamError != null)
+        {
+            _logger.LogWarning(
+                "Gemini sent an error inside the batch reply for {RequestedLines} line(s), finishReason={FinishReason} after {CompletionTokens} output tokens ({ContentLength} chars): {StreamError}",
+                requestedLineCount,
+                streamResult.FinishReason ?? "<none>",
+                streamResult.CompletionTokens,
+                streamResult.Content.Length,
+                streamResult.StreamError);
+            return;
+        }
+
+        if (streamResult.StoppedNormally)
+        {
+            return;
+        }
+
+        _logger.LogWarning(
+            "Gemini batch reply for {RequestedLines} line(s) ended with finishReason={FinishReason} after {CompletionTokens} output tokens ({ContentLength} chars)",
+            requestedLineCount,
+            streamResult.FinishReason ?? "<none>",
+            streamResult.CompletionTokens,
+            streamResult.Content.Length);
     }
 
     private static string TryRepairJson(string json)
@@ -797,14 +892,17 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
 
     private TimeSpan BuildQuotaRetryDelay(TimeSpan fallbackDelay)
     {
-        var delay = _apiSuggestedRetryDelay ?? fallbackDelay;
+        // The API can ask for a retry hours away. Bounding it here keeps the retry loop inside
+        // the job instead of sleeping until the quota resets; the pause mechanism handles the
+        // long wait after the retries are exhausted.
+        var delay = RetryDelayPolicy.Clamp(_apiSuggestedRetryDelay ?? fallbackDelay);
         if (delay < MinQuotaRetryDelay)
         {
             delay = MinQuotaRetryDelay;
         }
 
         var jitter = TimeSpan.FromMilliseconds(Random.Shared.Next(0, 500));
-        return delay + jitter;
+        return RetryDelayPolicy.Clamp(delay + jitter);
     }
 
     private Task EnsureProviderCircuitAllowedAsync(CancellationToken cancellationToken)
@@ -821,6 +919,11 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
 
         _circuitBreaker.RecordFailure(ServiceName, exception);
         await _circuitBreaker.EnsureAllowedAsync(ServiceName, cancellationToken);
+    }
+
+    private static bool IsTemporaryInterruption(HttpStatusCode statusCode)
+    {
+        return statusCode == HttpStatusCode.TooManyRequests || IsRetryableStatus(statusCode);
     }
 
     private static bool IsRetryableStatus(HttpStatusCode statusCode)
@@ -850,4 +953,11 @@ public class GoogleGeminiService : BaseLanguageService, ITranslationService, IBa
             ? trimmed
             : trimmed[..maxLength] + "...";
     }
+
+    /// <summary>
+    /// The lines one batch request returned, and the temporary error that broke the reply off, if any.
+    /// </summary>
+    private sealed record GeminiBatchReply(
+        Dictionary<int, string> Translations,
+        HttpStatusCode? InterruptedBy);
 }

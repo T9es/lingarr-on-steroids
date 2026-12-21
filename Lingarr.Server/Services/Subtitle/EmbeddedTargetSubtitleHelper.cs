@@ -6,6 +6,20 @@ internal static class EmbeddedTargetSubtitleHelper
 {
     private const int MinimumFullDialogueScore = 30;
 
+    /// <summary>
+    /// The embedded tracks that can count as a finished translation. With "skip when embedded" off,
+    /// the tracks that came with the video do not, but the ones Lingarr added still do: otherwise
+    /// every run would translate the same video again.
+    /// </summary>
+    public static IReadOnlyCollection<EmbeddedSubtitle> SelectTargetCandidates(
+        IReadOnlyCollection<EmbeddedSubtitle> embeddedSubtitles,
+        bool skipWhenTargetEmbedded) =>
+        embeddedSubtitles
+            .Where(track => LingarrTrackName.IsLingarrTrack(track.Title)
+                ? !LingarrTrackName.IsSupplemental(track.Title)
+                : skipWhenTargetEmbedded)
+            .ToList();
+
     public static HashSet<string> GetSatisfiedTargetLanguages(
         IReadOnlyCollection<EmbeddedSubtitle> embeddedSubtitles,
         IReadOnlyCollection<string> targetLanguages)
@@ -41,19 +55,19 @@ internal static class EmbeddedTargetSubtitleHelper
     {
         normalizedTargetLanguage = string.Empty;
 
-        if (!embeddedSubtitle.IsTextBased || string.IsNullOrWhiteSpace(embeddedSubtitle.Language))
+        if (!embeddedSubtitle.IsTextBased || SubtitleLanguageHelper.GetEffectiveLanguage(embeddedSubtitle) == null)
         {
             return false;
         }
 
         foreach (var targetLanguage in targetLanguages)
         {
-            if (!SubtitleLanguageHelper.LanguageMatches(embeddedSubtitle.Language, targetLanguage))
+            if (!SubtitleLanguageHelper.LanguageMatchesEffective(embeddedSubtitle, targetLanguage))
             {
                 continue;
             }
 
-            if (!IsLingarrGeneratedTarget(embeddedSubtitle) &&
+            if (!LingarrTrackName.IsLingarrTrack(embeddedSubtitle.Title) &&
                 SubtitleLanguageHelper.ScoreSubtitleCandidate(embeddedSubtitle, targetLanguage) < MinimumFullDialogueScore)
             {
                 return false;
@@ -64,10 +78,5 @@ internal static class EmbeddedTargetSubtitleHelper
         }
 
         return false;
-    }
-
-    private static bool IsLingarrGeneratedTarget(EmbeddedSubtitle embeddedSubtitle)
-    {
-        return embeddedSubtitle.Title?.Contains("(Lingarr)", StringComparison.OrdinalIgnoreCase) == true;
     }
 }

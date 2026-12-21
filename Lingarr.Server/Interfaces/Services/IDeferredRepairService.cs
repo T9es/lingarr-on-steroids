@@ -26,7 +26,10 @@ public interface IDeferredRepairService
         IReadOnlyDictionary<int, string> providerVisibleTextByPosition);
     
     /// <summary>
-    /// Executes the repair batch translation with retry logic.
+    /// Executes the repair batch translation with retry logic. Each repaired line is written to
+    /// <paramref name="repairedTranslations"/> as soon as its chunk returns, and when the splitter
+    /// gives up on a chunk the lines it did translate are written too, so the caller keeps them
+    /// however the repair ends. A chunk that a provider pause or outage interrupts keeps nothing.
     /// </summary>
     /// <param name="repairBatch">The contextual repair batch to translate</param>
     /// <param name="batchService">The batch translation service to use</param>
@@ -36,9 +39,12 @@ public interface IDeferredRepairService
     /// <param name="batchSize">Size of chunks to use for repair (collected from settings)</param>
     /// <param name="maxRetries">Maximum number of retry attempts</param>
     /// <param name="fileIdentifier">Short identifier for logging</param>
+    /// <param name="repairedTranslations">Receives the translated text of each repaired failed position</param>
     /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns>Dictionary mapping position to translated content (only for failed positions)</returns>
-    Task<Dictionary<int, string>> ExecuteRepairAsync(
+    /// <exception cref="Lingarr.Server.Exceptions.MissingTranslationException">
+    /// Failed positions are still unrepaired after the last attempt.
+    /// </exception>
+    Task ExecuteRepairAsync(
         ContextualRepairBatch repairBatch,
         IBatchTranslationService batchService,
         IBatchFallbackService fallbackService,
@@ -47,5 +53,6 @@ public interface IDeferredRepairService
         int batchSize,
         int maxRetries,
         string fileIdentifier,
+        IDictionary<int, string> repairedTranslations,
         CancellationToken cancellationToken);
 }

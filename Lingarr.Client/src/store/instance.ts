@@ -34,7 +34,17 @@ export const useInstanceStore = defineStore('instance', {
                 return
             }
             const posterImage = content.images.find((image) => image.type === 'poster')
-            this.poster = posterImage ? `${type}${posterImage.path}` : ''
+            if (!posterImage) {
+                this.poster = ''
+                return
+            }
+            // A title from a second Radarr/Sonarr has its poster there, not on the default one.
+            const instance = content.sourceInstanceId
+            const fromInstance =
+                instance && instance !== 'default'
+                    ? `?instance=${encodeURIComponent(instance)}`
+                    : ''
+            this.poster = `${type}${posterImage.path}${fromInstance}`
         },
         async applyVersionOnLoad(): Promise<void> {
             let version = localStorage.getItem<IVersion>('version')

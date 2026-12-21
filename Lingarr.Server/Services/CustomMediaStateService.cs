@@ -187,6 +187,9 @@ public class CustomMediaStateService : ICustomMediaStateService
                         subtitle.FileName.Equals(mediaFileName, StringComparison.OrdinalIgnoreCase) ||
                         subtitle.FileName.StartsWith(mediaNameNoExtension + ".", StringComparison.OrdinalIgnoreCase))
                     .ToList();
+                MediaSubtitleMatcher.FillMissingLanguages(
+                    externalSubtitles,
+                    await MediaSubtitleMatcher.GetGeneratedLanguagesForFolderItemAsync(_dbContext, item.Id));
             }
             catch (Exception ex)
             {

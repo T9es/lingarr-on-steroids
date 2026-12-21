@@ -15,6 +15,7 @@ public class SubtitleService : ISubtitleService
     private static readonly string[] SupportedExtensions = [".srt", ".ssa", ".ass", ".vtt"];
     private static readonly string[] SupportedCaptions = ["sdh", "cc", "forced", "hi"];
     private static readonly char[] WhitespaceCharacters = [' ', '\t', '\n', '\r'];
+    private const int MaxFilenameBytes = 255;
     private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".mkv", ".mp4", ".avi", ".wmv", ".flv", ".ts", ".m2ts", ".mov", ".webm", ".mpg", ".mpeg", ".m4v"
@@ -157,7 +158,70 @@ public class SubtitleService : ISubtitleService
             paths.Add(noTagPath);
         }
 
+        // 4. Truncated (last resort): byte-safe variant that always fits the
+        // filesystem per-component limit, added only when even the shortest
+        // named variant exceeds it.
+        var truncatedPath = CreateTruncatedFilePath(noTagPath);
+        if (!string.IsNullOrEmpty(truncatedPath) && !paths.Contains(truncatedPath))
+        {
+            paths.Add(truncatedPath);
+        }
+
         return paths.Distinct();
+    }
+
+    /// <summary>
+    /// Produces a byte-safe truncated variant of the supplied path that fits the
+    /// filesystem per-component limit (255 bytes), used as a last-resort fallback
+    /// when even the shortest named variant exceeds it. Returns null when the
+    /// supplied path already fits and no truncation is needed.
+    /// </summary>
+    private static string? CreateTruncatedFilePath(string filePath)
+    {
+        var fileName = Path.GetFileName(filePath);
+        if (Encoding.UTF8.GetByteCount(fileName) <= MaxFilenameBytes)
+        {
+            return null;
+        }
+
+        var directory = Path.GetDirectoryName(filePath) ?? string.Empty;
+        var extension = Path.GetExtension(fileName);
+        var baseName = Path.GetFileNameWithoutExtension(fileName);
+        var hash = ComputeStableShortHash(baseName);
+        var suffix = $"-{hash}{extension}";
+        var maxBaseBytes = Math.Max(8, MaxFilenameBytes - Encoding.UTF8.GetByteCount(suffix));
+        var truncatedBase = TruncateUtf8(baseName, maxBaseBytes);
+        return Path.Combine(directory, truncatedBase + suffix);
+    }
+
+    private static string TruncateUtf8(string value, int maxBytes)
+    {
+        if (Encoding.UTF8.GetByteCount(value) <= maxBytes)
+        {
+            return value;
+        }
+
+        var builder = new StringBuilder();
+        var byteCount = 0;
+        foreach (var rune in value.EnumerateRunes())
+        {
+            var runeBytes = rune.Utf8SequenceLength;
+            if (byteCount + runeBytes > maxBytes)
+            {
+                break;
+            }
+
+            builder.Append(rune.ToString());
+            byteCount += runeBytes;
+        }
+
+        return builder.ToString();
+    }
+
+    private static string ComputeStableShortHash(string value)
+    {
+        var hashBytes = System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(value));
+        return Convert.ToHexString(hashBytes.AsSpan(0, 4)).ToLowerInvariant();
     }
 
     private string CreateFilePathInternal(
@@ -278,6 +342,16 @@ public class SubtitleService : ISubtitleService
         return string.Join(".", parts) + extension;
     }
 
+    /// <summary>
+    /// The end time that leaves a gap before the next line. Two lines that start together cannot be
+    /// separated, so the first keeps its end instead of ending before it starts.
+    /// </summary>
+    private static int EndBefore(SubtitleItem current, SubtitleItem next, int gap)
+    {
+        var endTime = next.StartTime - gap;
+        return endTime > current.StartTime ? endTime : current.EndTime;
+    }
+
     /// <inheritdoc />
     public List<SubtitleItem> FixOverlappingSubtitles(List<SubtitleItem> subtitles)
     {
@@ -344,7 +418,7 @@ public class SubtitleService : ISubtitleService
             switch (remainingNeeded)
             {
                 case > 0 when overlapTime > 0:
-                    current.EndTime = next.StartTime - buffer;
+                    current.EndTime = EndBefore(current, next, buffer);
                     Console.WriteLine(
                         $"Couldn't reach optimal duration for subtitle #{current.Position} due to timing constraints");
                     break;
@@ -356,7 +430,7 @@ public class SubtitleService : ISubtitleService
                 {
                     if (overlapTime > 0)
                     {
-                        current.EndTime = next.StartTime - buffer;
+                        current.EndTime = EndBefore(current, next, buffer);
                     }
                     else if (optimalTimeNeeded > 0)
                     {
@@ -390,7 +464,7 @@ public class SubtitleService : ISubtitleService
 
                 if (first.EndTime + buffer > second.StartTime)
                 {
-                    first.EndTime = second.StartTime - buffer;
+                    first.EndTime = EndBefore(first, second, buffer);
                     fixCount++;
                     Console.WriteLine(
                         $"Adjusted first subtitle #{first.Position} to avoid overlap with #{second.Position}");

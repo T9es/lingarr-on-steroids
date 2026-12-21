@@ -21,11 +21,38 @@ namespace Lingarr.Server.Services;
 public class TranslationRequestService : ITranslationRequestService
 {
     private const int RetryFailedRequestsBatchSize = 100;
+    private const string ActiveRequestDedupeIndexName = "ux_translation_requests_active_dedupe";
+
+    private enum RetryAttemptOutcome
+    {
+        Retried,
+        StateChanged,
+        BlockedByActiveRequest
+    }
 
     private static bool IsActiveStatus(TranslationStatus status) =>
         status == TranslationStatus.Pending ||
         status == TranslationStatus.InProgress ||
         status == TranslationStatus.Paused;
+
+    private void CancelCapturedAttempt(int requestId, CancellationToken expectedToken)
+    {
+        if (expectedToken == CancellationToken.None)
+        {
+            return;
+        }
+
+        _cancellationService.CancelJob(requestId, expectedToken);
+    }
+
+    private CancellationToken GetCapturedAttemptToken(
+        int requestId,
+        string? expectedOwnershipToken)
+    {
+        return string.IsNullOrWhiteSpace(expectedOwnershipToken)
+            ? _cancellationService.GetToken(requestId)
+            : _cancellationService.GetToken(requestId, expectedOwnershipToken);
+    }
     
     private readonly LingarrDbContext _dbContext;
     private readonly ITranslationWorkerService _workerService;
@@ -42,6 +69,9 @@ public class TranslationRequestService : ITranslationRequestService
     private readonly ICustomMediaStateService _customMediaStateService;
     private readonly ITranslationCheckpointService? _translationCheckpointService;
     static private Dictionary<int, CancellationTokenSource> _asyncTranslationJobs = new Dictionary<int, CancellationTokenSource>();
+
+    internal Func<int, Task>? BeforeFailedRequestDeletionAsync { get; set; }
+    internal Func<int, Task>? BeforeFailedRequestRetryAsync { get; set; }
 
     public TranslationRequestService(
         LingarrDbContext dbContext,
@@ -292,10 +322,12 @@ public class TranslationRequestService : ITranslationRequestService
     public async Task<List<TranslationRequest>> GetFailedRequests()
     {
         var requests = await _dbContext.TranslationRequests
-            .Where(tr => tr.Status == TranslationStatus.Failed)
+            .Where(tr => tr.Status == TranslationStatus.Failed ||
+                         tr.Status == TranslationStatus.Interrupted)
             .OrderByDescending(tr => tr.CompletedAt)
             .ToListAsync();
 
+        await PopulateLatestFailureMessagesAsync(requests);
         await PopulatePriorityFlagsAsync(requests);
         return requests;
     }
@@ -356,12 +388,13 @@ public class TranslationRequestService : ITranslationRequestService
 
         var failedQuery = _dbContext.TranslationRequests
             .AsNoTracking()
-            .Where(tr => tr.Status == TranslationStatus.Failed)
+            .Where(tr => tr.Status == TranslationStatus.Failed ||
+                         tr.Status == TranslationStatus.Interrupted)
             .OrderByDescending(tr => tr.CompletedAt);
         var failedTotalCount = await failedQuery.CountAsync();
-        var failedRequests = await failedQuery
-            .Take(sectionLimit)
-            .ToListAsync();
+        // The failed section is the operator's attention queue. Return it in full so
+        // TotalCount never describes rows that the panel cannot reach.
+        var failedRequests = await failedQuery.ToListAsync();
 
         var inProgressQuery = _dbContext.TranslationRequests
             .AsNoTracking()
@@ -373,6 +406,7 @@ public class TranslationRequestService : ITranslationRequestService
             .ToListAsync();
 
         await PopulatePriorityFlagsAsync(pendingRequests);
+        await PopulateLatestFailureMessagesAsync(failedRequests);
         await PopulatePriorityFlagsAsync(failedRequests);
         await PopulatePriorityFlagsAsync(inProgressRequests);
 
@@ -429,46 +463,99 @@ public class TranslationRequestService : ITranslationRequestService
         }
 
         var now = DateTime.UtcNow;
+        var interruptedRequests = new List<TranslationRequest>();
 
         foreach (var request in activeRequests)
         {
-            _cancellationService.CancelJob(request.Id);
+            var expectedStatus = request.Status;
+            var expectedJobId = request.JobId;
+            var capturedCancellationToken = GetCapturedAttemptToken(request.Id, expectedJobId);
+            var cleanupOwner = $"interrupt:{Guid.NewGuid():N}";
+            var rowsUpdated = await _dbContext.TranslationRequests
+                .Where(item => item.Id == request.Id &&
+                               item.MediaType == mediaType &&
+                               item.WorkloadKind == TranslationWorkloadKind.Library &&
+                               item.MediaId == mediaId &&
+                               item.Status == expectedStatus &&
+                               item.JobId == expectedJobId &&
+                               (item.Status == TranslationStatus.Pending ||
+                                item.Status == TranslationStatus.InProgress ||
+                                item.Status == TranslationStatus.Paused))
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(item => item.Status, TranslationStatus.InProgress)
+                    .SetProperty(item => item.JobId, cleanupOwner)
+                    .SetProperty(item => item.UpdatedAt, now));
+
+            if (rowsUpdated == 0)
+            {
+                continue;
+            }
+
+            await _dbContext.Entry(request).ReloadAsync();
+            CancelCapturedAttempt(request.Id, capturedCancellationToken);
 
             if (_asyncTranslationJobs.ContainsKey(request.Id))
             {
                 await _asyncTranslationJobs[request.Id].CancelAsync();
             }
 
-            request.CompletedAt = now;
-            request.Status = TranslationStatus.Interrupted;
-            request.IsActive = null;
-            request.PausedAt = null;
-            request.PauseReason = null;
-            request.PausedProvider = null;
-        }
-
-        await _dbContext.SaveChangesAsync();
-
-        foreach (var request in activeRequests)
-        {
-            await ClearMediaHash(request);
-            await _progressService.Emit(request, 0);
             if (_translationCheckpointService != null)
             {
-                await _translationCheckpointService.DeleteAsync(request.Id, CancellationToken.None);
+                try
+                {
+                    await _translationCheckpointService.DeleteAsync(request.Id, CancellationToken.None);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "Failed to delete the translation checkpoint for interrupted request {RequestId} before releasing attempt ownership",
+                        request.Id);
+                }
             }
+
+            var finalized = await _dbContext.TranslationRequests
+                .Where(item => item.Id == request.Id &&
+                               item.Status == TranslationStatus.InProgress &&
+                               item.JobId == cleanupOwner)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(item => item.CompletedAt, now)
+                    .SetProperty(item => item.Status, TranslationStatus.Interrupted)
+                    .SetProperty(item => item.IsActive, (bool?)null)
+                    .SetProperty(item => item.JobId, (string?)null)
+                    .SetProperty(item => item.StartedAt, (DateTime?)null)
+                    .SetProperty(item => item.PausedAt, (DateTime?)null)
+                    .SetProperty(item => item.PauseReason, (string?)null)
+                    .SetProperty(item => item.PausedProvider, (string?)null)
+                    .SetProperty(item => item.NextRetryAt, (DateTime?)null)
+                    .SetProperty(item => item.UpdatedAt, now));
+
+            if (finalized == 0)
+            {
+                continue;
+            }
+
+            await _dbContext.Entry(request).ReloadAsync();
+            interruptedRequests.Add(request);
+            await ClearMediaHash(request);
+            await _progressService.Emit(request, 0);
+        }
+
+        if (interruptedRequests.Count == 0)
+        {
+            return 0;
         }
 
         await UpdateActiveCount();
-        await UpdateMediaState(activeRequests[0]);
+        await UpdateMediaState(interruptedRequests[0]);
 
         _logger.LogInformation(
             "Interrupted {Count} active translation request(s) for {MediaType} {MediaId}",
-            activeRequests.Count,
+            interruptedRequests.Count,
             mediaType,
             mediaId);
 
-        return activeRequests.Count;
+        return interruptedRequests.Count;
     }
     
     /// <inheritdoc />
@@ -481,9 +568,38 @@ public class TranslationRequestService : ITranslationRequestService
             return null;
         }
 
-        // Trigger cooperative cancellation for running jobs
-        // This will signal the job to stop at its next cancellation check point
-        _cancellationService.CancelJob(translationRequest.Id);
+        var expectedStatus = translationRequest.Status;
+        var expectedJobId = translationRequest.JobId;
+        var cancellationToken = GetCapturedAttemptToken(translationRequest.Id, expectedJobId);
+        var now = DateTime.UtcNow;
+        var rowsUpdated = await _dbContext.TranslationRequests
+            .Where(item => item.Id == translationRequest.Id &&
+                           item.Status == expectedStatus &&
+                           item.JobId == expectedJobId &&
+                           (item.Status == TranslationStatus.Pending ||
+                            item.Status == TranslationStatus.InProgress ||
+                            item.Status == TranslationStatus.Paused))
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(item => item.CompletedAt, now)
+                .SetProperty(item => item.Status, TranslationStatus.Cancelled)
+                .SetProperty(item => item.IsActive, (bool?)null)
+                .SetProperty(item => item.JobId, (string?)null)
+                .SetProperty(item => item.StartedAt, (DateTime?)null)
+                .SetProperty(item => item.PausedAt, (DateTime?)null)
+                .SetProperty(item => item.PauseReason, (string?)null)
+                .SetProperty(item => item.PausedProvider, (string?)null)
+                .SetProperty(item => item.NextRetryAt, (DateTime?)null)
+                .SetProperty(item => item.UpdatedAt, now));
+
+        if (rowsUpdated == 0)
+        {
+            return $"Translation request with id {cancelRequest.Id} has been cancelled";
+        }
+
+        await _dbContext.Entry(translationRequest).ReloadAsync();
+
+        // Trigger cooperative cancellation for running jobs after the compare-and-set succeeds.
+        CancelCapturedAttempt(translationRequest.Id, cancellationToken);
 
         // Also cancel any async translation jobs
         if (_asyncTranslationJobs.ContainsKey(translationRequest.Id))
@@ -491,26 +607,13 @@ public class TranslationRequestService : ITranslationRequestService
             await _asyncTranslationJobs[translationRequest.Id].CancelAsync();
         }
 
-        if (translationRequest.Status != TranslationStatus.Completed &&
-            translationRequest.Status != TranslationStatus.Failed &&
-            translationRequest.Status != TranslationStatus.Cancelled &&
-            translationRequest.Status != TranslationStatus.Interrupted)
+        await ClearMediaHash(translationRequest);
+        await UpdateActiveCount();
+        await UpdateMediaState(translationRequest);
+        await _progressService.Emit(translationRequest, 0);
+        if (_translationCheckpointService != null)
         {
-            translationRequest.CompletedAt = DateTime.UtcNow;
-            translationRequest.Status = TranslationStatus.Cancelled;
-            translationRequest.IsActive = null;
-            translationRequest.PausedAt = null;
-            translationRequest.PauseReason = null;
-            translationRequest.PausedProvider = null;
-            await _dbContext.SaveChangesAsync();
-            await ClearMediaHash(translationRequest);
-            await UpdateActiveCount();
-            await UpdateMediaState(translationRequest);
-            await _progressService.Emit(translationRequest, 0);
-            if (_translationCheckpointService != null)
-            {
-                await _translationCheckpointService.DeleteAsync(translationRequest.Id, CancellationToken.None);
-            }
+            await _translationCheckpointService.DeleteAsync(translationRequest.Id, CancellationToken.None);
         }
 
         return $"Translation request with id {cancelRequest.Id} has been cancelled";
@@ -525,9 +628,19 @@ public class TranslationRequestService : ITranslationRequestService
         {
             return null;
         }
-        
-        _dbContext.TranslationRequests.Remove(translationRequest);
-        await _dbContext.SaveChangesAsync();
+
+        var cancellationToken = GetCapturedAttemptToken(translationRequest.Id, translationRequest.JobId);
+        if (!await TryDeleteTranslationRequestAsync(translationRequest))
+        {
+            return $"Translation request with id {cancelRequest.Id} was not removed because its state changed";
+        }
+
+        CancelCapturedAttempt(translationRequest.Id, cancellationToken);
+        if (_asyncTranslationJobs.ContainsKey(translationRequest.Id))
+        {
+            await _asyncTranslationJobs[translationRequest.Id].CancelAsync();
+        }
+
         if (_translationCheckpointService != null)
         {
             await _translationCheckpointService.DeleteAsync(translationRequest.Id, CancellationToken.None);
@@ -560,11 +673,25 @@ public class TranslationRequestService : ITranslationRequestService
 
         var now = DateTime.UtcNow;
         var failedQuery = _dbContext.TranslationRequests
-            .Where(tr => tr.Status == TranslationStatus.Failed);
+            .Where(tr => tr.Status == TranslationStatus.Failed ||
+                         tr.Status == TranslationStatus.Interrupted);
 
         if (!ignoreBackoff)
         {
-            failedQuery = failedQuery.Where(tr => tr.NextRetryAt == null || tr.NextRetryAt <= now);
+            // The scheduled retry is automation, and automation leaves excluded media alone.
+            failedQuery = failedQuery
+                .Where(tr => tr.NextRetryAt == null || tr.NextRetryAt <= now)
+                .Where(tr => tr.WorkloadKind != TranslationWorkloadKind.Library ||
+                             (!_dbContext.Movies.Any(movie =>
+                                  tr.MediaType == MediaType.Movie &&
+                                  movie.Id == tr.MediaId &&
+                                  movie.ExcludeFromTranslation) &&
+                              !_dbContext.Episodes.Any(episode =>
+                                  tr.MediaType == MediaType.Episode &&
+                                  episode.Id == tr.MediaId &&
+                                  (episode.ExcludeFromTranslation ||
+                                   episode.Season.ExcludeFromTranslation ||
+                                   episode.Season.Show.ExcludeFromTranslation))));
         }
 
         var totalFailed = await failedQuery.CountAsync();
@@ -576,7 +703,8 @@ public class TranslationRequestService : ITranslationRequestService
                 Retried = 0,
                 BlockedByActiveRequest = 0,
                 RemainingFailed = await _dbContext.TranslationRequests.CountAsync(
-                    tr => tr.Status == TranslationStatus.Failed),
+                    tr => tr.Status == TranslationStatus.Failed ||
+                          tr.Status == TranslationStatus.Interrupted),
                 Message = ignoreBackoff
                     ? "No failed translation requests were found."
                     : "No failed translation requests were eligible for retry."
@@ -607,7 +735,7 @@ public class TranslationRequestService : ITranslationRequestService
             foreach (var failedRequest in failedBatch)
             {
                 lastProcessedId = failedRequest.Id;
-                NormalizeWorkloadIdentity(failedRequest);
+                var expectedStatus = failedRequest.Status;
                 var duplicateKey = BuildRetryDuplicateKey(failedRequest);
                 if (string.IsNullOrWhiteSpace(duplicateKey))
                 {
@@ -634,15 +762,32 @@ public class TranslationRequestService : ITranslationRequestService
                     continue;
                 }
 
-                await PopulateOutputMetadataAsync(failedRequest);
+                if (BeforeFailedRequestRetryAsync != null)
+                {
+                    await BeforeFailedRequestRetryAsync(failedRequest.Id);
+                }
 
-                failedRequest.Status = TranslationStatus.Pending;
-                failedRequest.IsActive = true;
-                PopulateSourceDedupeKey(failedRequest);
-                failedRequest.IsPriority = true;
-                failedRequest.JobId = null;
-                failedRequest.CompletedAt = null;
-                failedRequest.NextRetryAt = null;
+                NormalizeWorkloadIdentity(failedRequest);
+                await PopulateOutputMetadataAsync(failedRequest);
+                PopulateMissingSourceDedupeKey(failedRequest);
+
+                var retryOutcome = await TryRetryFailedRequestAsync(failedRequest, expectedStatus);
+                if (retryOutcome == RetryAttemptOutcome.BlockedByActiveRequest)
+                {
+                    blockedByActiveRequest++;
+                    activeDuplicateKeys.Add(duplicateKey);
+                    continue;
+                }
+
+                if (retryOutcome == RetryAttemptOutcome.StateChanged)
+                {
+                    if (IsActiveStatus(failedRequest.Status))
+                    {
+                        activeDuplicateKeys.Add(duplicateKey);
+                    }
+
+                    continue;
+                }
 
                 retriedBatch.Add(failedRequest);
                 activeDuplicateKeys.Add(duplicateKey);
@@ -653,7 +798,6 @@ public class TranslationRequestService : ITranslationRequestService
                 continue;
             }
 
-            await _dbContext.SaveChangesAsync();
             retriedCount += retriedBatch.Count;
             foreach (var retriedRequest in retriedBatch)
             {
@@ -668,7 +812,8 @@ public class TranslationRequestService : ITranslationRequestService
         }
 
         var remainingFailed = await _dbContext.TranslationRequests.CountAsync(
-            tr => tr.Status == TranslationStatus.Failed);
+            tr => tr.Status == TranslationStatus.Failed ||
+                  tr.Status == TranslationStatus.Interrupted);
 
         var response = new RetryFailedRequestsResponse
         {
@@ -692,12 +837,109 @@ public class TranslationRequestService : ITranslationRequestService
         return response;
     }
 
+    private async Task<RetryAttemptOutcome> TryRetryFailedRequestAsync(
+        TranslationRequest request,
+        TranslationStatus expectedStatus)
+    {
+        if (expectedStatus != TranslationStatus.Failed &&
+            expectedStatus != TranslationStatus.Interrupted)
+        {
+            return RetryAttemptOutcome.StateChanged;
+        }
+
+        var now = DateTime.UtcNow;
+        var workloadKind = request.WorkloadKind;
+        var workloadItemKey = request.WorkloadItemKey;
+        var sourceSubtitleFormat = request.SourceSubtitleFormat;
+        var subtitleOutputMode = request.SubtitleOutputMode;
+        var requiredOutputFormats = request.RequiredOutputFormats;
+        var sourceDedupeKey = request.SourceDedupeKey;
+        int rowsUpdated;
+
+        try
+        {
+            rowsUpdated = await _dbContext.TranslationRequests
+                .Where(item => item.Id == request.Id && item.Status == expectedStatus)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(item => item.WorkloadKind, workloadKind)
+                    .SetProperty(item => item.WorkloadItemKey, workloadItemKey)
+                    .SetProperty(item => item.SourceSubtitleFormat, sourceSubtitleFormat)
+                    .SetProperty(item => item.SubtitleOutputMode, subtitleOutputMode)
+                    .SetProperty(item => item.RequiredOutputFormats, requiredOutputFormats)
+                    .SetProperty(item => item.Status, TranslationStatus.Pending)
+                    .SetProperty(item => item.IsActive, (bool?)true)
+                    .SetProperty(item => item.SourceDedupeKey, sourceDedupeKey)
+                    .SetProperty(item => item.IsPriority, true)
+                    .SetProperty(item => item.JobId, (string?)null)
+                    .SetProperty(item => item.CompletedAt, (DateTime?)null)
+                    .SetProperty(item => item.NextRetryAt, (DateTime?)null)
+                    .SetProperty(item => item.UpdatedAt, now));
+        }
+        catch (Exception ex) when (IsActiveDedupeUniqueViolation(ex))
+        {
+            await _dbContext.Entry(request).ReloadAsync();
+            return RetryAttemptOutcome.BlockedByActiveRequest;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException)
+        {
+            await _dbContext.Entry(request).ReloadAsync();
+            if (request.Status != expectedStatus)
+            {
+                return RetryAttemptOutcome.StateChanged;
+            }
+
+            request.WorkloadKind = workloadKind;
+            request.WorkloadItemKey = workloadItemKey;
+            request.SourceSubtitleFormat = sourceSubtitleFormat;
+            request.SubtitleOutputMode = subtitleOutputMode;
+            request.RequiredOutputFormats = requiredOutputFormats;
+            request.Status = TranslationStatus.Pending;
+            request.IsActive = true;
+            request.SourceDedupeKey = sourceDedupeKey;
+            request.IsPriority = true;
+            request.JobId = null;
+            request.CompletedAt = null;
+            request.NextRetryAt = null;
+            request.UpdatedAt = now;
+            try
+            {
+                await _dbContext.SaveChangesAsync();
+            }
+            catch (Exception saveException) when (IsActiveDedupeUniqueViolation(saveException))
+            {
+                await _dbContext.Entry(request).ReloadAsync();
+                return RetryAttemptOutcome.BlockedByActiveRequest;
+            }
+
+            return RetryAttemptOutcome.Retried;
+        }
+
+        if (rowsUpdated == 0)
+        {
+            await _dbContext.Entry(request).ReloadAsync();
+            return RetryAttemptOutcome.StateChanged;
+        }
+
+        await _dbContext.Entry(request).ReloadAsync();
+        return RetryAttemptOutcome.Retried;
+    }
+
     private async Task<TranslationRequest?> ResolvePermanentlyFailedRequestAsync(TranslationRequest failedRequest)
     {
         try
         {
-            _dbContext.TranslationRequests.Remove(failedRequest);
-            await _dbContext.SaveChangesAsync();
+            if (!await TryDeleteFailedRequestAsync(
+                    failedRequest.Id,
+                    failedRequest.Status,
+                    failedRequest.JobId))
+            {
+                return null;
+            }
+
+            if (_translationCheckpointService != null)
+            {
+                await _translationCheckpointService.DeleteAsync(failedRequest.Id, CancellationToken.None);
+            }
 
             await UpdateMediaState(failedRequest);
 
@@ -720,10 +962,13 @@ public class TranslationRequestService : ITranslationRequestService
     public async Task<int> RemoveAllFailedRequests()
     {
         var failedRequests = await _dbContext.TranslationRequests
-            .Where(tr => tr.Status == TranslationStatus.Failed)
+            .Where(tr => tr.Status == TranslationStatus.Failed ||
+                         tr.Status == TranslationStatus.Interrupted)
             .Select(tr => new
             {
                 tr.Id,
+                tr.Status,
+                tr.JobId,
                 tr.WorkloadKind,
                 tr.MediaId,
                 tr.MediaType,
@@ -740,28 +985,34 @@ public class TranslationRequestService : ITranslationRequestService
 
         foreach (var batch in failedRequests.Chunk(batchSize))
         {
-            var ids = batch.Select(r => r.Id).ToList();
-            var toDelete = await _dbContext.TranslationRequests
-                .Where(tr => ids.Contains(tr.Id))
-                .ToListAsync();
-
-            _dbContext.TranslationRequests.RemoveRange(toDelete);
-            await _dbContext.SaveChangesAsync();
-            if (_translationCheckpointService != null)
+            foreach (var failedRequest in batch)
             {
-                foreach (var requestId in ids)
+                if (BeforeFailedRequestDeletionAsync != null)
                 {
-                    await _translationCheckpointService.DeleteAsync(requestId, CancellationToken.None);
+                    await BeforeFailedRequestDeletionAsync(failedRequest.Id);
+                }
+
+                if (!await TryDeleteFailedRequestAsync(
+                        failedRequest.Id,
+                        failedRequest.Status,
+                        failedRequest.JobId))
+                {
+                    continue;
+                }
+
+                totalRemoved++;
+                workloadsToUpdate.Add((
+                    failedRequest.WorkloadKind,
+                    failedRequest.MediaId,
+                    failedRequest.MediaType,
+                    failedRequest.CustomMediaItemId,
+                    failedRequest.UploadBatchFileId));
+
+                if (_translationCheckpointService != null)
+                {
+                    await _translationCheckpointService.DeleteAsync(failedRequest.Id, CancellationToken.None);
                 }
             }
-
-            totalRemoved += toDelete.Count;
-            workloadsToUpdate.AddRange(batch.Select(r => (
-                r.WorkloadKind,
-                r.MediaId,
-                r.MediaType,
-                r.CustomMediaItemId,
-                r.UploadBatchFileId)));
 
             await Task.Delay(50);
         }
@@ -790,6 +1041,90 @@ public class TranslationRequestService : ITranslationRequestService
         return totalRemoved;
     }
 
+    private async Task<bool> TryDeleteTranslationRequestAsync(TranslationRequest request)
+    {
+        var expectedStatus = request.Status;
+        var expectedJobId = request.JobId;
+
+        try
+        {
+            var rowsDeleted = await _dbContext.TranslationRequests
+                .Where(item => item.Id == request.Id &&
+                               item.Status == expectedStatus &&
+                               item.JobId == expectedJobId)
+                .ExecuteDeleteAsync();
+
+            if (rowsDeleted == 0)
+            {
+                return false;
+            }
+
+            _dbContext.Entry(request).State = EntityState.Detached;
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException)
+        {
+            await _dbContext.Entry(request).ReloadAsync();
+            if (request.Status != expectedStatus ||
+                !string.Equals(request.JobId, expectedJobId, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            _dbContext.TranslationRequests.Remove(request);
+            await _dbContext.SaveChangesAsync();
+            return true;
+        }
+    }
+
+    private async Task<bool> TryDeleteFailedRequestAsync(
+        int requestId,
+        TranslationStatus expectedStatus,
+        string? expectedJobId)
+    {
+        try
+        {
+            var rowsDeleted = await _dbContext.TranslationRequests
+                .Where(request => request.Id == requestId &&
+                                  request.Status == expectedStatus &&
+                                  request.JobId == expectedJobId &&
+                                  (request.Status == TranslationStatus.Failed ||
+                                   request.Status == TranslationStatus.Interrupted))
+                .ExecuteDeleteAsync();
+
+            return rowsDeleted > 0;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException)
+        {
+            var trackedRequest = _dbContext.TranslationRequests.Local
+                .FirstOrDefault(item => item.Id == requestId);
+            TranslationRequest? request = trackedRequest;
+            if (request != null)
+            {
+                await _dbContext.Entry(request).ReloadAsync();
+            }
+            else
+            {
+                request = await _dbContext.TranslationRequests
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(item => item.Id == requestId);
+            }
+
+            if (request == null ||
+                request.Status != expectedStatus ||
+                !string.Equals(request.JobId, expectedJobId, StringComparison.Ordinal) ||
+                (request.Status != TranslationStatus.Failed &&
+                 request.Status != TranslationStatus.Interrupted))
+            {
+                return false;
+            }
+
+            _dbContext.TranslationRequests.Remove(request);
+            await _dbContext.SaveChangesAsync();
+            return true;
+        }
+    }
+
     /// <inheritdoc />
     public async Task<RetryTranslationRequestResponse?> RetryTranslationRequest(TranslationRequest retryRequest)
     {
@@ -800,6 +1135,7 @@ public class TranslationRequestService : ITranslationRequestService
             return null;
         }
 
+        var expectedStatus = translationRequest.Status;
         var duplicateKey = BuildRetryDuplicateKey(translationRequest);
         if (!string.IsNullOrWhiteSpace(duplicateKey))
         {
@@ -816,19 +1152,37 @@ public class TranslationRequestService : ITranslationRequestService
             }
         }
 
+        if (BeforeFailedRequestRetryAsync != null)
+        {
+            await BeforeFailedRequestRetryAsync(translationRequest.Id);
+        }
+
         NormalizeWorkloadIdentity(translationRequest);
         await PopulateOutputMetadataAsync(translationRequest);
+        PopulateMissingSourceDedupeKey(translationRequest);
 
-        translationRequest.Status = TranslationStatus.Pending;
-        translationRequest.IsActive = true;
-        PopulateSourceDedupeKey(translationRequest);
-        translationRequest.IsPriority = true;
-        translationRequest.JobId = null;
-        translationRequest.CompletedAt = null;
-        // Keep RetryCount and FailedAt for history, but clear NextRetryAt
-        translationRequest.NextRetryAt = null;
-        
-        await _dbContext.SaveChangesAsync();
+        var retryOutcome = await TryRetryFailedRequestAsync(translationRequest, expectedStatus);
+        if (retryOutcome == RetryAttemptOutcome.BlockedByActiveRequest)
+        {
+            return new RetryTranslationRequestResponse
+            {
+                RequestId = retryRequest.Id,
+                Retried = false,
+                BlockedByActiveRequest = true,
+                Message = $"Translation request for {translationRequest.Title} is already active or pending."
+            };
+        }
+
+        if (retryOutcome == RetryAttemptOutcome.StateChanged)
+        {
+            return new RetryTranslationRequestResponse
+            {
+                RequestId = retryRequest.Id,
+                Retried = false,
+                BlockedByActiveRequest = false,
+                Message = $"Translation request with id {retryRequest.Id} was not restarted because its state changed to {translationRequest.Status}."
+            };
+        }
 
         _workerService.Signal();
         await UpdateMediaState(translationRequest);
@@ -1015,7 +1369,6 @@ public class TranslationRequestService : ITranslationRequestService
         existing.SubtitleOutputMode = source.SubtitleOutputMode;
         existing.RequiredOutputFormats = source.RequiredOutputFormats;
         existing.GeneratedOutputFormats = null;
-        existing.GeneratedSubtitlePaths = null;
         existing.MediaType = source.MediaType;
         existing.Status = TranslationStatus.Pending;
         existing.IsActive = true;
@@ -1064,31 +1417,88 @@ public class TranslationRequestService : ITranslationRequestService
             throw new NotFoundException($"TranslationRequest with ID {translationRequest.Id} not found.");
         }
 
-        if (jobId != null)
+        if (status == TranslationStatus.InProgress)
         {
-            request.JobId = jobId;
+            var query = _dbContext.TranslationRequests
+                .Where(item => item.Id == request.Id &&
+                               (item.Status == TranslationStatus.Pending ||
+                                item.Status == TranslationStatus.InProgress));
+            var now = DateTime.UtcNow;
+            int rowsUpdated;
+            try
+            {
+                if (jobId != null)
+                {
+                    rowsUpdated = await query.ExecuteUpdateAsync(setters => setters
+                        .SetProperty(item => item.Status, TranslationStatus.InProgress)
+                        .SetProperty(item => item.IsActive, (bool?)true)
+                        .SetProperty(item => item.JobId, jobId)
+                        .SetProperty(item => item.UpdatedAt, now));
+                }
+                else
+                {
+                    rowsUpdated = await query.ExecuteUpdateAsync(setters => setters
+                        .SetProperty(item => item.Status, TranslationStatus.InProgress)
+                        .SetProperty(item => item.IsActive, (bool?)true)
+                        .SetProperty(item => item.UpdatedAt, now));
+                }
+            }
+            catch (InvalidOperationException ex) when (ex.Message.Contains(
+                "not supported by the current database provider",
+                StringComparison.OrdinalIgnoreCase))
+            {
+                await _dbContext.Entry(request).ReloadAsync();
+                if (request.Status != TranslationStatus.Pending &&
+                    request.Status != TranslationStatus.InProgress)
+                {
+                    throw new TaskCanceledException(
+                        $"Request {request.Id} is already in state {request.Status}, aborting update to {status}",
+                        ex);
+                }
+
+                request.Status = TranslationStatus.InProgress;
+                request.IsActive = true;
+                request.UpdatedAt = now;
+                if (jobId != null)
+                {
+                    request.JobId = jobId;
+                }
+
+                await _dbContext.SaveChangesAsync();
+                rowsUpdated = 1;
+            }
+
+            if (rowsUpdated == 0)
+            {
+                await _dbContext.Entry(request).ReloadAsync();
+                throw new TaskCanceledException(
+                    $"Request {request.Id} is already in state {request.Status}, aborting update to {status}");
+            }
+
+            await _dbContext.Entry(request).ReloadAsync();
+            await UpdateActiveCount();
+            return request;
         }
 
-        // Check if the request is already in a terminal state
-        // This prevents "ghost" jobs from previous runs or duplicates from
-        // overwriting a Cancelled/Completed status back to InProgress
-        if (status == TranslationStatus.InProgress && 
-            (request.Status == TranslationStatus.Cancelled || 
-             request.Status == TranslationStatus.Completed ||
-             request.Status == TranslationStatus.Failed ||
-             request.Status == TranslationStatus.Paused))
+        if (status == TranslationStatus.Failed)
         {
-            // Throwing TaskCanceledException will cause the job to abort gracefully (mostly)
-            // or at least stop processing
-            throw new TaskCanceledException($"Request {request.Id} is already in state {request.Status}, aborting update to {status}");
+            var rowsUpdated = await _dbContext.TranslationRequests
+                .Where(item => item.Id == request.Id && item.Status == TranslationStatus.InProgress)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(item => item.Status, TranslationStatus.Failed)
+                    .SetProperty(item => item.IsActive, (bool?)null)
+                    .SetProperty(item => item.RetryCount, translationRequest.RetryCount)
+                    .SetProperty(item => item.FailedAt, translationRequest.FailedAt)
+                    .SetProperty(item => item.NextRetryAt, translationRequest.NextRetryAt)
+                    .SetProperty(item => item.CompletedAt, (DateTime?)null)
+                    .SetProperty(item => item.UpdatedAt, DateTime.UtcNow));
+
+            await _dbContext.Entry(request).ReloadAsync();
+            await UpdateActiveCount();
+            return request;
         }
 
-        request.Status = status;
-        request.IsActive = IsActiveStatus(status) ? true : null;
-        await _dbContext.SaveChangesAsync();
-        await UpdateActiveCount();
-
-        return request;
+        throw new InvalidOperationException($"Unsupported translation request state transition to {status}.");
     }
     
     /// <inheritdoc />
@@ -1127,20 +1537,16 @@ public class TranslationRequestService : ITranslationRequestService
                 continue;
             }
 
-            // For Pending jobs, trigger cooperative cancellation and reset
-            _cancellationService.CancelJob(request.Id);
-            
-            // Mark as Pending to be picked up by worker
-            request.Status = TranslationStatus.Pending;
-            request.PausedAt = null;
-            request.PauseReason = null;
-            request.PausedProvider = null;
-            request.NextRetryAt = null;
-            reenqueued++;
+            if (await TryReenqueueQueuedRequestAsync(request))
+            {
+                reenqueued++;
+            }
+            else if (await GetCurrentTranslationStatusAsync(request.Id) == TranslationStatus.InProgress)
+            {
+                skippedProcessing++;
+            }
         }
 
-        await _dbContext.SaveChangesAsync();
-        
         // Signal worker service that work is available
         _workerService.Signal();
 
@@ -1150,6 +1556,117 @@ public class TranslationRequestService : ITranslationRequestService
             skippedProcessing);
 
         return (reenqueued, skippedProcessing);
+    }
+
+    private async Task<bool> TryReenqueueQueuedRequestAsync(TranslationRequest request)
+    {
+        var expectedStatus = request.Status;
+        if (expectedStatus != TranslationStatus.Pending &&
+            expectedStatus != TranslationStatus.Paused)
+        {
+            return false;
+        }
+
+        var expectedJobId = request.JobId;
+        var cancellationToken = GetCapturedAttemptToken(request.Id, expectedJobId);
+        var maintenanceOwner = $"maintenance:{Guid.NewGuid():N}";
+        var rowsUpdated = 0;
+        try
+        {
+            rowsUpdated = await _dbContext.TranslationRequests
+                .Where(item => item.Id == request.Id &&
+                               item.Status == expectedStatus &&
+                               item.JobId == expectedJobId)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(item => item.Status, TranslationStatus.InProgress)
+                    .SetProperty(item => item.IsActive, (bool?)true)
+                    .SetProperty(item => item.JobId, maintenanceOwner)
+                    .SetProperty(item => item.StartedAt, (DateTime?)null)
+                    .SetProperty(item => item.PausedAt, (DateTime?)null)
+                    .SetProperty(item => item.PauseReason, (string?)null)
+                    .SetProperty(item => item.PausedProvider, (string?)null)
+                    .SetProperty(item => item.NextRetryAt, (DateTime?)null));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException)
+        {
+            await _dbContext.Entry(request).ReloadAsync();
+            if (request.Status != expectedStatus ||
+                !string.Equals(request.JobId, expectedJobId, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            request.Status = TranslationStatus.InProgress;
+            request.IsActive = true;
+            request.JobId = maintenanceOwner;
+            request.StartedAt = null;
+            request.PausedAt = null;
+            request.PauseReason = null;
+            request.PausedProvider = null;
+            request.NextRetryAt = null;
+            await _dbContext.SaveChangesAsync();
+            rowsUpdated = 1;
+        }
+
+        if (rowsUpdated == 0)
+        {
+            return false;
+        }
+
+        await _dbContext.Entry(request).ReloadAsync();
+
+        // The request is parked under a private maintenance owner before cancellation.
+        // This prevents a replacement worker from claiming it during this handoff.
+        CancelCapturedAttempt(request.Id, cancellationToken);
+
+        var now = DateTime.UtcNow;
+        try
+        {
+            rowsUpdated = await _dbContext.TranslationRequests
+                .Where(item => item.Id == request.Id &&
+                               item.Status == TranslationStatus.InProgress &&
+                               item.JobId == maintenanceOwner)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(item => item.Status, TranslationStatus.Pending)
+                    .SetProperty(item => item.IsActive, (bool?)true)
+                    .SetProperty(item => item.JobId, (string?)null)
+                    .SetProperty(item => item.StartedAt, (DateTime?)null)
+                    .SetProperty(item => item.PausedAt, (DateTime?)null)
+                    .SetProperty(item => item.PauseReason, (string?)null)
+                    .SetProperty(item => item.PausedProvider, (string?)null)
+                    .SetProperty(item => item.NextRetryAt, (DateTime?)null)
+                    .SetProperty(item => item.UpdatedAt, now));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException)
+        {
+            await _dbContext.Entry(request).ReloadAsync();
+            if (request.Status != TranslationStatus.InProgress ||
+                !string.Equals(request.JobId, maintenanceOwner, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            request.Status = TranslationStatus.Pending;
+            request.IsActive = true;
+            request.JobId = null;
+            request.StartedAt = null;
+            request.PausedAt = null;
+            request.PauseReason = null;
+            request.PausedProvider = null;
+            request.NextRetryAt = null;
+            request.UpdatedAt = now;
+            await _dbContext.SaveChangesAsync();
+            return true;
+        }
+
+        if (rowsUpdated == 0)
+        {
+            await _dbContext.Entry(request).ReloadAsync();
+            return false;
+        }
+
+        await _dbContext.Entry(request).ReloadAsync();
+        return true;
     }
 
     /// <inheritdoc />
@@ -1243,21 +1760,35 @@ public class TranslationRequestService : ITranslationRequestService
                     continue;
                 }
 
-                // Cancel the job if it's running (cooperative cancellation)
-                _cancellationService.CancelJob(duplicate.Id);
-
                 duplicatesToRemove.Add(duplicate);
             }
         }
 
+        var removedDuplicates = 0;
         if (duplicatesToRemove.Count > 0)
         {
-            var duplicateIds = duplicatesToRemove.Select(request => request.Id).ToList();
-            _dbContext.TranslationRequests.RemoveRange(duplicatesToRemove);
-            await _dbContext.SaveChangesAsync();
+            var removedDuplicateIds = new List<int>();
+            foreach (var duplicate in duplicatesToRemove)
+            {
+                var cancellationToken = GetCapturedAttemptToken(duplicate.Id, duplicate.JobId);
+
+                if (await TryDeleteQueuedRequestAsync(duplicate, statuses))
+                {
+                    CancelCapturedAttempt(duplicate.Id, cancellationToken);
+                    removedDuplicates++;
+                    removedDuplicateIds.Add(duplicate.Id);
+                    continue;
+                }
+
+                if (await GetCurrentTranslationStatusAsync(duplicate.Id) == TranslationStatus.InProgress)
+                {
+                    skippedProcessing++;
+                }
+            }
+
             if (_translationCheckpointService != null)
             {
-                foreach (var requestId in duplicateIds)
+                foreach (var requestId in removedDuplicateIds)
                 {
                     await _translationCheckpointService.DeleteAsync(requestId, CancellationToken.None);
                 }
@@ -1265,14 +1796,60 @@ public class TranslationRequestService : ITranslationRequestService
             await UpdateActiveCount();
         }
 
-        var removedDuplicates = duplicatesToRemove.Count;
-
         _logger.LogInformation(
             "Removed {RemovedCount} duplicate translation request(s). Skipped {SkippedCount} processing duplicate(s).",
             removedDuplicates,
             skippedProcessing);
 
         return (removedDuplicates, skippedProcessing);
+    }
+
+    private async Task<bool> TryDeleteQueuedRequestAsync(
+        TranslationRequest request,
+        TranslationStatus[] allowedStatuses)
+    {
+        var expectedStatus = request.Status;
+        var expectedJobId = request.JobId;
+        try
+        {
+            var rowsDeleted = await _dbContext.TranslationRequests
+                .Where(item => item.Id == request.Id &&
+                               item.Status == expectedStatus &&
+                               item.JobId == expectedJobId &&
+                               allowedStatuses.Contains(item.Status))
+                .ExecuteDeleteAsync();
+
+            if (rowsDeleted == 0)
+            {
+                return false;
+            }
+
+            _dbContext.Entry(request).State = EntityState.Detached;
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException)
+        {
+            await _dbContext.Entry(request).ReloadAsync();
+            if (request.Status != expectedStatus ||
+                !string.Equals(request.JobId, expectedJobId, StringComparison.Ordinal) ||
+                !allowedStatuses.Contains(request.Status))
+            {
+                return false;
+            }
+
+            _dbContext.TranslationRequests.Remove(request);
+            await _dbContext.SaveChangesAsync();
+            return true;
+        }
+    }
+
+    private Task<TranslationStatus?> GetCurrentTranslationStatusAsync(int requestId)
+    {
+        return _dbContext.TranslationRequests
+            .AsNoTracking()
+            .Where(request => request.Id == requestId)
+            .Select(request => (TranslationStatus?)request.Status)
+            .FirstOrDefaultAsync();
     }
 
     /// <inheritdoc />
@@ -1286,44 +1863,91 @@ public class TranslationRequestService : ITranslationRequestService
             .Where(tr => statuses.Contains(tr.Status))
             .ToListAsync();
 
-        var cancelled = 0;
+        var cancelledRequests = new List<TranslationRequest>();
         var skippedProcessing = 0;
 
         foreach (var request in requests)
         {
-            // Check if job is currently processing (InProgress status)
+            var expectedStatus = request.Status;
+            var expectedJobId = request.JobId;
+            var cancellationToken = GetCapturedAttemptToken(request.Id, expectedJobId);
             var isProcessing = request.Status == TranslationStatus.InProgress;
-            
-            // Trigger cooperative cancellation for running jobs
-            _cancellationService.CancelJob(request.Id);
 
+            var now = DateTime.UtcNow;
+            var rowsUpdated = 0;
+            try
+            {
+                rowsUpdated = await _dbContext.TranslationRequests
+                    .Where(item => item.Id == request.Id &&
+                                   item.Status == expectedStatus &&
+                                   item.JobId == expectedJobId &&
+                                   statuses.Contains(item.Status))
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(item => item.Status, TranslationStatus.Cancelled)
+                        .SetProperty(item => item.IsActive, (bool?)null)
+                        .SetProperty(item => item.JobId, (string?)null)
+                        .SetProperty(item => item.StartedAt, (DateTime?)null)
+                        .SetProperty(item => item.CompletedAt, now)
+                        .SetProperty(item => item.PausedAt, (DateTime?)null)
+                        .SetProperty(item => item.PauseReason, (string?)null)
+                        .SetProperty(item => item.PausedProvider, (string?)null)
+                        .SetProperty(item => item.NextRetryAt, (DateTime?)null)
+                        .SetProperty(item => item.UpdatedAt, now));
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException)
+            {
+                await _dbContext.Entry(request).ReloadAsync();
+                if (request.Status == expectedStatus &&
+                    string.Equals(request.JobId, expectedJobId, StringComparison.Ordinal) &&
+                    statuses.Contains(request.Status))
+                {
+                    request.Status = TranslationStatus.Cancelled;
+                    request.IsActive = null;
+                    request.JobId = null;
+                    request.StartedAt = null;
+                    request.CompletedAt = now;
+                    request.PausedAt = null;
+                    request.PauseReason = null;
+                    request.PausedProvider = null;
+                    request.NextRetryAt = null;
+                    request.UpdatedAt = now;
+                    await _dbContext.SaveChangesAsync();
+                    rowsUpdated = 1;
+                }
+            }
+
+            if (rowsUpdated == 0)
+            {
+                if (await GetCurrentTranslationStatusAsync(request.Id) == TranslationStatus.InProgress)
+                {
+                    skippedProcessing++;
+                }
+
+                continue;
+            }
+
+            // The terminal CAS makes the request non-claimable before cancellation is signaled.
+            CancelCapturedAttempt(request.Id, cancellationToken);
+
+            request.Status = TranslationStatus.Cancelled;
+            request.IsActive = null;
+            request.JobId = null;
+            request.StartedAt = null;
+            request.CompletedAt = now;
+            cancelledRequests.Add(request);
             if (isProcessing)
             {
                 skippedProcessing++;
             }
-            cancelled++;
         }
 
-        // Bulk update Database Status
-        // This is much faster than saving each entity individually
-        if (requests.Count > 0)
+        var cancelled = cancelledRequests.Count;
+        if (cancelledRequests.Count > 0)
         {
-            var requestIds = requests.Select(r => r.Id).ToList();
-            var now = DateTime.UtcNow;
-            
-            await _dbContext.TranslationRequests
-                .Where(r => requestIds.Contains(r.Id))
-                .ExecuteUpdateAsync(s => s
-                    .SetProperty(r => r.Status, TranslationStatus.Cancelled)
-                    .SetProperty(r => r.IsActive, (bool?)null) // Use explicit cast for ExecuteUpdate
-                    .SetProperty(r => r.CompletedAt, now)
-                    .SetProperty(r => r.PausedAt, (DateTime?)null)
-                    .SetProperty(r => r.PauseReason, (string?)null)
-                    .SetProperty(r => r.PausedProvider, (string?)null)
-                    .SetProperty(r => r.NextRetryAt, (DateTime?)null));
-            
+            var requestIds = cancelledRequests.Select(r => r.Id).ToList();
+
             // Bulk clear media hashes
-            var movieIds = requests
+            var movieIds = cancelledRequests
                 .Where(r => r.WorkloadKind == TranslationWorkloadKind.Library && r.MediaType == MediaType.Movie && r.MediaId.HasValue)
                 .Select(r => (int)r.MediaId!)
                 .Distinct()
@@ -1336,7 +1960,7 @@ public class TranslationRequestService : ITranslationRequestService
                     .ExecuteUpdateAsync(s => s.SetProperty(m => m.MediaHash, string.Empty));
             }
             
-            var episodeIds = requests
+            var episodeIds = cancelledRequests
                 .Where(r => r.WorkloadKind == TranslationWorkloadKind.Library && r.MediaType == MediaType.Episode && r.MediaId.HasValue)
                 .Select(r => (int)r.MediaId!)
                 .Distinct()
@@ -1349,7 +1973,7 @@ public class TranslationRequestService : ITranslationRequestService
                     .ExecuteUpdateAsync(s => s.SetProperty(e => e.MediaHash, string.Empty));
             }
 
-            var customItemIds = requests
+            var customItemIds = cancelledRequests
                 .Where(r => r.WorkloadKind == TranslationWorkloadKind.CustomSource && r.CustomMediaItemId.HasValue)
                 .Select(r => r.CustomMediaItemId!.Value)
                 .Distinct()
@@ -1371,15 +1995,8 @@ public class TranslationRequestService : ITranslationRequestService
                 }
             }
 
-            // Update in-memory objects to reflect the new state
-            foreach (var req in requests)
-            {
-                req.Status = TranslationStatus.Cancelled;
-                req.CompletedAt = now;
-            }
-
             // Emit throttled progress signals
-            await _progressService.EmitBatch(requests, 0);
+            await _progressService.EmitBatch(cancelledRequests, 0);
         }
 
         _logger.LogInformation(
@@ -1702,6 +2319,48 @@ public class TranslationRequestService : ITranslationRequestService
         }
     }
 
+    private async Task PopulateLatestFailureMessagesAsync(List<TranslationRequest> requests)
+    {
+        var failureRequestIds = requests
+            .Where(request => request.Status == TranslationStatus.Failed ||
+                              request.Status == TranslationStatus.Interrupted)
+            .Select(request => request.Id)
+            .ToList();
+
+        if (failureRequestIds.Count == 0)
+        {
+            return;
+        }
+
+        var failureLogs = await _dbContext.TranslationRequestLogs
+            .AsNoTracking()
+            .Where(log => failureRequestIds.Contains(log.TranslationRequestId) &&
+                         (log.Level == "Error" || log.Level == "Warning"))
+            .OrderByDescending(log => log.CreatedAt)
+            .ThenByDescending(log => log.Id)
+            .Select(log => new
+            {
+                log.TranslationRequestId,
+                log.Message,
+                log.Details
+            })
+            .ToListAsync();
+
+        var latestLogsByRequestId = failureLogs
+            .GroupBy(log => log.TranslationRequestId)
+            .ToDictionary(group => group.Key, group => group.First());
+
+        foreach (var request in requests)
+        {
+            if (latestLogsByRequestId.TryGetValue(request.Id, out var latestLog))
+            {
+                request.LatestFailureMessage = string.IsNullOrWhiteSpace(latestLog.Details)
+                    ? latestLog.Message
+                    : latestLog.Details;
+            }
+        }
+    }
+
     /// <summary>
     /// Looks up the priority status of the media entity (Movie or Show).
     /// </summary>
@@ -2019,7 +2678,7 @@ public class TranslationRequestService : ITranslationRequestService
 
         var totalLines = translateAbleSubtitleContent.Lines.Count;
         var totalBatches = (int)Math.Ceiling((double)totalLines / maxBatchSize);
-        var processedBatches = 1;
+        var processedBatches = 0;
 
         foreach (var item in translateAbleSubtitleContent.Lines)
         {
@@ -2030,8 +2689,6 @@ public class TranslationRequestService : ITranslationRequestService
                     stripSubtitleFormatting, results, cancellationToken);
                 currentBatch.Clear();
 
-                // Report progress
-                // await _progressService.Emit(tra)
                 processedBatches++;
                 int progress = (int)Math.Round((double)processedBatches * 100 / totalBatches);
                 await _progressService.Emit(translationRequest, progress);
@@ -2225,6 +2882,43 @@ public class TranslationRequestService : ITranslationRequestService
     private static void PopulateSourceDedupeKey(TranslationRequest translationRequest)
     {
         translationRequest.SourceDedupeKey = BuildSourceDedupeKey(translationRequest);
+    }
+
+    private static void PopulateMissingSourceDedupeKey(TranslationRequest translationRequest)
+    {
+        if (string.IsNullOrWhiteSpace(translationRequest.SourceDedupeKey))
+        {
+            PopulateSourceDedupeKey(translationRequest);
+        }
+    }
+
+    private static bool IsActiveDedupeUniqueViolation(Exception exception)
+    {
+        for (Exception? current = exception; current != null; current = current.InnerException)
+        {
+            if (current is Npgsql.PostgresException postgresException &&
+                postgresException.SqlState == Npgsql.PostgresErrorCodes.UniqueViolation &&
+                string.Equals(
+                    postgresException.ConstraintName,
+                    ActiveRequestDedupeIndexName,
+                    StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            if (current is Microsoft.Data.Sqlite.SqliteException sqliteException &&
+                sqliteException.SqliteExtendedErrorCode == 2067 &&
+                sqliteException.Message.Contains(
+                    "UNIQUE constraint failed: translation_requests.workload_item_key, " +
+                    "translation_requests.source_language, translation_requests.target_language, " +
+                    "translation_requests.source_dedupe_key, translation_requests.is_active",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     internal static string BuildSourceDedupeKey(TranslationRequest translationRequest)

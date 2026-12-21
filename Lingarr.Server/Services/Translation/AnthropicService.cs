@@ -21,7 +21,6 @@ public class AnthropicService : BaseLanguageService, ITranslationService, IBatch
     private readonly string? _endpoint = "https://api.anthropic.com/v1";
     private readonly HttpClient _httpClient;
     private readonly IDashboardService? _dashboardService;
-    private readonly ITokenUsageService? _tokenUsageService;
     private readonly IProviderCircuitBreaker? _circuitBreaker;
     private const string ServiceName = "anthropic";
     private string? _model;
@@ -40,14 +39,12 @@ public class AnthropicService : BaseLanguageService, ITranslationService, IBatch
         HttpClient httpClient,
         ILogger<AnthropicService> logger,
         IDashboardService? dashboardService = null,
-        ITokenUsageService? tokenUsageService = null,
         ITranslationPromptAugmenter? translationPromptAugmenter = null,
         IProviderCircuitBreaker? circuitBreaker = null)
         : base(settings, logger, "/app/Statics/ai_languages.json", translationPromptAugmenter)
     {
         _httpClient = httpClient;
         _dashboardService = dashboardService;
-        _tokenUsageService = tokenUsageService;
         _circuitBreaker = circuitBreaker;
     }
 
@@ -111,7 +108,7 @@ public class AnthropicService : BaseLanguageService, ITranslationService, IBatch
                 settings[SettingKeys.Translation.Anthropic.Version]);
 
             _maxRetries = int.TryParse(settings[SettingKeys.Translation.MaxRetries], out var maxRetries) 
-                ? maxRetries 
+                ? Math.Max(1, maxRetries) 
                 : 5;
             var retryDelaySeconds = int.TryParse(settings[SettingKeys.Translation.RetryDelay], out var delaySeconds) 
                 ? delaySeconds 
@@ -141,11 +138,6 @@ public class AnthropicService : BaseLanguageService, ITranslationService, IBatch
         await InitializeAsync(sourceLanguage, targetLanguage);
 
         await EnsureProviderCircuitAllowedAsync(cancellationToken);
-
-        if (_tokenUsageService != null)
-        {
-            await _tokenUsageService.EnsureTokensAvailableAsync(ServiceName, cancellationToken);
-        }
 
         text = ApplyContextIfEnabled(text, contextLinesBefore, contextLinesAfter);
         using var retry = new CancellationTokenSource();
@@ -241,7 +233,7 @@ if (_dashboardService != null && jsonResponse.TryGetProperty("usage", out var us
                 }
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
                 
                 _logger.LogWarning(
                     "Anthropic rate limit hit. Retrying in {Delay}... (Attempt {Attempt}/{MaxRetries})",
@@ -259,7 +251,7 @@ if (_dashboardService != null && jsonResponse.TryGetProperty("usage", out var us
                 }
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
                 
                 _logger.LogWarning(
                     "Anthropic service unavailable ({StatusCode}). Retrying in {Delay}... (Attempt {Attempt}/{MaxRetries})",
@@ -279,7 +271,7 @@ if (_dashboardService != null && jsonResponse.TryGetProperty("usage", out var us
                 }
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
                 
                 _logger.LogWarning(ex, "Network error (Transient). Retrying in {Delay}... (Attempt {Attempt}/{MaxRetries})", 
                     delay, attempt, _maxRetries);
@@ -341,7 +333,7 @@ if (_dashboardService != null && jsonResponse.TryGetProperty("usage", out var us
                     delay, attempt, _maxRetries);
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
             }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.ServiceUnavailable || 
                 ex.StatusCode == HttpStatusCode.GatewayTimeout || ex.StatusCode == HttpStatusCode.BadGateway)
@@ -359,7 +351,7 @@ if (_dashboardService != null && jsonResponse.TryGetProperty("usage", out var us
                     ex.StatusCode, delay, attempt, _maxRetries);
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -378,7 +370,7 @@ if (_dashboardService != null && jsonResponse.TryGetProperty("usage", out var us
                     delay, attempt, _maxRetries);
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
             }
             catch (Exception ex)
             {

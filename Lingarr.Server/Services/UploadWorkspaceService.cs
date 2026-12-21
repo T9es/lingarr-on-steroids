@@ -129,11 +129,14 @@ public class UploadWorkspaceService : IUploadWorkspaceService, IUploadWorkspaceC
         batch.Name = request.Name.Trim();
         batch.TargetLanguage = NormalizeLanguage(request.TargetLanguage)
             ?? throw new InvalidOperationException("Target language is required.");
+        // Only a changed default is pushed down; renaming or retargeting keeps per-file choices.
+        var isRemuxDefaultChanged = batch.DefaultRemuxEnabled != request.DefaultRemuxEnabled;
         batch.DefaultRemuxEnabled = request.DefaultRemuxEnabled;
 
         foreach (var file in batch.Files)
         {
-            if (file.FileKind == UploadBatchFileKind.Media &&
+            if (isRemuxDefaultChanged &&
+                file.FileKind == UploadBatchFileKind.Media &&
                 file.Status is (UploadBatchFileStatus.Uploaded or
                     UploadBatchFileStatus.NeedsConfiguration or
                     UploadBatchFileStatus.Ready or
@@ -656,7 +659,10 @@ public class UploadWorkspaceService : IUploadWorkspaceService, IUploadWorkspaceC
         return file;
     }
 
-    public async Task<int> StartBatchAsync(int batchId, CancellationToken cancellationToken = default)
+    public async Task<int> StartBatchAsync(
+        int batchId,
+        bool onlyUnfinished = false,
+        CancellationToken cancellationToken = default)
     {
         using var batchIngestionLock = await AcquireCachedLockAsync(
             BatchIngestionLocks,
@@ -684,6 +690,7 @@ public class UploadWorkspaceService : IUploadWorkspaceService, IUploadWorkspaceC
 
             var filesToQueue = batch.Files
                 .Where(item => !item.ExcludeFromTranslation && CanQueueFile(item))
+                .Where(item => !onlyUnfinished || item.Status != UploadBatchFileStatus.Completed)
                 .ToList();
 
             foreach (var file in filesToQueue)
@@ -1037,6 +1044,10 @@ public class UploadWorkspaceService : IUploadWorkspaceService, IUploadWorkspaceC
                     remuxedPath,
                     isDownloadable: true,
                     cancellationToken: cancellationToken);
+            }
+            else
+            {
+                file.LastError = "The subtitle could not be added to this video. Download it as a separate file.";
             }
         }
 
@@ -1590,7 +1601,22 @@ public class UploadWorkspaceService : IUploadWorkspaceService, IUploadWorkspaceC
 
     private static bool CanQueueFile(UploadBatchFile file)
     {
-        return file.Status is UploadBatchFileStatus.Ready or UploadBatchFileStatus.Completed or UploadBatchFileStatus.Failed or UploadBatchFileStatus.Cancelled;
+        return file.Status switch
+        {
+            UploadBatchFileStatus.Ready or UploadBatchFileStatus.Completed or UploadBatchFileStatus.Cancelled => true,
+            // A file that failed while being read never got a source; it must not block the others.
+            UploadBatchFileStatus.Failed => HasQueuePrerequisites(file),
+            _ => false
+        };
+    }
+
+    private static bool HasQueuePrerequisites(UploadBatchFile file)
+    {
+        var hasLanguage = !string.IsNullOrWhiteSpace(file.SelectedSourceLanguage ?? file.DetectedSourceLanguage);
+        var hasStream = file.FileKind != UploadBatchFileKind.Media ||
+                        (file.SelectedEmbeddedStreamIndex.HasValue &&
+                         !string.IsNullOrWhiteSpace(file.SelectedEmbeddedStreamCodec));
+        return hasLanguage && hasStream;
     }
 
     private static void ValidateQueuePrerequisites(UploadBatchFile file)
@@ -1977,52 +2003,54 @@ public class UploadWorkspaceService : IUploadWorkspaceService, IUploadWorkspaceC
         var existingSubtitleCount = (await _subtitleExtractionService.ProbeEmbeddedSubtitles(file.StoredPath)).Count;
         var subtitleCodec = extension.ToLowerInvariant() switch
         {
-            ".mp4" or ".m4v" => "mov_text",
-            _ => "srt"
+            ".mp4" or ".m4v" or ".mov" => "mov_text",
+            ".webm" => "webvtt",
+            _ => "copy"
         };
 
-        var process = new Process
+        var startInfo = new ProcessStartInfo
         {
-            StartInfo = new ProcessStartInfo
-            {
-                FileName = "ffmpeg",
-                RedirectStandardError = true,
-                RedirectStandardOutput = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            }
+            FileName = "ffmpeg",
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
         };
 
-        process.StartInfo.ArgumentList.Add("-y");
-        process.StartInfo.ArgumentList.Add("-i");
-        process.StartInfo.ArgumentList.Add(file.StoredPath);
-        process.StartInfo.ArgumentList.Add("-i");
-        process.StartInfo.ArgumentList.Add(translatedSubtitlePath);
-        process.StartInfo.ArgumentList.Add("-map");
-        process.StartInfo.ArgumentList.Add("0");
-        process.StartInfo.ArgumentList.Add("-map");
-        process.StartInfo.ArgumentList.Add("1:0");
-        process.StartInfo.ArgumentList.Add("-c");
-        process.StartInfo.ArgumentList.Add("copy");
-        process.StartInfo.ArgumentList.Add("-c:s");
-        process.StartInfo.ArgumentList.Add(subtitleCodec);
-        process.StartInfo.ArgumentList.Add($"-metadata:s:s:{existingSubtitleCount}");
-        process.StartInfo.ArgumentList.Add($"language={NormalizeLanguage(targetLanguage) ?? targetLanguage}");
-        process.StartInfo.ArgumentList.Add($"-metadata:s:s:{existingSubtitleCount}");
-        process.StartInfo.ArgumentList.Add($"title=Lingarr {targetLanguage}");
-        process.StartInfo.ArgumentList.Add(outputPath);
+        startInfo.ArgumentList.Add("-y");
+        startInfo.ArgumentList.Add("-i");
+        startInfo.ArgumentList.Add(file.StoredPath);
+        startInfo.ArgumentList.Add("-i");
+        startInfo.ArgumentList.Add(translatedSubtitlePath);
+        startInfo.ArgumentList.Add("-map");
+        startInfo.ArgumentList.Add("0");
+        startInfo.ArgumentList.Add("-map");
+        startInfo.ArgumentList.Add("1:0");
+        startInfo.ArgumentList.Add("-c");
+        startInfo.ArgumentList.Add("copy");
+        // Only the added track may need converting. Applied to every track, it would drop the styling of
+        // the existing ones and fail on image-based ones.
+        startInfo.ArgumentList.Add($"-c:s:{existingSubtitleCount}");
+        startInfo.ArgumentList.Add(subtitleCodec);
+        startInfo.ArgumentList.Add($"-metadata:s:s:{existingSubtitleCount}");
+        startInfo.ArgumentList.Add($"language={NormalizeLanguage(targetLanguage) ?? targetLanguage}");
+        startInfo.ArgumentList.Add($"-metadata:s:s:{existingSubtitleCount}");
+        startInfo.ArgumentList.Add($"title=Lingarr {targetLanguage}");
+        startInfo.ArgumentList.Add(outputPath);
 
-        process.Start();
-        var stderr = await process.StandardError.ReadToEndAsync(cancellationToken);
-        await process.WaitForExitAsync(cancellationToken);
+        var result = await ChildProcessRunner.RunAsync(
+            startInfo,
+            TimeSpan.FromMinutes(60),
+            cancellationToken);
 
-        if (process.ExitCode != 0 || !File.Exists(outputPath))
+        if (result.TimedOut || result.ExitCode != 0 || !File.Exists(outputPath))
         {
             _logger.LogWarning(
-                "Failed to remux upload file {UploadBatchFileId}. Exit={ExitCode}. Error={Error}",
+                "Failed to remux upload file {UploadBatchFileId}. TimedOut={TimedOut}. Exit={ExitCode}. Error={Error}",
                 file.Id,
-                process.ExitCode,
-                stderr);
+                result.TimedOut,
+                result.ExitCode,
+                result.StandardError);
             return null;
         }
 

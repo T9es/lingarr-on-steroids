@@ -2,7 +2,7 @@
     <PageLayout>
         <div class="flex h-full flex-col">
             <nav
-                class="bg-secondary border-accent/30 custom-scrollbar flex-none overflow-x-auto border-b">
+                class="bg-secondary border-secondary custom-scrollbar flex-none overflow-x-auto border-b">
                 <ul class="flex w-max min-w-full">
                     <li v-for="(item, index) in menuItems" :key="index" class="flex-1 sm:flex-none">
                         <router-link
@@ -39,8 +39,6 @@ import TaskIcon from '@/components/icons/TaskIcon.vue'
 import LanguageIcon from '@/components/icons/LanguageIcon.vue'
 import LogIcon from '@/components/icons/LogIcon.vue'
 import CheckMarkIcon from '@/components/icons/CheckMarkIcon.vue'
-import FoldersIcon from '@/components/icons/FoldersIcon.vue'
-import MediaEmojiIcon from '@/components/icons/MediaEmojiIcon.vue'
 
 const { translate } = useI18n()
 
@@ -67,18 +65,6 @@ const menuItems = computed<MenuItem[]>(() => [
         label: translate('navigation.integrity'),
         icon: CheckMarkIcon,
         route: 'integrity-settings',
-        children: []
-    },
-    {
-        label: translate('navigation.customSources'),
-        icon: FoldersIcon,
-        route: 'custom-sources-settings',
-        children: []
-    },
-    {
-        label: translate('navigation.uploadWorkspace'),
-        icon: MediaEmojiIcon,
-        route: 'upload-workspace-settings',
         children: []
     },
     { label: translate('navigation.tasks'), icon: TaskIcon, route: 'tasks-settings', children: [] },

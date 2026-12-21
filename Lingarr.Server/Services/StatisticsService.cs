@@ -13,6 +13,8 @@ namespace Lingarr.Server.Services;
 
 public class StatisticsService : IStatisticsService
 {
+    private static readonly SemaphoreSlim CreationLock = new(1, 1);
+
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IMemoryCache _cache;
     private readonly TimeSpan _cacheExpiration = TimeSpan.FromSeconds(60);
@@ -39,7 +41,7 @@ public class StatisticsService : IStatisticsService
         using var scope = _scopeFactory.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<LingarrDbContext>();
 
-        var stats = await GetStatisticsForRead(dbContext);
+        var stats = await GetOrCreateStatistics(dbContext);
         
         stats.TotalMovies = await dbContext.Movies.CountAsync();
         stats.TotalEpisodes = await dbContext.Episodes.CountAsync();
@@ -165,41 +167,50 @@ _cache.Set(cacheKey, stats, cacheOptions);
             query = query.Where(r => r.CompletedAt < endDate.Value);
         }
 
-        var requests = await query.ToListAsync();
+        var translationCount = await query.CountAsync();
+        var linesCount = await query.SumAsync(request => (long)request.SourceSubtitleEntryCount);
 
         return new FilteredStatistics
         {
-            TranslationCount = requests.Count,
-            LinesCount = requests.Sum(r => r.SourceSubtitleEntryCount),
-            FilesCount = requests.Count
+            TranslationCount = translationCount,
+            LinesCount = linesCount,
+            FilesCount = translationCount
         };
     }
 
-    private static async Task<Statistics> GetOrCreateStatistics(LingarrDbContext dbContext)
+    /// <summary>
+    /// Returns the one row with the totals, creating it when there is none. Translations finish in
+    /// parallel, so creating it is guarded. Databases that already hold more than one row keep using
+    /// the first.
+    /// </summary>
+    internal static async Task<Statistics> GetOrCreateStatistics(LingarrDbContext dbContext)
     {
-        var stats = await dbContext.Statistics.SingleOrDefaultAsync();
-        if (stats == null)
+        if (await FindStatistics(dbContext) is { } existing)
         {
-            stats = new Statistics();
-            dbContext.Statistics.Add(stats);
-            await dbContext.SaveChangesAsync();
+            return existing;
         }
 
-        return stats;
-    }
-
-    private static async Task<Statistics> GetStatisticsForRead(LingarrDbContext dbContext)
-    {
-        var stats = await dbContext.Statistics.AsNoTracking().SingleOrDefaultAsync();
-        if (stats == null)
+        await CreationLock.WaitAsync();
+        try
         {
-            stats = new Statistics();
+            if (await FindStatistics(dbContext) is { } createdMeanwhile)
+            {
+                return createdMeanwhile;
+            }
+
+            var stats = new Statistics();
             dbContext.Statistics.Add(stats);
             await dbContext.SaveChangesAsync();
+            return stats;
         }
-
-        return stats;
+        finally
+        {
+            CreationLock.Release();
+        }
     }
+
+    private static Task<Statistics?> FindStatistics(LingarrDbContext dbContext) =>
+        dbContext.Statistics.OrderBy(stats => stats.Id).FirstOrDefaultAsync();
 
     public async Task<int> UpdateTranslationStatisticsFromSubtitles(
         TranslationRequest request,

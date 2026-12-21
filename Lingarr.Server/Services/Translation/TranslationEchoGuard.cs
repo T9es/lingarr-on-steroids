@@ -36,11 +36,15 @@ internal static class TranslationEchoGuard
             return TranslationEchoAnalysis.Empty;
         }
 
-        return AnalyzePairs(sourceItems.Select(item =>
-        {
-            translatedByPosition.TryGetValue(item.Position, out var translated);
-            return new TranslationEchoPair(item.Position, item.Line, translated);
-        }));
+        // Lyrics in romanised Japanese have no translation to wait for: providers return them as they are.
+        var mayHoldRomaji = IsSameLanguage(sourceLanguage, "en");
+        return AnalyzePairs(sourceItems
+            .Where(item => !mayHoldRomaji || !RomajiText.IsLikelyRomaji(item.Line))
+            .Select(item =>
+            {
+                translatedByPosition.TryGetValue(item.Position, out var translated);
+                return new TranslationEchoPair(item.Position, item.Line, translated);
+            }));
     }
 
     public static TranslationEchoAnalysis AnalyzeSubtitles(
@@ -182,6 +186,14 @@ internal static class TranslationEchoGuard
         }
 
         var normalized = NormalizeForComparison(text);
+        if (normalized.Length == 0 || !normalized.Any(char.IsLetter))
+        {
+            return false;
+        }
+
+        // Short lines (single words, names, numbers, interjections) are legitimately
+        // returned unchanged; flagging them as echoes produces false "missing"
+        // translation failures that fail the whole request.
         if (normalized.Length < 12)
         {
             return false;

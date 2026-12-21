@@ -27,6 +27,7 @@ public interface IMediaSubtitleProcessor
     /// <param name="forcePriority">If true, forces jobs to use the priority queue regardless of media priority status.</param>
     /// <param name="queueTranslations">If false, reports queueable translations without creating requests.</param>
     /// <param name="maxTranslationsToQueue">Optional maximum number of requests to create.</param>
+    /// <param name="forceRequeue">If true, excludes Failed translation requests from the active-request dedupe gate so a just-failed request does not block re-queueing.</param>
     /// <returns>
     /// The number of translation requests that were queued.
     /// </returns>
@@ -37,29 +38,8 @@ public interface IMediaSubtitleProcessor
         bool forceTranslation = true,
         bool forcePriority = false,
         bool queueTranslations = true,
-        int? maxTranslationsToQueue = null);
-
-    /// <summary>
-    /// Processes subtitles and appends reportable integrity findings for callers that need details.
-    /// </summary>
-    /// <param name="media">The media item to process subtitles for.</param>
-    /// <param name="mediaType">The type of the media.</param>
-    /// <param name="forceProcess">If true, bypasses the media hash check and always processes.</param>
-    /// <param name="forceTranslation">If true, queues translations even when outputs already exist.</param>
-    /// <param name="forcePriority">If true, forces jobs to use the priority queue regardless of media priority status.</param>
-    /// <param name="queueTranslations">If false, reports queueable translations without creating requests.</param>
-    /// <param name="maxTranslationsToQueue">Optional maximum number of requests to create.</param>
-    /// <param name="integrityFindings">Collection that receives detailed integrity findings.</param>
-    /// <returns>The number of translation requests queued or queueable targets reported.</returns>
-    Task<int> ProcessMediaForceAsync(
-        IMedia media,
-        MediaType mediaType,
-        bool forceProcess,
-        bool forceTranslation,
-        bool forcePriority,
-        bool queueTranslations,
-        int? maxTranslationsToQueue,
-        ICollection<SubtitleIntegrityFinding> integrityFindings);
+        int? maxTranslationsToQueue = null,
+        bool forceRequeue = false);
 
     /// <summary>
     /// Processes subtitles for a single requested target language.

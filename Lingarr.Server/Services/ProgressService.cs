@@ -16,7 +16,8 @@ namespace Lingarr.Server.Services;
 /// </summary>
 public class ProgressService : IProgressService
 {
-    private static readonly TimeSpan EmitThrottleWindow = TimeSpan.FromMilliseconds(250);
+    /// <summary>An intermediate update that lands this soon after the previous one is dropped, not delayed.</summary>
+    internal static readonly TimeSpan EmitThrottleWindow = TimeSpan.FromMilliseconds(250);
 
     private readonly IHubContext<TranslationRequestsHub> _hubContext;
     private readonly IServiceScopeFactory _scopeFactory;

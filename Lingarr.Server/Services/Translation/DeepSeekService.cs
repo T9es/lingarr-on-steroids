@@ -32,10 +32,9 @@ public class DeepSeekService : OpenAiService
         ILogger<DeepSeekService> logger,
         IHttpClientFactory httpClientFactory,
         IDashboardService? dashboardService = null,
-        ITokenUsageService? tokenUsageService = null,
         ITranslationPromptAugmenter? translationPromptAugmenter = null,
         IProviderCircuitBreaker? circuitBreaker = null)
-        : base(settings, logger, httpClientFactory.CreateClient(nameof(DeepSeekService)), dashboardService, tokenUsageService, translationPromptAugmenter, circuitBreaker)
+        : base(settings, logger, httpClientFactory.CreateClient(nameof(DeepSeekService)), dashboardService, translationPromptAugmenter, circuitBreaker)
     {
     }
 
@@ -141,7 +140,7 @@ public class DeepSeekService : OpenAiService
                     delay, attempt, _maxRetries);
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
             }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.ServiceUnavailable || ex.StatusCode == HttpStatusCode.GatewayTimeout || ex.StatusCode == HttpStatusCode.BadGateway)
             {
@@ -156,7 +155,7 @@ public class DeepSeekService : OpenAiService
                     ex.StatusCode, delay, attempt, _maxRetries);
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -175,7 +174,7 @@ public class DeepSeekService : OpenAiService
                     delay, attempt, _maxRetries);
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
             }
             catch (Exception ex)
             {

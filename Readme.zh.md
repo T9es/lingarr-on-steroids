@@ -17,9 +17,19 @@
 >
 > 从 v1.x 升级？2.0.0 包含破坏性变更。MySQL/MariaDB 已不再受支持，配置不会自动迁移，需要全新初始化。
 >
-> 从 v2.x 升级到 v3.0.0？请阅读 [CHANGELOG](CHANGELOG.md) 中的迁移说明。Schedule 页面已重命名为 Tasks。Onboarding 向导、可配置的作业调度以及后期翻译质量门都发生了变化。CrofAI 加入了受支持的 AI 提供商列表。左下角的版本徽章现在会显示真实的开发版本号，而不是 "Dev Build"。
+> 从 v2.x 升级到 v3.0.0？请阅读 [CHANGELOG](CHANGELOG.md) 中的迁移说明。Schedule 页面已重命名为 Tasks。Onboarding 向导、可配置的作业调度以及后期翻译质量门都发生了变化。左下角的版本徽章现在会显示真实的开发版本号，而不是 "Dev Build"。
 
 ---
+
+## v3.1.0 新特性
+
+- **全新安装恢复正常**，支持 PostgreSQL 和 SQLite。
+- **界面全面重新设计**，提供海报、筛选和侧边面板，手机上也可使用。
+- **更好的源字幕：** Lingarr 会选择最合适的字幕轨，并避开不完整的文件。
+- **实时进度**和**每日 token 限额**现在也适用于批量翻译。
+- **绝不会覆盖你自己的字幕文件。**
+
+全部变更请见[发布说明](https://github.com/T9es/lingarr-on-steroids/releases/tag/v3.1.0)（英文）。
 
 ## v3.0.0 新特性
 
@@ -27,7 +37,7 @@ v3 版本相比 v2.5.0 是一次重大变更。如果你只读一节，请读这
 
 - **版本管理改为基于 Git。** Assembly 版本号现在在构建时通过 `git describe` 解析，Docker 构建也会转发一个 `VERSION` 参数。发布新版本只需打 `v3.0.0` 标签并推送，不再需要手动修改 `Lingarr.Core.csproj`。
 - **Dev Build 徽章显示真实版本。** 左下角的徽章现在显示 `Dev <version>`（例如 `Dev 3.0.0-216-g39ae09b2`），不再只是泛用的 `Dev Build` 文字。
-- **CrofAI、NanoGPT、Chutes.ai 和 LocalAI** 加入为新的受支持翻译后端，均带有配额跟踪。
+- **NanoGPT、Chutes.ai 和 LocalAI** 加入为新的受支持翻译后端，均带有配额跟踪。
 - **位图字幕 OCR 支持。** DVD/VobSub、PGS 等基于图像的字幕轨会先经过 OCR 转成文本，再像其他来源一样被翻译。新增 `OcrPending` 和 `OcrBlocked` 两个状态覆盖 OCR 生命周期。
 - **按提供商的熔断器。** 如果某个提供商开始大量返回 5xx，熔断器会打开并暂停请求，避免在故障期间消耗你的 API 配额。
 - **暂停翻译的恢复机制。** 来自提供商的 429 错误（例如 Gemini 限流）不会再直接终止翻译。Worker 会保留槽位，限制解除后自动继续。
@@ -39,7 +49,7 @@ v3 版本相比 v2.5.0 是一次重大变更。如果你只读一节，请读这
 - **新版 Tasks 页面提供可配置的作业调度。** 每个 Hangfire 和翻译作业都有独立的启用开关和 cron 表达式。Tasks 页面是 Schedule 页面的重命名和重新设计版本，使用共享的 CardComponent、1/2/3 列响应式网格、显式的加载和空状态、以及修正后的 SignalR 清理。Limits 卡片上原来的 automation 块已移除。
 - **可配置的嵌入和语言检测，并提供新的 UI。** 前端设置支持 MKV 嵌入行为、未打标签流的语言检测，以及请求重试上限。
 - **MKV 嵌入回退应对过长输出路径。** 如果翻译后字幕路径超过常见文件系统限制（长动漫文件名是典型例子），翻译结果会直接嵌入回原始 MKV。
-- **Upload workspace 移入 translations。** Upload Workspace 现在作为 Translations 页面里的一个标签页，减少跨页面跳转。
+- **独立的 Upload Workspace 页面。** Upload Workspace 在主导航中拥有独立页面，可直接上传并翻译单个字幕或视频文件。
 - **仪表盘无限滚动、Completed Translation Compare Viewer、API 用量组件增强。** 这些体验改进在大体量媒体库中尤为有用。
 - **GitHub Issue 模板** 涵盖 bug、feature 和 setup，存放在 `.github/ISSUE_TEMPLATE/`。提交 issue 时请使用这些模板。
 
@@ -90,7 +100,7 @@ Lingarr on Steroids 是 [Lingarr](https://github.com/lingarr-translate/lingarr) 
 - 失败会进入质量门审计，你可以就地编辑出问题的 cue 并接受或拒绝。失败的批次支持批量重排队或批量忽略。
 - 完成后可使用翻译对比查看器并排查看源文本与翻译结果。
 - 仪表盘历史组件改为无限滚动，减少大媒体库下的分页操作。
-- Upload Workspace 现在作为 Translations 页面内的一个标签页，减少跨页面跳转。Custom Sources 仍保留为设置中的独立入口。
+- Upload Workspace 在主导航中拥有独立页面。Custom Sources 仍保留为设置中的独立入口。
 - 重新设计的 Tasks 页面（原 Schedule 页面）提供可配置的作业调度，包含按作业开关、cron 表达式、共享 CardComponent、响应式网格以及显式的加载和空状态。
 - 客户端内置 11 个主题，而不只是明暗两种模式。
 - UI 已翻译为英语、荷兰语、德语、法语、西班牙语、波兰语和简体中文。
@@ -104,7 +114,7 @@ Lingarr on Steroids 是 [Lingarr](https://github.com/lingarr-translate/lingarr) 
 - 暂停翻译的恢复机制会在遇到限流时保留 worker 槽位，限制解除后自动恢复。
 - AI 提供商的静默 token 流式响应可降低长翻译的首 token 延迟。
 - 自有翻译队列尊重媒体优先级，避免低优先级翻译阻塞整个队列。
-- Chutes、NanoGPT 和 CrofAI 集成都包含配额感知、对应提供商的特定控制以及此 fork 中的 UI。
+- Chutes 和 NanoGPT 集成都包含配额感知、对应提供商的特定控制以及此 fork 中的 UI。
 
 ---
 
@@ -119,7 +129,6 @@ Lingarr on Steroids 是 [Lingarr](https://github.com/lingarr-translate/lingarr) 
 - [DeepSeek](https://deepseek.com/)
 - [Chutes.ai](https://chutes.ai/)（包含额度跟踪与自动暂停）
 - [NanoGPT](https://nano-gpt.com/)（包含订阅用量、保留额度与自动暂停）
-- [CrofAI](https://crof.ai/)（仅追踪 credits 用量；当 credits 余额降为零时自动暂停翻译）
 - LocalAI / Ollama（自托管）
 
 

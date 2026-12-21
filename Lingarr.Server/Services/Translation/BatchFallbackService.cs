@@ -1,9 +1,30 @@
+using System.Diagnostics.CodeAnalysis;
 using Lingarr.Server.Exceptions;
 using Lingarr.Server.Interfaces.Services;
 using Lingarr.Server.Interfaces.Services.Translation;
 using Lingarr.Server.Models.Batch;
 
 namespace Lingarr.Server.Services.Translation;
+
+internal sealed class ContextualBatchSubtitleItem : BatchSubtitleItem
+{
+    [SetsRequiredMembers]
+    public ContextualBatchSubtitleItem(
+        BatchSubtitleItem source,
+        List<string>? preContext,
+        List<string>? postContext)
+    {
+        Position = source.Position;
+        SourceKey = source.SourceKey;
+        Line = source.Line;
+        PreContext = preContext;
+        PostContext = postContext;
+    }
+
+    public List<string>? PreContext { get; }
+
+    public List<string>? PostContext { get; }
+}
 
 /// <summary>
 /// Provides fallback translation with graduated chunk splitting when batch translations fail.
@@ -40,7 +61,7 @@ public class BatchFallbackService : IBatchFallbackService
         var results = new Dictionary<int, string>();
         var failedItems = new List<BatchSubtitleItem>(batch);
         string? lastFailureSummary = null;
-        var sawProviderUnavailableFailure = false;
+        Exception? providerOutage = null;
         var sawNonProviderFailure = false;
         
         // Log with batch progress context
@@ -55,7 +76,6 @@ public class BatchFallbackService : IBatchFallbackService
 
             var chunks = SplitIntoChunks(failedItems, splitLevel);
             var stillFailed = new List<BatchSubtitleItem>();
-            var providerUnavailableAbort = false;
 
             _logger.LogInformation(
                 "{BatchProgress}[{FileId}] Split level {Level}/{Max}: processing {ChunkCount} chunk(s), {ItemCount} items",
@@ -67,14 +87,18 @@ public class BatchFallbackService : IBatchFallbackService
 
                 try
                 {
-                    // Note: BatchFallbackService doesn't use wrapper context (only for chunk splitting retries)
+                    var (preContext, postContext) = GetContextForChunk(chunk);
                     var chunkResults = await batchService.TranslateBatchAsync(
-                        chunk, sourceLanguage, targetLanguage, null, null, cancellationToken);
+                        chunk, sourceLanguage, targetLanguage, preContext, postContext, cancellationToken);
 
                     // Record successful translations
+                    var chunkPositions = chunk.Select(item => item.Position).ToHashSet();
                     foreach (var kvp in chunkResults)
                     {
-                        results[kvp.Key] = kvp.Value;
+                        if (chunkPositions.Contains(kvp.Key))
+                        {
+                            results[kvp.Key] = kvp.Value;
+                        }
                     }
 
                     // Detect partial failures where some items in the chunk did not receive a translation
@@ -135,8 +159,7 @@ public class BatchFallbackService : IBatchFallbackService
 
                     if (TranslationFailureClassifier.IsProviderUnavailable(ex))
                     {
-                        sawProviderUnavailableFailure = true;
-                        providerUnavailableAbort = true;
+                        providerOutage = ex;
                         lastFailureSummary = TranslationFailureClassifier.GetFailureSummary(ex);
                         _logger.LogWarning(ex,
                             "{BatchProgress}[{FileId}] Provider unavailable at split level {Level}: {Count} items. Aborting split retry — provider outage will not be resolved by splitting.",
@@ -168,8 +191,7 @@ public class BatchFallbackService : IBatchFallbackService
 
                     if (TranslationFailureClassifier.IsProviderUnavailable(ex))
                     {
-                        sawProviderUnavailableFailure = true;
-                        providerUnavailableAbort = true;
+                        providerOutage = ex;
                         lastFailureSummary = TranslationFailureClassifier.GetFailureSummary(ex);
                         _logger.LogWarning(ex,
                             "{BatchProgress}[{FileId}] Provider unavailable at split level {Level}: {Count} items. Aborting split retry — provider outage will not be resolved by splitting.",
@@ -190,7 +212,7 @@ public class BatchFallbackService : IBatchFallbackService
 
             failedItems = stillFailed;
 
-            if (providerUnavailableAbort)
+            if (providerOutage != null)
             {
                 break;
             }
@@ -217,7 +239,7 @@ public class BatchFallbackService : IBatchFallbackService
                 "{BatchProgress}[{FileId}] Sample of failed items: {SampleItems}",
                 batchProgress, fileIdentifier, sampleFailed);
 
-            var allFailuresWereProviderUnavailable = sawProviderUnavailableFailure && !sawNonProviderFailure;
+            var allFailuresWereProviderUnavailable = providerOutage != null && !sawNonProviderFailure;
             var failureMessage = allFailuresWereProviderUnavailable
                 ? $"Translation failed after {maxSplitAttempts} fallback attempts because the translation provider was unavailable. {failedItems.Count} items could not be translated."
                 : $"Translation failed after {maxSplitAttempts} fallback attempts. {failedItems.Count} items could not be translated.";
@@ -227,13 +249,37 @@ public class BatchFallbackService : IBatchFallbackService
                 failureMessage += $" Last error: {lastFailureSummary}";
             }
 
-            throw new TranslationException(failureMessage);
+            throw new BatchFallbackExhaustedException(
+                failureMessage,
+                results
+                    .Where(result => !string.IsNullOrWhiteSpace(result.Value))
+                    .ToDictionary(result => result.Key, result => result.Value),
+                providerOutage);
         }
         
         _logger.LogInformation("{BatchProgress}[{FileId}] Completed successfully: all {Count} items translated", 
             batchProgress, fileIdentifier, batch.Count);
 
         return results;
+    }
+
+    /// <summary>
+    /// Context surrounds the chunk and never overlaps it: the lines before its earliest item and
+    /// after its latest item. Taking both sides from a single item put the chunk's own lines into
+    /// the "do not translate" block whenever neighbouring lines were translated together.
+    /// </summary>
+    private static (List<string>? PreContext, List<string>? PostContext) GetContextForChunk(
+        IReadOnlyList<BatchSubtitleItem> chunk)
+    {
+        var contextualItems = chunk.OfType<ContextualBatchSubtitleItem>().ToList();
+        if (contextualItems.Count == 0)
+        {
+            return (null, null);
+        }
+
+        var earliestItem = contextualItems.MinBy(item => item.Position)!;
+        var latestItem = contextualItems.MaxBy(item => item.Position)!;
+        return (earliestItem.PreContext, latestItem.PostContext);
     }
 
     /// <summary>

@@ -10,6 +10,12 @@ public static class SettingKeys
         public const string SonarrApiKey = "sonarr_api_key";
         public const string RadarrSettingsCompleted = "radarr_settings_completed";
         public const string SonarrSettingsCompleted = "sonarr_settings_completed";
+
+        /// <summary>
+        /// When the library was last read from Radarr / Sonarr, as an ISO 8601 UTC timestamp
+        /// </summary>
+        public const string RadarrLastSyncedAt = "radarr_last_synced_at";
+        public const string SonarrLastSyncedAt = "sonarr_last_synced_at";
         
         /// <summary>
         /// JSON array of Radarr instances. Each instance has: id, name, url, apiKey
@@ -83,12 +89,6 @@ public static class SettingKeys
             public const string MonthlyUnitReserve = "nanogpt_monthly_unit_reserve";
         }
 
-        public static class CrofAi
-        {
-            public const string Model = "crofai_model";
-            public const string ApiKey = "crofai_api_key";
-        }
-
         public static class TokenLimits
         {
             public const string OpenAiTokenLimit = "openai_token_limit";
@@ -98,7 +98,6 @@ public static class SettingKeys
             public const string LocalAiTokenLimit = "localai_token_limit";
             public const string ChutesTokenLimit = "chutes_token_limit";
             public const string NanoGptTokenLimit = "nanogpt_token_limit";
-            public const string CrofAiTokenLimit = "crofai_token_limit";
             public const string LocalAiTokenLimitEnabled = "localai_token_limit_enabled";
             public const string ChutesMode = "chutes_mode";
             public const string TokenLimitResetTime = "token_limit_reset_time";
@@ -167,6 +166,18 @@ public static class SettingKeys
         /// Media with StateSettingsVersion != this value need re-analysis.
         /// </summary>
         public const string LanguageSettingsVersion = "language_settings_version";
+
+        /// <summary>
+        /// Integer version of the subtitle state evaluator that produced the stored states.
+        /// Media evaluated by an older version is re-queued once after startup.
+        /// </summary>
+        public const string SubtitleStateEvaluatorVersion = "subtitle_state_evaluator_version";
+
+        /// <summary>
+        /// Integer version of the one-time startup recovery for media stuck in AwaitingSource.
+        /// Stored once the recovery has run, so later starts leave stored states alone.
+        /// </summary>
+        public const string StuckAwaitingSourceRecoveryVersion = "stuck_awaiting_source_recovery_version";
         
         /// <summary>
         /// Enable wrapper context for batch translations (pre/post context around entire batch)
@@ -226,6 +237,28 @@ public static class SettingKeys
         public const string StatisticsSchedule = "maintenance_statistics_schedule";
         public const string RetryFailedEnabled = "maintenance_retry_failed_enabled";
         public const string RetryFailedSchedule = "maintenance_retry_failed_schedule";
+
+        /// <summary>
+        /// Enable the bounded daily subtitle language contradiction check for
+        /// AwaitingSource/Failed media with embedded subtitle tracks.
+        /// </summary>
+        public const string SubtitleLanguageCheckEnabled = "maintenance_subtitle_language_check_enabled";
+
+        /// <summary>
+        /// Cron schedule for the subtitle language contradiction check (UTC, off-peak).
+        /// </summary>
+        public const string SubtitleLanguageCheckSchedule = "maintenance_subtitle_language_check_schedule";
+
+        /// <summary>
+        /// Maximum number of media items re-checked per subtitle language check run.
+        /// </summary>
+        public const string SubtitleLanguageCheckMaxItems = "maintenance_subtitle_language_check_max_items";
+
+        /// <summary>
+        /// Grace window in days before media that Sonarr/Radarr reports as missing may be pruned.
+        /// 0 disables pruning. Default: 7.
+        /// </summary>
+        public const string PruneMissingMediaDays = "prune_missing_media_days";
     }
 
     public static class UploadWorkspace
@@ -246,8 +279,6 @@ public static class SettingKeys
         public const string MaxDurationSecs = "subtitle_validation_maxdurationsecs";
         public const string ValidateSubtitles = "subtitle_validation_enabled";
         public const string IntegrityValidationEnabled = "subtitle_integrity_validation_enabled";
-        public const string BulkIntegrityAutoQueue = "bulk_integrity_auto_queue";
-        public const string BulkIntegrityMaxAutoQueuePerRun = "bulk_integrity_max_auto_queue_per_run";
         
         /// <summary>
         /// When enabled, skip translation if the target language subtitle is already embedded in the media container.
@@ -256,9 +287,9 @@ public static class SettingKeys
         public const string SkipWhenTargetEmbedded = "skip_when_target_embedded";
         
         // Persistent scan results
-        public const string LastIntegrityCheckResult = "subtitle_integrity_last_result";
+        public const string LibraryCheckResult = "library_check_result";
+        public const string LibraryCheckIgnored = "library_check_ignored";
         public const string LastAssVerificationResult = "subtitle_ass_verification_last_result";
-        public const string LastQualityAuditResult = "subtitle_quality_audit_last_result";
     }
 
 public static class SubtitleExtraction

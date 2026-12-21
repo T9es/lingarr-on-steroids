@@ -11,6 +11,9 @@ namespace Lingarr.Server.Controllers;
 [Route("api/[controller]")]
 public class MediaController : ControllerBase
 {
+    // A library page never asks for more than a grid of posters; the cap keeps a stray request cheap.
+    private const int MaximumPageSize = 100;
+
     private readonly IMediaService _mediaService;
     private readonly ITranslationRequestService _translationRequestService;
 
@@ -28,6 +31,7 @@ public class MediaController : ControllerBase
     /// <param name="ascending">A boolean indicating whether to sort in ascending order (default is true).</param>
     /// <param name="pageSize">The number of movies to return per page (default is 20).</param>
     /// <param name="pageNumber">The page number to retrieve (default is 1).</param>
+    /// <param name="filter">The group of movies to narrow the list to (default is all of them).</param>
     /// <returns>Returns an HTTP 200 OK response with a paginated list of movies.</returns>
     [HttpGet("movies")]
     public async Task<ActionResult<PagedResult<MovieResponse>>> GetMovies(
@@ -35,16 +39,40 @@ public class MediaController : ControllerBase
         string? orderBy,
         bool ascending = true,
         int pageSize = 20,
-        int pageNumber = 1)
+        int pageNumber = 1,
+        LibraryFilter filter = LibraryFilter.All)
     {
         var value = await _mediaService.GetMovies(
             searchQuery,
             orderBy,
             ascending,
-            pageNumber,
-            pageSize);
+            Math.Max(pageNumber, 1),
+            Math.Clamp(pageSize, 1, MaximumPageSize),
+            filter);
 
         return Ok(value);
+    }
+
+    /// <summary>
+    /// Retrieves one movie, as the list shows it.
+    /// </summary>
+    /// <param name="id">The unique identifier of the movie.</param>
+    /// <returns>Returns an HTTP 200 OK response with the movie if found, or 404 Not Found.</returns>
+    [HttpGet("movies/{id:int}")]
+    public async Task<ActionResult<MovieResponse>> GetMovie(int id)
+    {
+        var value = await _mediaService.GetMovie(id);
+        return value == null ? NotFound() : Ok(value);
+    }
+
+    /// <summary>
+    /// Counts the movies in each library filter group.
+    /// </summary>
+    /// <returns>Returns an HTTP 200 OK response with the size of every group.</returns>
+    [HttpGet("movies/counts")]
+    public async Task<ActionResult<LibraryCounts>> GetMovieCounts()
+    {
+        return Ok(await _mediaService.GetMovieCounts());
     }
     
     /// <summary>
@@ -53,24 +81,37 @@ public class MediaController : ControllerBase
     /// <param name="searchQuery">An optional search query to filter shows by title or other attributes.</param>
     /// <param name="orderBy">An optional parameter specifying the field to sort by (e.g., "Title", "DateAdded").</param>
     /// <param name="ascending">A boolean indicating whether to sort in ascending order (default is true).</param>
-    /// <param name="pageSize">The number of shows to return per page (default is 20).</param>
+    /// <param name="pageSize">The number of shows to return per page (default is 20, at most 100).</param>
     /// <param name="pageNumber">The page number to retrieve (default is 1).</param>
+    /// <param name="filter">The group of shows to narrow the list to (default is all of them).</param>
     /// <returns>Returns an HTTP 200 OK response with a paginated list of shows.</returns>
     [HttpGet("shows")]
-    public async Task<ActionResult<PagedResult<Show>>> GetShows(
+    public async Task<ActionResult<PagedResult<ShowResponse>>> GetShows(
         string? searchQuery,
         string? orderBy,
         bool ascending = true,
         int pageSize = 20,
-        int pageNumber = 1)
+        int pageNumber = 1,
+        LibraryFilter filter = LibraryFilter.All)
     {
         var value = await _mediaService.GetShows(
             searchQuery,
             orderBy,
             ascending,
-            pageNumber,
-            pageSize);
+            Math.Max(pageNumber, 1),
+            Math.Clamp(pageSize, 1, MaximumPageSize),
+            filter);
         return Ok(value);
+    }
+
+    /// <summary>
+    /// Counts the shows in each library filter group.
+    /// </summary>
+    /// <returns>Returns an HTTP 200 OK response with the size of every group.</returns>
+    [HttpGet("shows/counts")]
+    public async Task<ActionResult<LibraryCounts>> GetShowCounts()
+    {
+        return Ok(await _mediaService.GetShowCounts());
     }
 
     /// <summary>
@@ -78,8 +119,8 @@ public class MediaController : ControllerBase
     /// </summary>
     /// <param name="id">The unique identifier of the show.</param>
     /// <returns>Returns an HTTP 200 OK response with the show if found, or 404 Not Found.</returns>
-    [HttpGet("shows/{id}")]
-    public async Task<ActionResult<Show>> GetShow(int id)
+    [HttpGet("shows/{id:int}")]
+    public async Task<ActionResult<ShowDetailResponse>> GetShow(int id)
     {
         var value = await _mediaService.GetShow(id);
         if (value == null)
@@ -125,6 +166,18 @@ public class MediaController : ControllerBase
         }
         return Ok(value);
     }
+
+    /// <summary>
+    /// Reports whether the folders of synced movies and episodes can be read and written.
+    /// </summary>
+    [HttpGet("access")]
+    public async Task<ActionResult<MediaAccessResult>> CheckAccess(
+        [FromServices] IMediaAccessService mediaAccessService,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await mediaAccessService.CheckAsync(cancellationToken));
+    }
+
     /// <summary>
     /// Triggers an integrity check for the specified media item.
     /// </summary>
@@ -134,30 +187,5 @@ public class MediaController : ControllerBase
     {
         var queuedCount = await _mediaService.IntegrityCheck(request.MediaType, request.Id);
         return Ok(queuedCount);
-    }
-    
-    /// <summary>
-    /// Triggers a bulk integrity check for all Complete-state media items.
-    /// Returns the job ID for tracking progress.
-    /// </summary>
-    [HttpPost("bulk-integrity-check")]
-    public ActionResult<string> BulkIntegrityCheck()
-    {
-        var jobId = _mediaService.StartBulkIntegrityCheck();
-        return Ok(new { jobId });
-    }
-    
-    /// <summary>
-    /// Gets the current status of the bulk integrity check job.
-    /// </summary>
-    [HttpGet("bulk-integrity-status")]
-    public ActionResult GetBulkIntegrityStatus()
-    {
-        var current = Jobs.BulkIntegrityStats.Current;
-        if (current == null)
-        {
-            return Ok(new { isRunning = false });
-        }
-        return Ok(current);
     }
 }

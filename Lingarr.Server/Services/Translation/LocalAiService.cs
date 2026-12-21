@@ -21,7 +21,6 @@ public class LocalAiService : BaseLanguageService, ITranslationService, IBatchTr
 {
     private readonly HttpClient _httpClient;
     private readonly IDashboardService? _dashboardService;
-    private readonly ITokenUsageService? _tokenUsageService;
     private const string ServiceName = "localai";
     private string? _model;
     private string? _endpoint;
@@ -41,13 +40,11 @@ public class LocalAiService : BaseLanguageService, ITranslationService, IBatchTr
         HttpClient httpClient,
         ILogger<LocalAiService> logger,
         IDashboardService? dashboardService = null,
-        ITokenUsageService? tokenUsageService = null,
         ITranslationPromptAugmenter? translationPromptAugmenter = null)
         : base(settings, logger, "/app/Statics/ai_languages.json", translationPromptAugmenter)
     {
         _httpClient = httpClient;
         _dashboardService = dashboardService;
-        _tokenUsageService = tokenUsageService;
     }
 
     /// <summary>
@@ -115,7 +112,7 @@ public class LocalAiService : BaseLanguageService, ITranslationService, IBatchTr
             }
 
             _maxRetries = int.TryParse(settings[SettingKeys.Translation.MaxRetries], out var maxRetries) 
-                ? maxRetries 
+                ? Math.Max(1, maxRetries) 
                 : 5;
             var retryDelaySeconds = int.TryParse(settings[SettingKeys.Translation.RetryDelay], out var delaySeconds) 
                 ? delaySeconds 
@@ -144,12 +141,6 @@ public class LocalAiService : BaseLanguageService, ITranslationService, IBatchTr
     {
         await InitializeAsync(sourceLanguage, targetLanguage);
 
-        var tokenLimitEnabled = await _settings.GetSetting(SettingKeys.Translation.TokenLimits.LocalAiTokenLimitEnabled);
-        if (_tokenUsageService != null && tokenLimitEnabled == "true")
-        {
-            await _tokenUsageService.EnsureTokensAvailableAsync(ServiceName, cancellationToken);
-        }
-
         text = ApplyContextIfEnabled(text, contextLinesBefore, contextLinesAfter);
         using var retry = new CancellationTokenSource();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, retry.Token);
@@ -172,7 +163,7 @@ public class LocalAiService : BaseLanguageService, ITranslationService, IBatchTr
                 }
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
 
                 _logger.LogWarning(
                     "429 Too Many Requests. Retrying in {Delay}... (Attempt {Attempt}/{MaxRetries})",
@@ -188,7 +179,7 @@ public class LocalAiService : BaseLanguageService, ITranslationService, IBatchTr
                 }
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
 
                 _logger.LogWarning(
                     "LocalAI service unavailable ({StatusCode}). Retrying in {Delay}... (Attempt {Attempt}/{MaxRetries})",
@@ -208,7 +199,7 @@ public class LocalAiService : BaseLanguageService, ITranslationService, IBatchTr
                 }
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
 
                 _logger.LogWarning(ex, "Network error (Transient). Retrying in {Delay}... (Attempt {Attempt}/{MaxRetries})",
                     delay, attempt, _maxRetries);
@@ -268,7 +259,7 @@ public class LocalAiService : BaseLanguageService, ITranslationService, IBatchTr
                     delay, attempt, _maxRetries);
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
             }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.ServiceUnavailable ||
                 ex.StatusCode == HttpStatusCode.GatewayTimeout || ex.StatusCode == HttpStatusCode.BadGateway)
@@ -284,7 +275,7 @@ public class LocalAiService : BaseLanguageService, ITranslationService, IBatchTr
                     ex.StatusCode, delay, attempt, _maxRetries);
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -303,7 +294,7 @@ public class LocalAiService : BaseLanguageService, ITranslationService, IBatchTr
                     delay, attempt, _maxRetries);
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
             }
             catch (Exception ex)
             {

@@ -188,7 +188,16 @@ public abstract class MediaSubtitleProcessorTestBase : IDisposable
             .Options;
         DbContext = new LingarrDbContext(options);
 
-        Processor = new Lingarr.Server.Services.MediaSubtitleProcessor(
+        Processor = CreateProcessor();
+    }
+
+    /// <summary>
+    /// Builds a processor over the shared mocks, optionally with a media duration provider.
+    /// </summary>
+    protected Lingarr.Server.Services.MediaSubtitleProcessor CreateProcessor(
+        IMediaDurationProvider? mediaDurationProvider = null)
+    {
+        return new Lingarr.Server.Services.MediaSubtitleProcessor(
             TranslationRequestServiceMock.Object,
             LoggerMock.Object,
             SettingServiceMock.Object,
@@ -198,7 +207,8 @@ public abstract class MediaSubtitleProcessorTestBase : IDisposable
             SourceSubtitleSnapshotServiceMock.Object,
             DbContext,
             subtitleOcrService: SubtitleOcrServiceMock.Object,
-            backgroundJobClient: BackgroundJobClientMock.Object);
+            backgroundJobClient: BackgroundJobClientMock.Object,
+            mediaDurationProvider: mediaDurationProvider);
     }
 
 

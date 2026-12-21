@@ -1,37 +1,40 @@
 ﻿<template>
-    <CardComponent :title="translate('settings.services.title')">
-        <template #description>
-            {{ translate('settings.services.description') }}
-        </template>
-        <template #content>
-            <SaveNotification ref="saveNotification" />
-            <div class="flex flex-col space-y-2">
-                <span class="font-semibold">
-                    {{ translate('settings.services.serviceSelect') }}
-                </span>
+    <div class="space-y-6">
+        <SaveNotification ref="saveNotification" />
+
+        <section class="space-y-4">
+            <div class="space-y-1.5">
+                <label class="text-primary-content block text-sm font-semibold">
+                    {{ translate('settings.services.serviceSelect').replace(/:$/, '') }}
+                </label>
                 <SelectComponent v-model:selected="serviceType" :options="serviceOptions" />
-                <component
-                    :is="serviceConfigComponent"
-                    v-if="serviceConfigComponent"
-                    @save="saveNotification?.show()" />
-
-                <ChutesUsageCard v-if="serviceType === SERVICE_TYPE.CHUTES" />
-                <NanoGptUsageCard v-if="serviceType === SERVICE_TYPE.NANOGPT" />
-                <CrofAiUsageCard v-if="serviceType === SERVICE_TYPE.CROFAI" />
-
-                <TokenUsageCard v-if="tokenUsageService" :service="tokenUsageService" />
             </div>
 
+            <component
+                :is="serviceConfigComponent"
+                v-if="serviceConfigComponent"
+                @save="saveNotification?.show()" />
+
+            <ChutesUsageCard v-if="serviceType === SERVICE_TYPE.CHUTES" />
+            <NanoGptUsageCard v-if="serviceType === SERVICE_TYPE.NANOGPT" />
+
+            <TokenUsageCard
+                v-if="tokenUsageService"
+                :key="tokenUsageService"
+                :service="tokenUsageService" />
+        </section>
+
+        <section class="border-field border-t pt-6">
             <SourceAndTarget @save="saveNotification?.show()" />
-        </template>
-    </CardComponent>
+        </section>
+    </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useSettingStore } from '@/store/setting'
+import { useI18n } from '@/plugins/i18n'
 import { SETTINGS, SERVICE_TYPE } from '@/ts'
-import CardComponent from '@/components/common/CardComponent.vue'
 import SelectComponent from '@/components/common/SelectComponent.vue'
 import SaveNotification from '@/components/common/SaveNotification.vue'
 import LibreTranslateConfig from '@/components/features/settings/services/LibreTranslateConfig.vue'
@@ -47,10 +50,9 @@ import SourceAndTarget from '@/components/features/settings/SourceAndTarget.vue'
 import ChutesConfig from '@/components/features/settings/services/ChutesConfig.vue'
 import ChutesUsageCard from '@/components/features/settings/ChutesUsageCard.vue'
 import NanoGptUsageCard from '@/components/features/settings/NanoGptUsageCard.vue'
-import CrofAiConfig from '@/components/features/settings/services/CrofAiConfig.vue'
-import CrofAiUsageCard from '@/components/features/settings/CrofAiUsageCard.vue'
 import TokenUsageCard from '@/components/features/settings/TokenUsageCard.vue'
 
+const { translate } = useI18n()
 const saveNotification = ref<InstanceType<typeof SaveNotification> | null>(null)
 const settingsStore = useSettingStore()
 
@@ -67,7 +69,6 @@ const serviceOptions = [
     { value: SERVICE_TYPE.BING, label: 'Bing' },
     { value: SERVICE_TYPE.DEEPL, label: 'DeepL' },
     { value: SERVICE_TYPE.DEEPSEEK, label: 'DeepSeek' },
-    { value: SERVICE_TYPE.CROFAI, label: 'CrofAI' },
     { value: SERVICE_TYPE.GEMINI, label: 'Gemini' },
     { value: SERVICE_TYPE.GOOGLE, label: 'Google' },
     { value: SERVICE_TYPE.LIBRETRANSLATE, label: 'LibreTranslate' },
@@ -97,8 +98,6 @@ const serviceConfigComponent = computed(() => {
             return DeepSeekConfig
         case SERVICE_TYPE.CHUTES:
             return ChutesConfig
-        case SERVICE_TYPE.CROFAI:
-            return CrofAiConfig
         case SERVICE_TYPE.NANOGPT:
             return NanoGptConfig
         case SERVICE_TYPE.GOOGLE:
@@ -115,8 +114,7 @@ const tokenLimitServices = [
     SERVICE_TYPE.OPENAI,
     SERVICE_TYPE.ANTHROPIC,
     SERVICE_TYPE.GEMINI,
-    SERVICE_TYPE.DEEPSEEK,
-    SERVICE_TYPE.CROFAI
+    SERVICE_TYPE.DEEPSEEK
 ] as const
 
 type TokenUsageService = (typeof tokenLimitServices)[number] | typeof SERVICE_TYPE.LOCALAI

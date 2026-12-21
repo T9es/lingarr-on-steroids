@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Lingarr.Core.Data;
@@ -40,6 +41,61 @@ public class TestTranslationController : ControllerBase
         _logger = logger;
     }
     
+    private static readonly string[] UploadExtensions = [".srt", ".ass", ".ssa", ".vtt"];
+    private const long MaxUploadBytes = 5 * 1024 * 1024;
+
+    /// <summary>
+    /// Stores a subtitle for a test run. It is not added to the library and is removed after a day.
+    /// </summary>
+    [HttpPost("upload")]
+    public async Task<ActionResult<UploadedTestSubtitle>> Upload(
+        IFormFile file,
+        CancellationToken cancellationToken)
+    {
+        var fileName = Path.GetFileName(file.FileName);
+        var extension = Path.GetExtension(fileName).ToLowerInvariant();
+        if (!UploadExtensions.Contains(extension))
+        {
+            return BadRequest("Only .srt, .ass, .ssa and .vtt subtitles can be tried.");
+        }
+
+        if (file.Length is 0 or > MaxUploadBytes)
+        {
+            return BadRequest("The subtitle is empty or larger than 5 MB.");
+        }
+
+        var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "lingarr-try-it"));
+        RemoveOldUploads(root);
+
+        // The file keeps its name, which is what the history of test runs shows.
+        var directory = root.CreateSubdirectory(Guid.NewGuid().ToString("N"));
+        // File systems limit a name in bytes, not characters.
+        var storedName = Encoding.UTF8.GetByteCount(fileName) > 200 ? $"subtitle{extension}" : fileName;
+        var path = Path.Combine(directory.FullName, storedName);
+        await using (var target = System.IO.File.Create(path))
+        {
+            await file.CopyToAsync(target, cancellationToken);
+        }
+
+        return Ok(new UploadedTestSubtitle(path, fileName));
+    }
+
+    private void RemoveOldUploads(DirectoryInfo root)
+    {
+        var cutoff = DateTime.UtcNow.AddDays(-1);
+        foreach (var directory in root.EnumerateDirectories().Where(item => item.CreationTimeUtc < cutoff))
+        {
+            try
+            {
+                directory.Delete(recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(ex, "Could not remove an old test upload: {Path}", directory.FullName);
+            }
+        }
+    }
+
     /// <summary>
     /// Get current test status.
     /// </summary>
@@ -583,14 +639,14 @@ public class TestTranslationController : ControllerBase
             .Include(m => m.EmbeddedSubtitles)
             .AsQueryable();
 
-        // Priority: prefix match > substring match > filename match
+        // Titles that start with the query sort first.
+        var term = query.ToLowerInvariant();
         movieQuery = movieQuery.Where(m =>
-            EF.Functions.ILike(m.Title, $"{query}%") ||
-            EF.Functions.ILike(m.Title, $"%{query}%") ||
-            (m.FileName != null && EF.Functions.ILike(m.FileName, $"%{query}%")));
+            m.Title.ToLower().Contains(term) ||
+            (m.FileName != null && m.FileName.ToLower().Contains(term)));
 
         var movies = await movieQuery
-            .OrderByDescending(m => EF.Functions.ILike(m.Title, $"{query}%") ? 1 : 0)
+            .OrderByDescending(m => m.Title.ToLower().StartsWith(term) ? 1 : 0)
             .ThenByDescending(m => m.DateAdded)
             .Take(limit)
             .ToListAsync(cancellationToken);
@@ -674,13 +730,12 @@ public class TestTranslationController : ControllerBase
             .ThenInclude(e => e.EmbeddedSubtitles)
             .AsQueryable();
 
-        // Priority: prefix match > substring match
-        showQuery = showQuery.Where(s => 
-            EF.Functions.ILike(s.Title, $"{showTitle}%") ||
-            EF.Functions.ILike(s.Title, $"%{showTitle}%"));
+        // Titles that start with the query sort first.
+        var term = showTitle.ToLowerInvariant();
+        showQuery = showQuery.Where(s => s.Title.ToLower().Contains(term));
 
         var shows = await showQuery
-            .OrderByDescending(s => EF.Functions.ILike(s.Title, $"{showTitle}%") ? 1 : 0)
+            .OrderByDescending(s => s.Title.ToLower().StartsWith(term) ? 1 : 0)
             .ThenByDescending(s => s.DateAdded)
             .Take(limit)
             .ToListAsync(cancellationToken);

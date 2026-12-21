@@ -22,6 +22,10 @@ public interface IBatchFallbackService
     /// <param name="totalBatches">Total number of batches for this file</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>Dictionary mapping position to translated content. Failed items contain original text.</returns>
+    /// <exception cref="Lingarr.Server.Exceptions.BatchFallbackExhaustedException">
+    /// Lines are still untranslated after every split level. The exception carries the lines that
+    /// were translated before giving up.
+    /// </exception>
     Task<Dictionary<int, string>> TranslateWithFallbackAsync(
         List<BatchSubtitleItem> batch,
         IBatchTranslationService batchService,

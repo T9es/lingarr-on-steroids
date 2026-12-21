@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Lingarr.Core.Entities;
+using Lingarr.Core.Enum;
 using Lingarr.Server.Services.Subtitle;
 using Xunit;
 
@@ -17,6 +18,59 @@ public class SubtitleLanguageHelperTests
         Assert.Equal(
             "signs",
             SubtitleLanguageHelper.GetSupplementalOutputCaption(SubtitleLanguageHelper.TypeSignsSongs));
+    }
+
+    [Theory]
+    [InlineData("Non English Parts", true)]
+    [InlineData("For non-English dialogues", true)]
+    [InlineData("English (Non-SDH)", false)]
+    public void DetermineSubtitleType_RecognisesTracksForTheForeignLinesOnly(string title, bool isSupplemental)
+    {
+        var track = new EmbeddedSubtitle { Language = "eng", Title = title, CodecName = "subrip", IsTextBased = true };
+
+        Assert.Equal(
+            isSupplemental,
+            SubtitleLanguageHelper.IsSupplementalSubtitleType(SubtitleLanguageHelper.DetermineSubtitleType(track)));
+    }
+
+    [Fact]
+    public void DetermineSubtitleType_ForcedBitmapWithUsableOcrCueCount_ReturnsForcedDialogue()
+    {
+        var subtitle = new EmbeddedSubtitle
+        {
+            Language = "eng",
+            Title = "English",
+            StreamIndex = 0,
+            IsTextBased = false,
+            IsForced = true,
+            CodecName = "hdmv_pgs_subtitle",
+            OcrStatus = SubtitleOcrStatus.Succeeded,
+            OcrCueCount = 250
+        };
+
+        Assert.Equal(
+            SubtitleLanguageHelper.TypeForcedDialogue,
+            SubtitleLanguageHelper.DetermineSubtitleType(subtitle));
+    }
+
+    [Fact]
+    public void DetermineSubtitleType_ForcedBitmapWithSparseOcrCueCount_StaysForced()
+    {
+        var subtitle = new EmbeddedSubtitle
+        {
+            Language = "eng",
+            Title = "English",
+            StreamIndex = 0,
+            IsTextBased = false,
+            IsForced = true,
+            CodecName = "hdmv_pgs_subtitle",
+            OcrStatus = SubtitleOcrStatus.Succeeded,
+            OcrCueCount = 12
+        };
+
+        Assert.Equal(
+            SubtitleLanguageHelper.TypeForced,
+            SubtitleLanguageHelper.DetermineSubtitleType(subtitle));
     }
 
     [Fact]

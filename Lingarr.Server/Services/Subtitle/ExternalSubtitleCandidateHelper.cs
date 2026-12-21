@@ -21,48 +21,85 @@ public static class ExternalSubtitleCandidateHelper
             return null;
         }
 
-        foreach (var sourceLanguage in configuredSourceLanguages
-                     .Select(SubtitleLanguageHelper.NormalizeLanguageCode)
-                     .Where(language => !string.IsNullOrWhiteSpace(language))
-                     .Distinct(StringComparer.OrdinalIgnoreCase))
+        var languages = configuredSourceLanguages
+            .Select(SubtitleLanguageHelper.NormalizeLanguageCode)
+            .Where(language => !string.IsNullOrWhiteSpace(language))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var candidatesByLanguage = new List<(string Language, IReadOnlyList<Subtitles> Ordered)>();
+        foreach (var sourceLanguage in languages)
         {
             var sourceCandidates = validSubtitles
                 .Where(s => SubtitleLanguageHelper.LanguageMatches(s.Language, sourceLanguage))
                 .ToList();
-            if (sourceCandidates.Count == 0)
+            if (sourceCandidates.Count > 0)
             {
-                continue;
+                candidatesByLanguage.Add(
+                    (sourceLanguage, OrderPrimarySourceCandidates(sourceCandidates, ignoreCaptions)));
             }
+        }
 
-            var cleanCandidate = sourceCandidates
-                .Where(s => !SubtitleLanguageHelper.IsCaptionSubtitleType(GetSubtitleType(s)))
-                .OrderByDescending(ScorePrimarySourceCandidate)
-                .ThenBy(s => s.Path, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(s => s.FileName, StringComparer.OrdinalIgnoreCase)
-                .FirstOrDefault();
-            if (cleanCandidate != null)
+        // First pass: clean (non-pathological) candidates across all configured languages.
+        // A drawing-heavy ASS in an earlier language must not shadow a clean subtitle in a
+        // later one. Pathological candidates sort before captions, so the first item is
+        // only pathological when no non-pathological candidate exists — checking the
+        // first item is sufficient.
+        foreach (var (sourceLanguage, ordered) in candidatesByLanguage)
+        {
+            var first = ordered.FirstOrDefault();
+            if (first != null && !IsPathologicalAssSource(first))
             {
-                return new ExternalSubtitleSourceSelection(cleanCandidate, sourceLanguage);
+                return new ExternalSubtitleSourceSelection(first, sourceLanguage);
             }
+        }
 
-            if (ignoreCaptions)
+        // Last-resort pass: pathological ASS is only used when no clean candidate exists
+        // in any configured language. Pathological still beats captions, so captions are
+        // never preferred over a pathological source.
+        foreach (var (sourceLanguage, ordered) in candidatesByLanguage)
+        {
+            var fallback = ordered.FirstOrDefault(IsPathologicalAssSource);
+            if (fallback != null)
             {
-                continue;
-            }
-
-            var captionCandidate = sourceCandidates
-                .Where(s => SubtitleLanguageHelper.IsCaptionSubtitleType(GetSubtitleType(s)))
-                .OrderByDescending(ScorePrimarySourceCandidate)
-                .ThenBy(s => s.Path, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(s => s.FileName, StringComparer.OrdinalIgnoreCase)
-                .FirstOrDefault();
-            if (captionCandidate != null)
-            {
-                return new ExternalSubtitleSourceSelection(captionCandidate, sourceLanguage);
+                return new ExternalSubtitleSourceSelection(fallback, sourceLanguage);
             }
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Orders candidates by source quality tier: clean full dialogue, pathological ASS fallback, then clean captions.
+    /// Pathological ASS beats captions — captions are only used when no pathological candidate exists.
+    /// </summary>
+    public static IReadOnlyList<Subtitles> OrderPrimarySourceCandidates(
+        IEnumerable<Subtitles> subtitles,
+        bool ignoreCaptions)
+    {
+        var validSubtitles = subtitles
+            .Where(s => !ShouldSkipAsPrimarySource(s))
+            .Where(s => !IsSupplementalOrCommentary(s))
+            .ToList();
+
+        var cleanCandidates = OrderCandidates(
+            validSubtitles
+                .Where(s => !IsPathologicalAssSource(s))
+                .Where(s => !SubtitleLanguageHelper.IsCaptionSubtitleType(GetSubtitleType(s))));
+        var pathologicalCandidates = OrderCandidates(
+            validSubtitles
+                .Where(IsPathologicalAssSource)
+                .Where(s => !ignoreCaptions ||
+                            !SubtitleLanguageHelper.IsCaptionSubtitleType(GetSubtitleType(s))));
+        var captionCandidates = OrderCandidates(
+            validSubtitles
+                .Where(s => !IsPathologicalAssSource(s))
+                .Where(s => SubtitleLanguageHelper.IsCaptionSubtitleType(GetSubtitleType(s))));
+
+        return cleanCandidates
+            .Concat(pathologicalCandidates)
+            .Concat(ignoreCaptions ? Enumerable.Empty<Subtitles>() : captionCandidates)
+            .ToList();
     }
 
     public static bool ShouldSkipAsPrimarySource(Subtitles subtitle)
@@ -70,15 +107,29 @@ public static class ExternalSubtitleCandidateHelper
         return IsTemporarySource(subtitle) ||
                IsLingarrExtractedArtifact(subtitle) ||
                IsSparseSubtitleFile(subtitle) ||
-               IsCorruptTextSubtitleFile(subtitle) ||
-               IsPathologicalAssSource(subtitle);
+               IsCorruptTextSubtitleFile(subtitle);
     }
 
+    /// <summary>
+    /// Whether the file is not the main translation of a media file, judged with the fixed
+    /// <see cref="SubtitleExtractionService.MinimumDialogueEntries"/> floor. Use the overload
+    /// with a floor when the media's runtime is known.
+    /// </summary>
     public static bool ShouldSkipAsMainTarget(Subtitles subtitle)
+    {
+        return ShouldSkipAsMainTarget(subtitle, SubtitleExtractionService.MinimumDialogueEntries);
+    }
+
+    /// <summary>
+    /// Whether the file is not the main translation of a media file. A file with fewer than
+    /// <paramref name="minimumDialogueEntries"/> entries is a stub (signs, songs, a cut-off
+    /// translation) rather than a translation.
+    /// </summary>
+    public static bool ShouldSkipAsMainTarget(Subtitles subtitle, int minimumDialogueEntries)
     {
         return IsTemporarySource(subtitle) ||
                IsLingarrExtractedArtifact(subtitle) ||
-               IsSparseSubtitleFile(subtitle) ||
+               IsSparseSubtitleFile(subtitle, minimumDialogueEntries) ||
                IsSupplementalOrCommentary(subtitle);
     }
 
@@ -109,6 +160,11 @@ public static class ExternalSubtitleCandidateHelper
 
     public static bool IsSparseSubtitleFile(Subtitles subtitle)
     {
+        return IsSparseSubtitleFile(subtitle, SubtitleExtractionService.MinimumDialogueEntries);
+    }
+
+    public static bool IsSparseSubtitleFile(Subtitles subtitle, int minimumDialogueEntries)
+    {
         if (string.IsNullOrWhiteSpace(subtitle.Path) || !File.Exists(subtitle.Path))
         {
             return false;
@@ -116,7 +172,7 @@ public static class ExternalSubtitleCandidateHelper
 
         try
         {
-            return SubtitleExtractionService.IsSparseSubtitle(subtitle.Path);
+            return SubtitleExtractionService.IsSparseSubtitle(subtitle.Path, minimumDialogueEntries);
         }
         catch
         {
@@ -143,9 +199,14 @@ public static class ExternalSubtitleCandidateHelper
 
     public static bool IsPathologicalAssSource(Subtitles subtitle)
     {
+        return AnalyzeAssSource(subtitle)?.IsPathological == true;
+    }
+
+    private static AssSubtitleSourceAnalysis? AnalyzeAssSource(Subtitles subtitle)
+    {
         if (string.IsNullOrWhiteSpace(subtitle.Path) || !File.Exists(subtitle.Path))
         {
-            return false;
+            return null;
         }
 
         var normalizedFormat = SubtitleOutputModeHelper.NormalizeFormat(
@@ -154,19 +215,18 @@ public static class ExternalSubtitleCandidateHelper
                 : Path.GetExtension(subtitle.Path));
         if (!SubtitleOutputModeHelper.IsAssFormat(normalizedFormat))
         {
-            return false;
+            return null;
         }
 
         try
         {
             using var stream = File.OpenRead(subtitle.Path);
             var subtitles = new SsaParser().ParseStream(stream, Encoding.UTF8);
-            var analysis = AssSubtitleSourceAnalyzer.AnalyzeSubtitleItems(subtitles);
-            return analysis.IsPathological;
+            return AssSubtitleSourceAnalyzer.AnalyzeSubtitleItems(subtitles);
         }
         catch
         {
-            return false;
+            return null;
         }
     }
 
@@ -226,7 +286,22 @@ public static class ExternalSubtitleCandidateHelper
             score += Math.Min(entryCount.Value, 2_000) / 25;
         }
 
+        score += GetPathologicalAssScoreAdjustment(subtitle);
+
         return score;
+    }
+
+    private static int GetPathologicalAssScoreAdjustment(Subtitles subtitle)
+    {
+        return AnalyzeAssSource(subtitle)?.ContentScoreAdjustment ?? 0;
+    }
+
+    private static IEnumerable<Subtitles> OrderCandidates(IEnumerable<Subtitles> subtitles)
+    {
+        return subtitles
+            .OrderByDescending(ScorePrimarySourceCandidate)
+            .ThenBy(s => s.Path, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(s => s.FileName, StringComparer.OrdinalIgnoreCase);
     }
 
     private static string ExtractReadablePayload(string line)

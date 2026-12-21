@@ -13,7 +13,8 @@
         <p class="text-secondary-content text-xs leading-5">
             {{ translate('settings.services.nanoGptDescription') }}
         </p>
-        <div class="rounded-md bg-yellow-500/10 p-3 text-sm leading-5 text-yellow-300">
+        <div
+            class="border-warning/40 bg-warning-soft text-warning rounded-md border p-3 text-sm leading-5">
             {{ translate('settings.services.nanoGptReliabilityWarning') }}
         </div>
 
@@ -26,7 +27,7 @@
             :error-message="translate('settings.services.apiKeyError')"
             @update:validation="(val) => (apiKeyIsValid = val)" />
 
-        <div class="border-secondary/60 bg-tertiary rounded-md border p-3">
+        <div class="border-field bg-tertiary rounded-md border p-3">
             <ToggleButton v-model="subscriptionModelsOnly" @toggle:update="refreshModels">
                 <span class="text-primary-content text-sm font-medium">
                     {{ translate('settings.services.nanoGptSubscriptionOnly') }}
@@ -52,34 +53,26 @@
 
         <div
             v-if="selectedModelIsPaid"
-            class="rounded-md bg-yellow-500/10 p-3 text-sm text-yellow-300">
+            class="border-warning/40 bg-warning-soft text-warning rounded-md border p-3 text-sm">
             {{ translate('settings.services.nanoGptPaidModelWarning') }}
         </div>
         <div
             v-if="selectedModelHasKnownIssues"
-            class="rounded-md bg-red-500/10 p-3 text-sm leading-5 text-red-300">
+            class="border-danger/40 bg-danger-soft text-danger rounded-md border p-3 text-sm leading-5">
             {{ translate('settings.services.nanoGptKnownIssueModelWarning') }}
         </div>
         <div
             v-if="selectedModelLacksStructuredOutput"
-            class="rounded-md bg-yellow-500/10 p-3 text-sm text-yellow-300">
+            class="border-warning/40 bg-warning-soft text-warning rounded-md border p-3 text-sm">
             {{ translate('settings.services.nanoGptStructuredOutputWarning') }}
         </div>
 
-        <p class="text-secondary-content text-sm leading-6">
-            {{ translate('settings.services.batchSupportAvailable') }}
-            <a
-                class="text-accent cursor-pointer underline transition hover:brightness-125"
-                @click="router.push({ name: 'subtitle-settings' })">
-                {{ translate('settings.services.batchSupportLink') }}
-            </a>
-        </p>
+        <BatchSupportNote />
     </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue'
-import { useRouter } from 'vue-router'
 import InputComponent from '@/components/common/InputComponent.vue'
 import SelectComponent from '@/components/common/SelectComponent.vue'
 import ToggleButton from '@/components/common/ToggleButton.vue'
@@ -87,12 +80,12 @@ import { useSettingStore } from '@/store/setting'
 import { SETTINGS, type SelectComponentExpose } from '@/ts'
 import { useModelOptions } from '@/composables/useModelOptions'
 import { useI18n } from '@/plugins/i18n'
+import BatchSupportNote from '@/components/features/settings/services/BatchSupportNote.vue'
 
 const { translate } = useI18n()
 const settingsStore = useSettingStore()
 const selectRef = useTemplateRef<SelectComponentExpose>('selectRef')
 const { options, errorMessage, loadOptions } = useModelOptions(selectRef)
-const router = useRouter()
 const emit = defineEmits(['save'])
 
 const apiKeyIsValid = ref(false)

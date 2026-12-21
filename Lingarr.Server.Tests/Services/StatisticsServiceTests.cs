@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Lingarr.Core.Data;
 using Lingarr.Core.Entities;
@@ -47,6 +48,50 @@ public class StatisticsServiceTests : IDisposable
     {
         _connection.Close();
         _serviceProvider.Dispose();
+    }
+
+    [Fact]
+    public async Task UpdateTranslationStatistics_WhenTheDatabaseHoldsSeveralTotals_StillCounts()
+    {
+        // Installs whose first translations finished together hold more than one row.
+        using (var scope = _scopeFactory.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<LingarrDbContext>();
+            dbContext.Statistics.AddRange(new Statistics(), new Statistics());
+            await dbContext.SaveChangesAsync();
+        }
+
+        var service = new StatisticsService(_scopeFactory, _cache);
+        await service.UpdateTranslationStatisticsFromSubtitles(
+            new TranslationRequest
+            {
+                Title = "Example",
+                SourceLanguage = "en",
+                TargetLanguage = "pl",
+                MediaType = MediaType.Movie,
+                Status = TranslationStatus.InProgress
+            },
+            "gemini",
+            [new SubtitleItem { Lines = ["one", "two"] }]);
+
+        Assert.Equal(2, (await service.GetStatistics()).TotalLinesTranslated);
+    }
+
+    [Fact]
+    public async Task GetOrCreateStatistics_WhenCalledTogether_CreatesOneRow()
+    {
+        var databaseName = Guid.NewGuid().ToString("N");
+        LingarrDbContext Open() => new(new DbContextOptionsBuilder<LingarrDbContext>()
+            .UseInMemoryDatabase(databaseName).Options);
+
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(async () =>
+        {
+            await using var dbContext = Open();
+            await StatisticsService.GetOrCreateStatistics(dbContext);
+        })));
+
+        await using var check = Open();
+        Assert.Equal(1, await check.Statistics.CountAsync());
     }
 
     [Fact]
@@ -145,6 +190,69 @@ public class StatisticsServiceTests : IDisposable
         // Assert
         Assert.NotNull(result1);
         Assert.Same(result1, result2); // Should be same cached reference
+    }
+
+    [Fact]
+    public async Task GetFilteredStatistics_ShouldAggregateOnlyMatchingCompletedRequests()
+    {
+        var now = DateTime.UtcNow;
+        var startDate = now.AddDays(-1);
+        var endDate = now.AddDays(1);
+
+        using (var scope = _scopeFactory.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<LingarrDbContext>();
+            dbContext.TranslationRequests.AddRange(
+                new TranslationRequest
+                {
+                    Title = "Included movie",
+                    SourceLanguage = "en",
+                    TargetLanguage = "pl",
+                    MediaType = MediaType.Movie,
+                    Status = TranslationStatus.Completed,
+                    CompletedAt = now,
+                    SourceSubtitleEntryCount = 120
+                },
+                new TranslationRequest
+                {
+                    Title = "Included episode",
+                    SourceLanguage = "en",
+                    TargetLanguage = "pl",
+                    MediaType = MediaType.Episode,
+                    Status = TranslationStatus.Completed,
+                    CompletedAt = now.AddHours(-2),
+                    SourceSubtitleEntryCount = 80
+                },
+                new TranslationRequest
+                {
+                    Title = "Failed request",
+                    SourceLanguage = "en",
+                    TargetLanguage = "pl",
+                    MediaType = MediaType.Movie,
+                    Status = TranslationStatus.Failed,
+                    CompletedAt = now,
+                    SourceSubtitleEntryCount = 900
+                },
+                new TranslationRequest
+                {
+                    Title = "Outside range",
+                    SourceLanguage = "en",
+                    TargetLanguage = "pl",
+                    MediaType = MediaType.Movie,
+                    Status = TranslationStatus.Completed,
+                    CompletedAt = now.AddDays(-2),
+                    SourceSubtitleEntryCount = 700
+                });
+            await dbContext.SaveChangesAsync();
+        }
+
+        var service = new StatisticsService(_scopeFactory, _cache);
+
+        var result = await service.GetFilteredStatistics(startDate, endDate);
+
+        Assert.Equal(2, result.TranslationCount);
+        Assert.Equal(200, result.LinesCount);
+        Assert.Equal(2, result.FilesCount);
     }
 
     [Fact]

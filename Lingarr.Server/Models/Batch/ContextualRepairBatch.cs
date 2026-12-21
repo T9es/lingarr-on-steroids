@@ -20,6 +20,11 @@ public class ContextualRepairBatch
     /// The context ranges used to build this batch (for logging)
     /// </summary>
     public List<ContextRange> Ranges { get; set; } = new();
+
+    /// <summary>
+    /// How many positions before and after a failed line its repair context may reach.
+    /// </summary>
+    public int ContextRadius { get; set; }
 }
 
 /// <summary>

@@ -41,10 +41,9 @@ public class NanoGptService : OpenAiService
         IHttpClientFactory httpClientFactory,
         IMemoryCache cache,
         IDashboardService? dashboardService = null,
-        ITokenUsageService? tokenUsageService = null,
         ITranslationPromptAugmenter? translationPromptAugmenter = null,
         IProviderCircuitBreaker? circuitBreaker = null)
-        : base(settings, logger, httpClientFactory.CreateClient(nameof(NanoGptService)), dashboardService, tokenUsageService, translationPromptAugmenter, circuitBreaker)
+        : base(settings, logger, httpClientFactory.CreateClient(nameof(NanoGptService)), dashboardService, translationPromptAugmenter, circuitBreaker)
     {
         _usageService = usageService;
         _httpClientFactory = httpClientFactory;
@@ -204,7 +203,7 @@ public class NanoGptService : OpenAiService
                     _maxRetries);
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
             }
             catch (HttpRequestException ex) when (
                 ex.StatusCode == HttpStatusCode.ServiceUnavailable ||
@@ -227,7 +226,7 @@ public class NanoGptService : OpenAiService
                     _maxRetries);
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -253,7 +252,7 @@ public class NanoGptService : OpenAiService
                     _maxRetries);
 
                 await Task.Delay(delay, linked.Token).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(delay.Ticks * _retryDelayMultiplier);
+                delay = RetryDelayPolicy.Next(delay, _retryDelayMultiplier);
             }
             catch (Exception ex)
             {
@@ -656,8 +655,7 @@ public class NanoGptService : OpenAiService
 
             var requested = subtitleBatch[item.Position];
             var requestedSourceKey = BatchTranslationResponseMapper.GetSourceKey(requested);
-            if (string.IsNullOrWhiteSpace(item.SourceKey) ||
-                !string.Equals(item.SourceKey, requestedSourceKey, StringComparison.Ordinal))
+            if (!BatchTranslationResponseMapper.SourceKeyMatches(item.SourceKey, requestedSourceKey))
             {
                 return null;
             }

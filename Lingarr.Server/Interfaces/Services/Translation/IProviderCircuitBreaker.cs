@@ -13,7 +13,7 @@ public interface IProviderCircuitBreaker
     /// Checks whether the given provider is currently allowed to make requests.
     /// Throws <see cref="ProviderCircuitOpenException"/> if the provider is in cooldown.
     /// </summary>
-    /// <param name="providerName">The service name (e.g. "crofai", "gemini", "deepseek")</param>
+    /// <param name="providerName">The service name (e.g. "openai", "gemini", "deepseek")</param>
     /// <param name="cancellationToken">Cancellation token</param>
     Task EnsureAllowedAsync(string providerName, CancellationToken cancellationToken);
 

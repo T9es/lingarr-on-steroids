@@ -8,7 +8,7 @@
                 <div
                     :class="sizeClasses"
                     class="bg-secondary max-h-[90vh] w-full overflow-hidden rounded-lg shadow-xl">
-                    <div class="border-accent flex items-center justify-between border-b px-4 py-3">
+                    <div class="border-field flex items-center justify-between border-b px-4 py-3">
                         <h2 class="text-primary-content text-lg font-semibold">
                             <slot name="header" />
                         </h2>
@@ -31,7 +31,7 @@
                     <div :class="bodyClasses">
                         <slot />
                     </div>
-                    <div class="border-accent flex justify-end gap-2 border-t px-4 py-3">
+                    <div class="border-field flex justify-end gap-2 border-t px-4 py-3">
                         <slot name="footer" />
                     </div>
                 </div>

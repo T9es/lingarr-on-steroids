@@ -21,6 +21,7 @@ using Lingarr.Server.Models.Subtitle;
 using Lingarr.Server.Models.Translation;
 using Lingarr.Server.Services;
 using Lingarr.Server.Services.Subtitle;
+using Lingarr.Server.Services.Translation;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -262,6 +263,84 @@ public class TranslationJobTests : IDisposable
     }
 
     [Fact]
+    public async Task ExecuteAsync_WhenOutputFilenameExceedsLimit_WritesFittingShortTagFallback()
+    {
+        // Media base long enough that the full-tag output (base.pl.lingarr.srt) exceeds
+        // the 255-byte filesystem limit while the short-tag fallback (base.pl.-ai-.srt)
+        // still fits. The job must skip the too-long candidate and publish the fitting one.
+        var longBase = new string('A', 241);
+        var mediaFileName = $"{longBase}.mkv";
+        var mediaPath = Path.Combine(_tempDirectory, mediaFileName);
+        var sourceSubtitlePath = Path.Combine(_tempDirectory, $"{longBase}.en.srt");
+        await File.WriteAllTextAsync(mediaPath, string.Empty);
+        await File.WriteAllTextAsync(
+            sourceSubtitlePath,
+            string.Join(
+                Environment.NewLine + Environment.NewLine,
+                Enumerable.Range(1, SubtitleExtractionService.MinimumDialogueEntries)
+                    .Select(index =>
+                    {
+                        var start = TimeSpan.FromSeconds(index);
+                        var end = TimeSpan.FromSeconds(index + 1);
+                        return $"{index}{Environment.NewLine}{start:hh\\:mm\\:ss},000 --> {end:hh\\:mm\\:ss},000{Environment.NewLine}Hello {index}";
+                    })));
+
+        var movie = CreateMovie(31);
+        movie.Path = _tempDirectory;
+        movie.FileName = mediaFileName;
+        var request = new TranslationRequest
+        {
+            MediaId = movie.Id,
+            Title = movie.Title,
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.Pending,
+            SubtitleToTranslate = sourceSubtitlePath,
+            SourceSubtitleFormat = ".srt",
+            SubtitleOutputMode = "match-source",
+            RequiredOutputFormats = ".srt",
+            IsActive = true
+        };
+
+        _dbContext.Movies.Add(movie);
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var subtitleService = new SubtitleService(NullLogger<SubtitleService>.Instance);
+        var translationServiceMock = new Mock<ITranslationService>();
+        translationServiceMock
+            .Setup(service => service.TranslateAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string text, string _, string _, List<string>? _, List<string>? _, CancellationToken _) =>
+                text.Replace("Hello", "Czesc", StringComparison.Ordinal));
+
+        var job = BuildExecutableJob(
+            subtitleService,
+            Mock.Of<ISubtitleExtractionService>(),
+            translationServiceMock.Object,
+            CreatePassingQualityValidator().Object,
+            settingOverrides: new Dictionary<string, string>
+            {
+                [SettingKeys.Translation.EmbedInContainer] = "false",
+                [SettingKeys.Translation.EmbedWhenPathTooLong] = "false"
+            });
+
+        await job.ExecuteAsync(request.Id, CancellationToken.None);
+
+        var updatedRequest = await _dbContext.TranslationRequests.SingleAsync(item => item.Id == request.Id);
+        Assert.NotNull(updatedRequest.TranslatedSubtitle);
+        Assert.Equal(TranslationStatus.Completed, updatedRequest.Status);
+        Assert.EndsWith($"{longBase}.pl.-ai-.srt", updatedRequest.TranslatedSubtitle, StringComparison.Ordinal);
+        Assert.True(File.Exists(updatedRequest.TranslatedSubtitle));
+    }
+
+    [Fact]
     public async Task BuildOcrTranslationPromptContextAsync_ForEpisode_DoesNotFollowAutoIncludeCycles()
     {
         var show = new Show
@@ -446,6 +525,108 @@ public class TranslationJobTests : IDisposable
     }
 
     [Fact]
+    public void EmbeddedSourceLanguageMismatchesRequest_ReturnsFalse_ForAdoptedContradictionStream()
+    {
+        var request = new TranslationRequest
+        {
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            Title = "Adopted contradiction source",
+            MediaType = MediaType.Episode,
+            Status = TranslationStatus.Pending
+        };
+        var selectedSubtitle = new EmbeddedSubtitle
+        {
+            StreamIndex = 1,
+            Language = "jpn",
+            Title = "ASS",
+            CodecName = "ass",
+            IsTextBased = true,
+            IsForced = true,
+            DetectedLanguage = "en",
+            DetectedLanguageConfidence = 0.96,
+            LanguageDetectionMethod = "script-ratio+stopwords",
+            LanguageDetectionVersion = SubtitleLanguageHelper.CurrentLanguageDetectionVersion
+        };
+
+        var result = TranslationJob.EmbeddedSourceLanguageMismatchesRequest(request, selectedSubtitle);
+
+        Assert.False(result);
+    }
+
+    [Theory]
+    [InlineData(0.89, 0)]
+    [InlineData(0.96, 1)]
+    public void EmbeddedSourceLanguageMismatchesRequest_ReturnsTrue_WhenDetectionIsNotTrustworthy(
+        double confidence,
+        int versionOffset)
+    {
+        var request = new TranslationRequest
+        {
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            Title = "Untrusted detection source",
+            MediaType = MediaType.Episode,
+            Status = TranslationStatus.Pending
+        };
+        var selectedSubtitle = new EmbeddedSubtitle
+        {
+            StreamIndex = 1,
+            Language = "jpn",
+            CodecName = "ass",
+            IsTextBased = true,
+            DetectedLanguage = "en",
+            DetectedLanguageConfidence = confidence,
+            LanguageDetectionVersion = SubtitleLanguageHelper.CurrentLanguageDetectionVersion - versionOffset
+        };
+
+        var result = TranslationJob.EmbeddedSourceLanguageMismatchesRequest(request, selectedSubtitle);
+
+        Assert.True(result);
+    }
+
+    [Fact]
+    public void GetUnsafeSourceCancellationReason_ReturnsNull_ForAdoptedContradictionStream()
+    {
+        var request = new TranslationRequest
+        {
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            Title = "Adopted contradiction source",
+            MediaType = MediaType.Episode,
+            Status = TranslationStatus.Pending,
+            SourceSubtitleType = SubtitleLanguageHelper.TypeFull,
+            SourceSubtitleEntryCount = 274,
+            SourceSubtitleFormat = ".ass"
+        };
+        var selectedSubtitle = new EmbeddedSubtitle
+        {
+            StreamIndex = 1,
+            Language = "jpn",
+            Title = "ASS",
+            CodecName = "ass",
+            IsTextBased = true,
+            IsForced = true,
+            DetectedLanguage = "en",
+            DetectedLanguageConfidence = 0.96,
+            LanguageDetectionMethod = "script-ratio+stopwords",
+            LanguageDetectionVersion = SubtitleLanguageHelper.CurrentLanguageDetectionVersion
+        };
+        var settings = new Dictionary<string, string>
+        {
+            [SettingKeys.Translation.TranslateSupplementalSubtitles] = "false"
+        };
+
+        var reason = TranslationJob.GetUnsafeSourceCancellationReason(
+            request,
+            selectedSubtitle,
+            [],
+            settings);
+
+        Assert.Null(reason);
+    }
+
+    [Fact]
     public void GetUnsafeSourceCancellationReason_ReturnsReason_ForSparseNeutralEmbeddedPrimarySource()
     {
         var request = new TranslationRequest
@@ -491,7 +672,53 @@ public class TranslationJobTests : IDisposable
     }
 
     [Fact]
-    public void GetUnsafeSourceCancellationReason_ReturnsReason_ForFragmentedAssSource()
+    public void GetUnsafeSourceCancellationReason_UsesDurationAwareThresholdWhenProvided()
+    {
+        var request = new TranslationRequest
+        {
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            Title = "Short-form dialogue source",
+            MediaType = MediaType.Episode,
+            Status = TranslationStatus.Pending,
+            SourceSubtitleType = SubtitleLanguageHelper.TypeFull,
+            SourceSubtitleEntryCount = 33,
+            IsForcedSubtitle = false,
+            SourceSubtitleFormat = ".srt"
+        };
+        var settings = new Dictionary<string, string>
+        {
+            [SettingKeys.Translation.TranslateSupplementalSubtitles] = "false"
+        };
+
+        var legacyReason = TranslationJob.GetUnsafeSourceCancellationReason(
+            request,
+            selectedSubtitle: null,
+            [],
+            settings);
+        var shortFormReason = TranslationJob.GetUnsafeSourceCancellationReason(
+            request,
+            selectedSubtitle: null,
+            [],
+            settings,
+            SubtitleExtractionService.GetMinimumDialogueEntries(270));
+        var strictReason = TranslationJob.GetUnsafeSourceCancellationReason(
+            request,
+            selectedSubtitle: null,
+            [],
+            settings,
+            minimumDialogueEntries: 40);
+
+        Assert.NotNull(legacyReason);
+        Assert.Contains("only 33 entries", legacyReason);
+        Assert.Contains("threshold is 50", legacyReason);
+        Assert.Null(shortFormReason);
+        Assert.NotNull(strictReason);
+        Assert.Contains("threshold is 40", strictReason);
+    }
+
+    [Fact]
+    public void GetUnsafeSourceCancellationReason_ReturnsNoReason_ForFragmentedAssSource()
     {
         var request = new TranslationRequest
         {
@@ -525,8 +752,1650 @@ public class TranslationJobTests : IDisposable
                 .ToList(),
             settings);
 
+        Assert.Null(reason);
+    }
+
+    [Fact]
+    public void GetUnsafeSourceCancellationReason_StillReturnsReason_ForDisabledSupplementalSource()
+    {
+        var request = new TranslationRequest
+        {
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            Title = "Forced source",
+            MediaType = MediaType.Episode,
+            Status = TranslationStatus.Pending,
+            SourceSubtitleType = SubtitleLanguageHelper.TypeForced,
+            SourceSubtitleEntryCount = 50,
+            SourceSubtitleFormat = ".ass"
+        };
+        var settings = new Dictionary<string, string>
+        {
+            [SettingKeys.Translation.TranslateSupplementalSubtitles] = "false"
+        };
+
+        var reason = TranslationJob.GetUnsafeSourceCancellationReason(
+            request,
+            selectedSubtitle: null,
+            [],
+            settings);
+
         Assert.NotNull(reason);
-        Assert.Contains("pathological", reason, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("supplemental subtitle translation is disabled", reason);
+    }
+
+    [Fact]
+    public void GetUnsafeSourceCancellationReason_StillReturnsReason_ForEmbeddedSourceLanguageMismatch()
+    {
+        var request = new TranslationRequest
+        {
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            Title = "Mismatched source",
+            MediaType = MediaType.Episode,
+            Status = TranslationStatus.Pending,
+            SourceSubtitleType = SubtitleLanguageHelper.TypeFull,
+            SourceSubtitleEntryCount = 50,
+            SourceSubtitleFormat = ".srt"
+        };
+        var selectedSubtitle = new EmbeddedSubtitle
+        {
+            StreamIndex = 1,
+            Language = "pol",
+            CodecName = "subrip",
+            IsTextBased = true
+        };
+        var settings = new Dictionary<string, string>
+        {
+            [SettingKeys.Translation.TranslateSupplementalSubtitles] = "false"
+        };
+
+        var reason = TranslationJob.GetUnsafeSourceCancellationReason(
+            request,
+            selectedSubtitle,
+            [],
+            settings);
+
+        Assert.NotNull(reason);
+        Assert.Contains("does not match request source language", reason);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenSourceIsUnsafe_MarksRequestFailedAndLogsRetryableReason()
+    {
+        var sourceSubtitlePath = Path.Combine(_tempDirectory, "unsafe-source.en.srt");
+        await File.WriteAllTextAsync(
+            sourceSubtitlePath,
+            "1\n00:00:01,000 --> 00:00:02,000\nHello");
+
+        var movie = CreateMovie(24);
+        movie.Path = _tempDirectory;
+        var request = CreatePendingMovieRequest(movie, sourceSubtitlePath);
+        request.RetryCount = 2;
+
+        _dbContext.Movies.Add(movie);
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var job = BuildExecutableJob(
+            new SubtitleService(NullLogger<SubtitleService>.Instance),
+            Mock.Of<ISubtitleExtractionService>(),
+            Mock.Of<ITranslationService>());
+
+        await job.ExecuteAsync(request.Id, CancellationToken.None);
+
+        var updatedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Failed, updatedRequest.Status);
+        Assert.Null(updatedRequest.CompletedAt);
+        Assert.NotNull(updatedRequest.FailedAt);
+        Assert.Equal(3, updatedRequest.RetryCount);
+        Assert.Null(updatedRequest.IsActive);
+        Assert.Null(updatedRequest.NextRetryAt);
+
+        var errorLog = await _dbContext.TranslationRequestLogs
+            .Where(log => log.TranslationRequestId == request.Id && log.Level == "Error")
+            .SingleAsync();
+        Assert.Equal(
+            "Translation failed before execution because the selected source is obsolete or unsafe.",
+            errorLog.Message);
+        Assert.Contains("only 1 entries", errorLog.Details);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenAdoptedContradictionStreamPassesUnsafeGate_CompletesTranslation()
+    {
+        var sourceSubtitlePath = Path.Combine(_tempDirectory, "adopted-contradiction.en.srt");
+        await File.WriteAllTextAsync(sourceSubtitlePath, BuildSrtContent(274));
+
+        var movie = CreateMovie(61);
+        movie.Path = _tempDirectory;
+        var request = CreatePendingMovieRequest(movie, sourceSubtitlePath);
+        request.SourceSubtitleType = SubtitleLanguageHelper.TypeFull;
+
+        // Shape of the live Initial D failure: the full dialogue track is tagged jpn but its
+        // content is English, and the resolver adopted it while keeping the request language en.
+        var selectedSubtitle = new EmbeddedSubtitle
+        {
+            MovieId = movie.Id,
+            StreamIndex = 1,
+            Language = "jpn",
+            Title = "ASS",
+            CodecName = "ass",
+            IsTextBased = true,
+            IsForced = true,
+            DetectedLanguage = "en",
+            DetectedLanguageConfidence = 0.96,
+            LanguageDetectionMethod = "script-ratio+stopwords",
+            LanguageCheckedAt = DateTime.UtcNow,
+            LanguageDetectionVersion = SubtitleLanguageHelper.CurrentLanguageDetectionVersion
+        };
+
+        _dbContext.Movies.Add(movie);
+        _dbContext.EmbeddedSubtitles.Add(selectedSubtitle);
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var resolverMock = new Mock<ISourceSubtitleResolver>();
+        resolverMock
+            .Setup(service => service.PrepareTranslationSourceAsync(
+                It.IsAny<TranslationRequest>(),
+                It.IsAny<TranslationSourcePreparationOptions>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PreparedTranslationSource(
+                sourceSubtitlePath,
+                selectedSubtitle,
+                SubtitleExtractionService.CountSubtitleEntries(sourceSubtitlePath),
+                false));
+
+        var translationServiceMock = new Mock<ITranslationService>();
+        translationServiceMock
+            .Setup(service => service.TranslateAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync("Przetlumaczona linia");
+
+        var job = BuildExecutableJob(
+            new SubtitleService(NullLogger<SubtitleService>.Instance),
+            Mock.Of<ISubtitleExtractionService>(),
+            translationServiceMock.Object,
+            sourceSubtitleResolverOverride: resolverMock.Object);
+
+        await job.ExecuteAsync(request.Id, CancellationToken.None);
+
+        var updatedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Completed, updatedRequest.Status);
+        Assert.NotNull(updatedRequest.TranslatedSubtitle);
+        translationServiceMock.Verify(
+            service => service.TranslateAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<CancellationToken>()),
+            Times.AtLeast(1));
+
+        var logs = await _dbContext.TranslationRequestLogs
+            .Where(log => log.TranslationRequestId == request.Id)
+            .ToListAsync();
+        Assert.DoesNotContain(
+            logs,
+            log => log.Message == "Translation failed before execution because the selected source is obsolete or unsafe.");
+    }
+
+    [Fact]
+    public async Task TryCancelObsoleteUnsafeSourceAsync_MarksRequestFailedAndPersistsReason()
+    {
+        var movie = CreateMovie(41);
+        movie.Path = _tempDirectory;
+        var request = CreateUnsafeSparseMovieRequest(movie, 101, "owner-1");
+
+        _dbContext.Movies.Add(movie);
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var job = BuildUnsafeKillJob(CreateMediaSubtitleProcessorMock(0));
+
+        var cancelled = await job.TryCancelObsoleteUnsafeSourceAsync(
+            request,
+            selectedSubtitle: null,
+            subtitles: [],
+            settings: new Dictionary<string, string>(),
+            cancellationToken: CancellationToken.None,
+            ownershipToken: "owner-1");
+
+        Assert.True(cancelled);
+
+        var updatedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Failed, updatedRequest.Status);
+        Assert.Null(updatedRequest.NextRetryAt);
+
+        var errorLog = await _dbContext.TranslationRequestLogs
+            .Where(log => log.TranslationRequestId == request.Id && log.Level == "Error")
+            .SingleAsync();
+        Assert.Equal(
+            "Translation failed before execution because the selected source is obsolete or unsafe.",
+            errorLog.Message);
+        Assert.Contains("only 1 entries", errorLog.Details);
+    }
+
+    [Fact]
+    public async Task TryCancelObsoleteUnsafeSourceAsync_WhenMediaNowHasValidSource_ReProcessesOnce()
+    {
+        var movie = CreateMovie(42);
+        movie.Path = _tempDirectory;
+        var request = CreateUnsafeSparseMovieRequest(movie, 102, "owner-1");
+
+        _dbContext.Movies.Add(movie);
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var processorMock = CreateMediaSubtitleProcessorMock(1);
+        var job = BuildUnsafeKillJob(processorMock);
+
+        var cancelled = await job.TryCancelObsoleteUnsafeSourceAsync(
+            request,
+            selectedSubtitle: null,
+            subtitles: [],
+            settings: new Dictionary<string, string>(),
+            cancellationToken: CancellationToken.None,
+            ownershipToken: "owner-1");
+
+        Assert.True(cancelled);
+
+        var updatedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Failed, updatedRequest.Status);
+
+        processorMock.Verify(processor => processor.ProcessMediaForceAsync(
+            It.IsAny<Lingarr.Core.Interfaces.IMedia>(),
+            It.IsAny<MediaType>(),
+            It.IsAny<bool>(),
+            It.IsAny<bool>(),
+            It.IsAny<bool>(),
+            It.IsAny<bool>(),
+            It.IsAny<int?>(),
+            true), Times.Once);
+    }
+
+    [Fact]
+    public async Task TryCancelObsoleteUnsafeSourceAsync_WhenReProcessFindsNoValidSource_StaysFailedWithoutNewRequest()
+    {
+        var movie = CreateMovie(43);
+        movie.Path = _tempDirectory;
+        var request = CreateUnsafeSparseMovieRequest(movie, 103, "owner-1");
+
+        _dbContext.Movies.Add(movie);
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var processorMock = CreateMediaSubtitleProcessorMock(0);
+        var job = BuildUnsafeKillJob(processorMock);
+
+        var cancelled = await job.TryCancelObsoleteUnsafeSourceAsync(
+            request,
+            selectedSubtitle: null,
+            subtitles: [],
+            settings: new Dictionary<string, string>(),
+            cancellationToken: CancellationToken.None,
+            ownershipToken: "owner-1");
+
+        Assert.True(cancelled);
+
+        var updatedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Failed, updatedRequest.Status);
+        Assert.Equal(1, await _dbContext.TranslationRequests.CountAsync());
+
+        processorMock.Verify(processor => processor.ProcessMediaForceAsync(
+            It.IsAny<Lingarr.Core.Interfaces.IMedia>(),
+            It.IsAny<MediaType>(),
+            It.IsAny<bool>(),
+            It.IsAny<bool>(),
+            It.IsAny<bool>(),
+            It.IsAny<bool>(),
+            It.IsAny<int?>(),
+            It.IsAny<bool>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task TryCancelObsoleteUnsafeSourceAsync_SecondKillWithinWindow_DoesNotReProcessAgain()
+    {
+        var movie = CreateMovie(44);
+        movie.Path = _tempDirectory;
+        var firstRequest = CreateUnsafeSparseMovieRequest(movie, 104, "owner-1");
+        var secondRequest = CreateUnsafeSparseMovieRequest(movie, 105, "owner-2");
+        secondRequest.TargetLanguage = "de";
+
+        _dbContext.Movies.Add(movie);
+        _dbContext.TranslationRequests.AddRange(firstRequest, secondRequest);
+        await _dbContext.SaveChangesAsync();
+
+        var processorMock = CreateMediaSubtitleProcessorMock(1);
+        var job = BuildUnsafeKillJob(processorMock);
+
+        var firstCancelled = await job.TryCancelObsoleteUnsafeSourceAsync(
+            firstRequest,
+            selectedSubtitle: null,
+            subtitles: [],
+            settings: new Dictionary<string, string>(),
+            cancellationToken: CancellationToken.None,
+            ownershipToken: "owner-1");
+        var secondCancelled = await job.TryCancelObsoleteUnsafeSourceAsync(
+            secondRequest,
+            selectedSubtitle: null,
+            subtitles: [],
+            settings: new Dictionary<string, string>(),
+            cancellationToken: CancellationToken.None,
+            ownershipToken: "owner-2");
+
+        Assert.True(firstCancelled);
+        Assert.True(secondCancelled);
+
+        var requests = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .OrderBy(item => item.Id)
+            .ToListAsync();
+        Assert.All(requests, item => Assert.Equal(TranslationStatus.Failed, item.Status));
+
+        // Only the first kill triggered auto-recovery; the second was suppressed by the
+        // 60-minute window.
+        processorMock.Verify(processor => processor.ProcessMediaForceAsync(
+            It.IsAny<Lingarr.Core.Interfaces.IMedia>(),
+            It.IsAny<MediaType>(),
+            It.IsAny<bool>(),
+            It.IsAny<bool>(),
+            It.IsAny<bool>(),
+            It.IsAny<bool>(),
+            It.IsAny<int?>(),
+            It.IsAny<bool>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenConfiguredSubtitleValidationBlocksSource_MarksRequestFailedAndLogsRetryableReason()
+    {
+        var sourceSubtitlePath = Path.Combine(_tempDirectory, "validation-blocked.en.srt");
+        await File.WriteAllTextAsync(sourceSubtitlePath, BuildSrtContent(1));
+
+        var movie = CreateMovie(25);
+        movie.Path = _tempDirectory;
+        var request = CreatePendingMovieRequest(movie, sourceSubtitlePath);
+
+        _dbContext.Movies.Add(movie);
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var translationServiceMock = new Mock<ITranslationService>();
+        var job = BuildExecutableJob(
+            new SubtitleService(NullLogger<SubtitleService>.Instance),
+            Mock.Of<ISubtitleExtractionService>(),
+            translationServiceMock.Object,
+            settingOverrides: new Dictionary<string, string>
+            {
+                [SettingKeys.SubtitleValidation.ValidateSubtitles] = "true"
+            });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => job.ExecuteAsync(request.Id, CancellationToken.None));
+
+        var updatedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Failed, updatedRequest.Status);
+        Assert.Null(updatedRequest.CompletedAt);
+        Assert.Equal(1, updatedRequest.RetryCount);
+        Assert.NotNull(updatedRequest.NextRetryAt);
+        Assert.Null(updatedRequest.IsActive);
+
+        var logs = await _dbContext.TranslationRequestLogs
+            .Where(log => log.TranslationRequestId == request.Id)
+            .OrderBy(log => log.Id)
+            .ToListAsync();
+        Assert.Contains(logs, log =>
+            log.Level == "Warning" &&
+            log.Message == "Configured subtitle validation blocked this translation.");
+        Assert.Contains(logs, log =>
+            log.Level == "Error" &&
+            log.Message.StartsWith("Translation failed: Configured subtitle validation blocked this translation.") &&
+            log.Details?.Contains("failed one or more configured safety checks") == true);
+        translationServiceMock.Verify(service => service.TranslateAsync(
+            It.IsAny<string>(),
+            It.IsAny<string>(),
+            It.IsAny<string>(),
+            It.IsAny<List<string>?>(),
+            It.IsAny<List<string>?>(),
+            It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task HandleCancellation_MarksActiveRequestCancelled()
+    {
+        var translationRequestServiceMock = new Mock<ITranslationRequestService>();
+        translationRequestServiceMock
+            .Setup(service => service.ClearMediaHash(It.IsAny<TranslationRequest>()))
+            .Returns(Task.CompletedTask);
+        translationRequestServiceMock
+            .Setup(service => service.UpdateActiveCount())
+            .ReturnsAsync(0);
+        var progressServiceMock = new Mock<IProgressService>();
+        progressServiceMock
+            .Setup(service => service.Emit(It.IsAny<TranslationRequest>(), It.IsAny<int>()))
+            .Returns(Task.CompletedTask);
+        var job = BuildStateTransitionJob(
+            translationRequestServiceMock.Object,
+            progressServiceMock.Object);
+        var request = new TranslationRequest
+        {
+            Title = "Explicitly cancelled request",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.InProgress,
+            IsActive = true
+        };
+
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        await job.HandleCancellation(request);
+
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Cancelled, persistedRequest.Status);
+        Assert.NotNull(persistedRequest.CompletedAt);
+        Assert.Null(persistedRequest.IsActive);
+    }
+
+    [Fact]
+    public async Task HandleCancellation_HoldsAttemptOwnershipWhileDeletingCheckpoint()
+    {
+        var checkpointServiceMock = new Mock<ITranslationCheckpointService>();
+        checkpointServiceMock
+            .Setup(service => service.DeleteAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Returns(async (int requestId, CancellationToken _) =>
+            {
+                var currentRequest = await _dbContext.TranslationRequests
+                    .AsNoTracking()
+                    .SingleAsync(item => item.Id == requestId);
+
+                Assert.Equal(TranslationStatus.InProgress, currentRequest.Status);
+                Assert.StartsWith("cancellation:", currentRequest.JobId);
+                Assert.Null(await TranslationWorkerService.TryClaimPendingRequestAsync(
+                    _dbContext,
+                    requestId,
+                    CancellationToken.None));
+            });
+
+        var job = BuildStateTransitionJob(
+            Mock.Of<ITranslationRequestService>(),
+            Mock.Of<IProgressService>(),
+            checkpointServiceMock.Object);
+        var request = new TranslationRequest
+        {
+            Title = "Checkpoint cancellation race",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.InProgress,
+            IsActive = true,
+            JobId = "old-attempt"
+        };
+
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        await job.HandleCancellation(request, "old-attempt");
+
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Cancelled, persistedRequest.Status);
+        Assert.Null(persistedRequest.JobId);
+        checkpointServiceMock.Verify(
+            service => service.DeleteAsync(
+                request.Id,
+                It.IsAny<CancellationToken>(),
+                It.Is<string?>(token => token != null && token.StartsWith("cancellation:", StringComparison.Ordinal))),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenOwnershipIsLostDuringCancellationRegistration_DoesNotStartTranslation()
+    {
+        var request = new TranslationRequest
+        {
+            Title = "Delayed registration ownership race",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.InProgress,
+            IsActive = true,
+            JobId = "old-attempt"
+        };
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var settingsServiceMock = new Mock<ISettingService>();
+        settingsServiceMock
+            .Setup(service => service.GetSettings(It.IsAny<IEnumerable<string>>()))
+            .ReturnsAsync((IEnumerable<string> keys) =>
+            {
+                var settings = keys.ToDictionary(key => key, _ => string.Empty);
+                settings[SettingKeys.Translation.ServiceType] = "mock";
+                settings[SettingKeys.SubtitleValidation.ValidateSubtitles] = "false";
+                return settings;
+            });
+
+        var translationFactoryMock = new Mock<ITranslationServiceFactory>();
+        translationFactoryMock
+            .Setup(factory => factory.CreateTranslationService(It.IsAny<string>()))
+            .Returns(Mock.Of<ITranslationService>());
+
+        using var registrationSource = new CancellationTokenSource();
+        var cancellationServiceMock = new Mock<ITranslationCancellationService>();
+        cancellationServiceMock
+            .Setup(service => service.RegisterJob(request.Id, "old-attempt"))
+            .Callback(() =>
+            {
+                request.JobId = "replacement-attempt";
+                _dbContext.SaveChanges();
+            })
+            .Returns(registrationSource.Token);
+        cancellationServiceMock
+            .Setup(service => service.UnregisterJob(request.Id, registrationSource.Token))
+            .Returns(true);
+
+        var subtitleService = new SubtitleService(NullLogger<SubtitleService>.Instance);
+        var job = new TranslationJob(
+            NullLogger<TranslationJob>.Instance,
+            settingsServiceMock.Object,
+            _dbContext,
+            Mock.Of<IProgressService>(),
+            subtitleService,
+            Mock.Of<IScheduleService>(),
+            Mock.Of<IStatisticsService>(),
+            translationFactoryMock.Object,
+            Mock.Of<ITranslationRequestService>(),
+            Mock.Of<IBatchFallbackService>(),
+            Mock.Of<ISubtitleExtractionService>(),
+            cancellationServiceMock.Object,
+            Mock.Of<IMediaStateService>(),
+            Mock.Of<ICustomMediaStateService>(),
+            Mock.Of<IDeferredRepairService>(),
+            Mock.Of<IDashboardService>(),
+            Mock.Of<ISourceSubtitleSnapshotService>(),
+            Mock.Of<ISourceSubtitleResolver>(),
+            _embeddedSubtitleCacheService,
+            Mock.Of<IUploadWorkspaceService>());
+
+        var exception = await Record.ExceptionAsync(() => job.ExecuteAsync(
+            request.Id,
+            "old-attempt",
+            CancellationToken.None));
+
+        Assert.Null(exception);
+        translationFactoryMock.Verify(
+            factory => factory.CreateTranslationService(It.IsAny<string>()),
+            Times.Never);
+        cancellationServiceMock.Verify(
+            service => service.RegisterJob(request.Id, "old-attempt"),
+            Times.Once);
+        cancellationServiceMock.Verify(
+            service => service.UnregisterJob(request.Id, registrationSource.Token),
+            Times.Once);
+
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.InProgress, persistedRequest.Status);
+        Assert.Equal("replacement-attempt", persistedRequest.JobId);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenHostStopsMidTranslation_LeavesRequestAndCheckpointForTheWorkerToRequeue()
+    {
+        var request = await AddInProgressRequestAsync("Host stops mid-translation", "worker-attempt");
+        using var hostStopping = new CancellationTokenSource();
+        using var userCancellation = new CancellationTokenSource();
+        var checkpointServiceMock = new Mock<ITranslationCheckpointService>();
+        var job = BuildJobThatIsCancelledWhileReadingSettings(
+            request,
+            "worker-attempt",
+            userCancellation,
+            cancelWhileReadingSettings: hostStopping,
+            checkpointServiceMock.Object);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => job.ExecuteAsync(
+            request.Id,
+            "worker-attempt",
+            hostStopping.Token));
+
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.InProgress, persistedRequest.Status);
+        Assert.Equal("worker-attempt", persistedRequest.JobId);
+        checkpointServiceMock.Verify(
+            service => service.DeleteAsync(It.IsAny<int>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()),
+            Times.Never);
+        checkpointServiceMock.Verify(
+            service => service.DeleteAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenUserCancelsMidTranslation_MarksRequestCancelled()
+    {
+        var request = await AddInProgressRequestAsync("User cancels mid-translation", "worker-attempt");
+        using var hostStopping = new CancellationTokenSource();
+        using var userCancellation = new CancellationTokenSource();
+        var checkpointServiceMock = new Mock<ITranslationCheckpointService>();
+        var job = BuildJobThatIsCancelledWhileReadingSettings(
+            request,
+            "worker-attempt",
+            userCancellation,
+            cancelWhileReadingSettings: userCancellation,
+            checkpointServiceMock.Object);
+
+        await job.ExecuteAsync(request.Id, "worker-attempt", hostStopping.Token);
+
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Cancelled, persistedRequest.Status);
+        checkpointServiceMock.Verify(
+            service => service.DeleteAsync(
+                request.Id,
+                It.IsAny<CancellationToken>(),
+                It.Is<string?>(token => token != null && token.StartsWith("cancellation:", StringComparison.Ordinal))),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenUserCancelsAsTheHostStops_MarksRequestCancelled()
+    {
+        var request = await AddInProgressRequestAsync("User cancels as the host stops", "worker-attempt");
+        using var hostStopping = new CancellationTokenSource();
+        using var userCancellation = new CancellationTokenSource();
+        using var userCancelsWithTheHost = hostStopping.Token.Register(userCancellation.Cancel);
+        var job = BuildJobThatIsCancelledWhileReadingSettings(
+            request,
+            "worker-attempt",
+            userCancellation,
+            cancelWhileReadingSettings: hostStopping,
+            Mock.Of<ITranslationCheckpointService>());
+
+        await job.ExecuteAsync(request.Id, "worker-attempt", hostStopping.Token);
+
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Cancelled, persistedRequest.Status);
+    }
+
+    private async Task<TranslationRequest> AddInProgressRequestAsync(string title, string ownershipToken)
+    {
+        var request = new TranslationRequest
+        {
+            Title = title,
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.InProgress,
+            IsActive = true,
+            JobId = ownershipToken
+        };
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+        return request;
+    }
+
+    /// <summary>
+    /// A job whose first settings read cancels <paramref name="cancelWhileReadingSettings"/> and
+    /// throws the resulting cancellation, as an in-flight provider call would.
+    /// </summary>
+    private TranslationJob BuildJobThatIsCancelledWhileReadingSettings(
+        TranslationRequest request,
+        string ownershipToken,
+        CancellationTokenSource userCancellation,
+        CancellationTokenSource cancelWhileReadingSettings,
+        ITranslationCheckpointService checkpointService)
+    {
+        var settingsServiceMock = new Mock<ISettingService>();
+        settingsServiceMock
+            .Setup(service => service.GetSettings(It.IsAny<IEnumerable<string>>()))
+            .Returns(() =>
+            {
+                cancelWhileReadingSettings.Cancel();
+                return Task.FromException<Dictionary<string, string>>(
+                    new OperationCanceledException(cancelWhileReadingSettings.Token));
+            });
+
+        var cancellationServiceMock = new Mock<ITranslationCancellationService>();
+        cancellationServiceMock
+            .Setup(service => service.RegisterJob(request.Id, ownershipToken))
+            .Returns(userCancellation.Token);
+        cancellationServiceMock
+            .Setup(service => service.UnregisterJob(request.Id, userCancellation.Token))
+            .Returns(true);
+
+        return new TranslationJob(
+            NullLogger<TranslationJob>.Instance,
+            settingsServiceMock.Object,
+            _dbContext,
+            Mock.Of<IProgressService>(),
+            new SubtitleService(NullLogger<SubtitleService>.Instance),
+            Mock.Of<IScheduleService>(),
+            Mock.Of<IStatisticsService>(),
+            Mock.Of<ITranslationServiceFactory>(),
+            Mock.Of<ITranslationRequestService>(),
+            Mock.Of<IBatchFallbackService>(),
+            Mock.Of<ISubtitleExtractionService>(),
+            cancellationServiceMock.Object,
+            Mock.Of<IMediaStateService>(),
+            Mock.Of<ICustomMediaStateService>(),
+            Mock.Of<IDeferredRepairService>(),
+            Mock.Of<IDashboardService>(),
+            Mock.Of<ISourceSubtitleSnapshotService>(),
+            Mock.Of<ISourceSubtitleResolver>(),
+            _embeddedSubtitleCacheService,
+            Mock.Of<IUploadWorkspaceService>(),
+            translationCheckpointService: checkpointService);
+    }
+
+    [Fact]
+    public async Task TryCancelObsoleteUnsafeSource_HoldsAttemptOwnershipWhileDeletingCheckpoint()
+    {
+        var checkpointServiceMock = new Mock<ITranslationCheckpointService>();
+        checkpointServiceMock
+            .Setup(service => service.DeleteAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Returns(async (int requestId, CancellationToken _) =>
+            {
+                var currentRequest = await _dbContext.TranslationRequests
+                    .AsNoTracking()
+                    .SingleAsync(item => item.Id == requestId);
+
+                Assert.Equal(TranslationStatus.InProgress, currentRequest.Status);
+                Assert.StartsWith("unsafe-source:", currentRequest.JobId);
+                Assert.Null(await TranslationWorkerService.TryClaimPendingRequestAsync(
+                    _dbContext,
+                    requestId,
+                    CancellationToken.None));
+            });
+
+        var requestServiceMock = new Mock<ITranslationRequestService>();
+        requestServiceMock
+            .Setup(service => service.ClearMediaHash(It.IsAny<TranslationRequest>()))
+            .Returns(Task.CompletedTask);
+        requestServiceMock
+            .Setup(service => service.UpdateActiveCount())
+            .ReturnsAsync(0);
+        var progressServiceMock = new Mock<IProgressService>();
+        progressServiceMock
+            .Setup(service => service.Emit(It.IsAny<TranslationRequest>(), It.IsAny<int>()))
+            .Returns(Task.CompletedTask);
+        var job = BuildStateTransitionJob(
+            requestServiceMock.Object,
+            progressServiceMock.Object,
+            checkpointServiceMock.Object);
+        var request = new TranslationRequest
+        {
+            Title = "Checkpoint failure race",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.InProgress,
+            IsActive = true,
+            JobId = "old-attempt",
+            SourceSubtitleEntryCount = 1
+        };
+
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var failed = await job.TryCancelObsoleteUnsafeSourceAsync(
+            request,
+            selectedSubtitle: null,
+            subtitles: [],
+            new Dictionary<string, string>
+            {
+                [SettingKeys.Translation.TranslateSupplementalSubtitles] = "false"
+            },
+            CancellationToken.None,
+            "old-attempt");
+
+        Assert.True(failed);
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Failed, persistedRequest.Status);
+        Assert.Null(persistedRequest.JobId);
+        checkpointServiceMock.Verify(
+            service => service.DeleteAsync(
+                request.Id,
+                It.IsAny<CancellationToken>(),
+                It.Is<string?>(token => token != null && token.StartsWith("unsafe-source:", StringComparison.Ordinal))),
+            Times.Once);
+    }
+
+    [Theory]
+    [InlineData(TranslationStatus.Failed)]
+    [InlineData(TranslationStatus.Completed)]
+    [InlineData(TranslationStatus.Interrupted)]
+    [InlineData(TranslationStatus.Cancelled)]
+    public async Task TryCancelObsoleteUnsafeSourceAsync_DoesNotOverwriteTerminalRequest(
+        TranslationStatus terminalStatus)
+    {
+        var request = new TranslationRequest
+        {
+            Title = "Unsafe source request",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.InProgress,
+            IsActive = true,
+            SourceSubtitleEntryCount = 1,
+            RetryCount = 2
+        };
+
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var externalContextOptions = new DbContextOptionsBuilder<LingarrDbContext>()
+            .UseSqlite(_connection)
+            .Options;
+        await using (var externalContext = new LingarrDbContext(externalContextOptions))
+        {
+            await externalContext.TranslationRequests
+                .Where(item => item.Id == request.Id)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(item => item.Status, terminalStatus)
+                    .SetProperty(item => item.IsActive, (bool?)null));
+        }
+
+        var shouldStop = await _job.TryCancelObsoleteUnsafeSourceAsync(
+            request,
+            selectedSubtitle: null,
+            subtitles: [],
+            new Dictionary<string, string>
+            {
+                [SettingKeys.Translation.TranslateSupplementalSubtitles] = "false"
+            },
+            CancellationToken.None);
+
+        Assert.True(shouldStop);
+
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(terminalStatus, persistedRequest.Status);
+        Assert.Null(persistedRequest.IsActive);
+        Assert.Equal(2, persistedRequest.RetryCount);
+        Assert.Empty(await _dbContext.TranslationRequestLogs
+            .Where(log => log.TranslationRequestId == request.Id)
+            .ToListAsync());
+    }
+
+    [Theory]
+    [InlineData(TranslationStatus.Failed)]
+    [InlineData(TranslationStatus.Completed)]
+    [InlineData(TranslationStatus.Interrupted)]
+    [InlineData(TranslationStatus.Cancelled)]
+    public async Task HandleCancellation_DoesNotDowngradeTerminalRequest(TranslationStatus terminalStatus)
+    {
+        var request = new TranslationRequest
+        {
+            Title = "Terminal request",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.InProgress,
+            IsActive = true
+        };
+
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var externalContextOptions = new DbContextOptionsBuilder<LingarrDbContext>()
+            .UseSqlite(_connection)
+            .Options;
+        await using (var externalContext = new LingarrDbContext(externalContextOptions))
+        {
+            await externalContext.TranslationRequests
+                .Where(item => item.Id == request.Id)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(item => item.Status, terminalStatus)
+                    .SetProperty(item => item.IsActive, (bool?)null));
+        }
+
+        await _job.HandleCancellation(request);
+
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(terminalStatus, persistedRequest.Status);
+        Assert.Null(persistedRequest.IsActive);
+    }
+
+    [Fact]
+    public async Task HandleCompletion_PersistsOutputMetadataWhenRequestIsStillInProgress()
+    {
+        var translationRequestServiceMock = new Mock<ITranslationRequestService>();
+        translationRequestServiceMock
+            .Setup(service => service.UpdateActiveCount())
+            .ReturnsAsync(0);
+        var progressServiceMock = new Mock<IProgressService>();
+
+        var job = BuildStateTransitionJob(
+            translationRequestServiceMock.Object,
+            progressServiceMock.Object);
+        var request = new TranslationRequest
+        {
+            Title = "Completing request",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.InProgress,
+            IsActive = true
+        };
+
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        request.TranslatedSubtitle = "/movies/movie.pl.srt";
+        request.GeneratedOutputFormats = ".srt";
+        request.GeneratedSubtitlePaths = "[\"/movies/movie.pl.srt\"]";
+
+        var completed = await job.HandleCompletion(
+            request,
+            ["/movies/movie.pl.srt"],
+            CancellationToken.None);
+
+        Assert.True(completed);
+
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Completed, persistedRequest.Status);
+        Assert.Null(persistedRequest.IsActive);
+        Assert.Equal("/movies/movie.pl.srt", persistedRequest.TranslatedSubtitle);
+        Assert.Equal(".srt", persistedRequest.GeneratedOutputFormats);
+        Assert.Equal("[\"/movies/movie.pl.srt\"]", persistedRequest.GeneratedSubtitlePaths);
+        translationRequestServiceMock.Verify(service => service.UpdateActiveCount(), Times.Once);
+        progressServiceMock.Verify(
+            service => service.Emit(It.IsAny<TranslationRequest>(), 100),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task HandleCompletion_WhenAttemptOwnerChanges_DoesNotCompleteNewAttempt()
+    {
+        var translationRequestServiceMock = new Mock<ITranslationRequestService>();
+        translationRequestServiceMock
+            .Setup(service => service.UpdateActiveCount())
+            .ReturnsAsync(0);
+        var progressServiceMock = new Mock<IProgressService>();
+        var job = BuildStateTransitionJob(
+            translationRequestServiceMock.Object,
+            progressServiceMock.Object);
+        var request = new TranslationRequest
+        {
+            Title = "Stale completion request",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.InProgress,
+            IsActive = true,
+            JobId = "old-attempt",
+            TranslatedSubtitle = "/movies/old.pl.srt",
+            GeneratedOutputFormats = ".srt",
+            GeneratedSubtitlePaths = "[\"/movies/old.pl.srt\"]"
+        };
+
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        await _dbContext.TranslationRequests
+            .Where(item => item.Id == request.Id)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(item => item.JobId, "new-attempt")
+                .SetProperty(item => item.Status, TranslationStatus.InProgress));
+
+        request.TranslatedSubtitle = "/movies/stale.pl.srt";
+        var completed = await job.HandleCompletion(
+            request,
+            ["/movies/stale.pl.srt"],
+            CancellationToken.None);
+
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+
+        Assert.False(completed);
+        Assert.Equal(TranslationStatus.InProgress, persistedRequest.Status);
+        Assert.Equal("new-attempt", persistedRequest.JobId);
+        Assert.Equal("/movies/old.pl.srt", persistedRequest.TranslatedSubtitle);
+        translationRequestServiceMock.Verify(service => service.UpdateActiveCount(), Times.Never);
+        progressServiceMock.Verify(
+            service => service.Emit(It.IsAny<TranslationRequest>(), It.IsAny<int>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task TryMarkGenericFailureAsync_WhenAttemptOwnerChanges_DoesNotFailNewAttempt()
+    {
+        var translationRequestServiceMock = new Mock<ITranslationRequestService>();
+        translationRequestServiceMock
+            .Setup(service => service.UpdateActiveCount())
+            .ReturnsAsync(0);
+        var job = BuildStateTransitionJob(
+            translationRequestServiceMock.Object,
+            Mock.Of<IProgressService>());
+        var request = new TranslationRequest
+        {
+            Title = "Stale failure request",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.InProgress,
+            IsActive = true,
+            JobId = "old-attempt",
+            RetryCount = 1
+        };
+
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        await _dbContext.TranslationRequests
+            .Where(item => item.Id == request.Id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.JobId, "new-attempt"));
+
+        var failed = await job.TryMarkGenericFailureAsync(
+            request,
+            DateTime.UtcNow,
+            DateTime.UtcNow.AddHours(1),
+            CancellationToken.None);
+
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+
+        Assert.False(failed);
+        Assert.Equal(TranslationStatus.InProgress, persistedRequest.Status);
+        Assert.Equal("new-attempt", persistedRequest.JobId);
+        Assert.Equal(1, persistedRequest.RetryCount);
+        translationRequestServiceMock.Verify(service => service.UpdateActiveCount(), Times.Never);
+    }
+
+    [Fact]
+    public async Task HandleProviderPause_WhenAttemptOwnerChanges_DoesNotPauseNewAttempt()
+    {
+        var translationRequestServiceMock = new Mock<ITranslationRequestService>();
+        translationRequestServiceMock
+            .Setup(service => service.UpdateActiveCount())
+            .ReturnsAsync(0);
+        var job = BuildStateTransitionJob(
+            translationRequestServiceMock.Object,
+            Mock.Of<IProgressService>());
+        var request = new TranslationRequest
+        {
+            Title = "Stale pause request",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.InProgress,
+            IsActive = true,
+            JobId = "old-attempt",
+            RetryCount = 1
+        };
+
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        await _dbContext.TranslationRequests
+            .Where(item => item.Id == request.Id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.JobId, "new-attempt"));
+
+        var paused = await job.HandleProviderPause(
+            request,
+            new ProviderPauseException(
+                "gemini",
+                "temporary provider limit",
+                DateTime.UtcNow.AddMinutes(5)),
+            [],
+            CancellationToken.None);
+
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+
+        Assert.False(paused);
+        Assert.Equal(TranslationStatus.InProgress, persistedRequest.Status);
+        Assert.Equal("new-attempt", persistedRequest.JobId);
+        Assert.Equal(1, persistedRequest.RetryCount);
+    }
+
+    [Fact]
+    public async Task HandleCancellation_WhenAttemptOwnerChanges_DoesNotCancelNewAttempt()
+    {
+        var job = BuildStateTransitionJob(
+            Mock.Of<ITranslationRequestService>(),
+            Mock.Of<IProgressService>());
+        var request = new TranslationRequest
+        {
+            Title = "Stale cancellation request",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.InProgress,
+            IsActive = true,
+            JobId = "old-attempt"
+        };
+
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        await _dbContext.TranslationRequests
+            .Where(item => item.Id == request.Id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.JobId, "new-attempt"));
+
+        await job.HandleCancellation(request);
+
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+
+        Assert.Equal(TranslationStatus.InProgress, persistedRequest.Status);
+        Assert.Equal("new-attempt", persistedRequest.JobId);
+    }
+
+    [Theory]
+    [InlineData(TranslationStatus.Failed)]
+    [InlineData(TranslationStatus.Completed)]
+    [InlineData(TranslationStatus.Interrupted)]
+    [InlineData(TranslationStatus.Cancelled)]
+    public async Task HandleCompletion_DoesNotOverwriteTerminalRequest(TranslationStatus terminalStatus)
+    {
+        var translationRequestServiceMock = new Mock<ITranslationRequestService>();
+        translationRequestServiceMock
+            .Setup(service => service.UpdateActiveCount())
+            .ReturnsAsync(0);
+        var progressServiceMock = new Mock<IProgressService>();
+        var job = BuildStateTransitionJob(
+            translationRequestServiceMock.Object,
+            progressServiceMock.Object);
+
+        var request = new TranslationRequest
+        {
+            Title = "Terminal completion request",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.InProgress,
+            IsActive = true,
+            TranslatedSubtitle = "/movies/old.pl.srt",
+            GeneratedOutputFormats = ".srt",
+            GeneratedSubtitlePaths = "[\"/movies/old.pl.srt\"]"
+        };
+
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        request.TranslatedSubtitle = "/movies/new.pl.srt";
+        request.GeneratedOutputFormats = ".ass,.srt";
+        request.GeneratedSubtitlePaths = "[\"/movies/new.pl.ass\",\"/movies/new.pl.srt\"]";
+
+        var externalContextOptions = new DbContextOptionsBuilder<LingarrDbContext>()
+            .UseSqlite(_connection)
+            .Options;
+        await using (var externalContext = new LingarrDbContext(externalContextOptions))
+        {
+            await externalContext.TranslationRequests
+                .Where(item => item.Id == request.Id)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(item => item.Status, terminalStatus)
+                    .SetProperty(item => item.IsActive, (bool?)null));
+        }
+
+        var completed = await job.HandleCompletion(
+            request,
+            ["/movies/new.pl.ass", "/movies/new.pl.srt"],
+            CancellationToken.None);
+
+        Assert.False(completed);
+
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(terminalStatus, persistedRequest.Status);
+        Assert.Null(persistedRequest.IsActive);
+        Assert.Equal("/movies/old.pl.srt", persistedRequest.TranslatedSubtitle);
+        Assert.Equal(".srt", persistedRequest.GeneratedOutputFormats);
+        Assert.Equal("[\"/movies/old.pl.srt\"]", persistedRequest.GeneratedSubtitlePaths);
+        translationRequestServiceMock.Verify(service => service.UpdateActiveCount(), Times.Never);
+        progressServiceMock.Verify(
+            service => service.Emit(It.IsAny<TranslationRequest>(), It.IsAny<int>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task HandleProviderPause_WhenRequestIsInProgress_PersistsPauseAndRunsWinnerSideEffects()
+    {
+        var translationRequestServiceMock = new Mock<ITranslationRequestService>();
+        translationRequestServiceMock
+            .Setup(service => service.UpdateActiveCount())
+            .ReturnsAsync(0);
+        var progressServiceMock = new Mock<IProgressService>();
+        var job = BuildStateTransitionJob(
+            translationRequestServiceMock.Object,
+            progressServiceMock.Object);
+        var request = new TranslationRequest
+        {
+            Title = "Provider pause request",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.InProgress,
+            IsActive = true,
+            RetryCount = 2,
+            Progress = 37
+        };
+
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var paused = await job.HandleProviderPause(
+            request,
+            new ProviderPauseException(
+                "gemini",
+                "Gemini rate limit exceeded",
+                DateTime.UtcNow.AddMinutes(5)),
+            [],
+            CancellationToken.None);
+
+        Assert.True(paused);
+
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Paused, persistedRequest.Status);
+        Assert.True(persistedRequest.IsActive);
+        Assert.Equal(3, persistedRequest.RetryCount);
+        Assert.Equal("Gemini rate limit exceeded", persistedRequest.PauseReason);
+        Assert.Equal("gemini", persistedRequest.PausedProvider);
+        Assert.NotNull(persistedRequest.PausedAt);
+        Assert.NotNull(persistedRequest.NextRetryAt);
+        Assert.Null(persistedRequest.CompletedAt);
+        Assert.Single(await _dbContext.TranslationRequestLogs
+            .Where(log => log.TranslationRequestId == request.Id && log.Level == "Warning")
+            .ToListAsync());
+        translationRequestServiceMock.Verify(service => service.UpdateActiveCount(), Times.Once);
+        progressServiceMock.Verify(
+            service => service.Emit(It.Is<TranslationRequest>(item => item.Id == request.Id), 37),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task HandleProviderPause_ForTokenLimit_ResumesAtTheResetAndIsNotCountedAsARetry()
+    {
+        var translationRequestServiceMock = new Mock<ITranslationRequestService>();
+        translationRequestServiceMock
+            .Setup(service => service.UpdateActiveCount())
+            .ReturnsAsync(0);
+        var job = BuildStateTransitionJob(
+            translationRequestServiceMock.Object,
+            new Mock<IProgressService>().Object);
+        // Three earlier pauses: a flaky-provider pause would now back off to a fixed 5 minutes.
+        var request = new TranslationRequest
+        {
+            Title = "Token limit pause request",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.InProgress,
+            IsActive = true,
+            RetryCount = 3
+        };
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+        var resetAt = DateTime.UtcNow.AddHours(6);
+
+        var paused = await job.HandleProviderPause(
+            request,
+            new TokenLimitReachedException("gemini", tokensUsed: 5_100_000, tokenLimit: 5_000_000, resetAt),
+            [],
+            CancellationToken.None);
+
+        Assert.True(paused);
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Paused, persistedRequest.Status);
+        Assert.Equal("gemini", persistedRequest.PausedProvider);
+        Assert.Contains("5,000,000", persistedRequest.PauseReason);
+        Assert.NotNull(persistedRequest.NextRetryAt);
+        Assert.True(
+            Math.Abs((persistedRequest.NextRetryAt.Value - resetAt).TotalSeconds) < 2,
+            $"Expected the pause to last until {resetAt:u} but it ends at {persistedRequest.NextRetryAt:u}");
+        Assert.Equal(3, persistedRequest.RetryCount);
+    }
+
+    [Theory]
+    [InlineData(TranslationStatus.Failed)]
+    [InlineData(TranslationStatus.Completed)]
+    [InlineData(TranslationStatus.Interrupted)]
+    [InlineData(TranslationStatus.Cancelled)]
+    public async Task HandleProviderPause_DoesNotOverwriteTerminalRequest(TranslationStatus terminalStatus)
+    {
+        var translationRequestServiceMock = new Mock<ITranslationRequestService>();
+        translationRequestServiceMock
+            .Setup(service => service.UpdateActiveCount())
+            .ReturnsAsync(0);
+        var progressServiceMock = new Mock<IProgressService>();
+        var job = BuildStateTransitionJob(
+            translationRequestServiceMock.Object,
+            progressServiceMock.Object);
+        var request = new TranslationRequest
+        {
+            Title = "Terminal provider pause request",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.InProgress,
+            IsActive = true,
+            RetryCount = 2
+        };
+
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var externalContextOptions = new DbContextOptionsBuilder<LingarrDbContext>()
+            .UseSqlite(_connection)
+            .Options;
+        await using (var externalContext = new LingarrDbContext(externalContextOptions))
+        {
+            await externalContext.TranslationRequests
+                .Where(item => item.Id == request.Id)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(item => item.Status, terminalStatus)
+                    .SetProperty(item => item.IsActive, (bool?)null));
+        }
+
+        var paused = await job.HandleProviderPause(
+            request,
+            new ProviderPauseException(
+                "gemini",
+                "Gemini rate limit exceeded",
+                DateTime.UtcNow.AddMinutes(5)),
+            [],
+            CancellationToken.None);
+
+        Assert.False(paused);
+
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(terminalStatus, persistedRequest.Status);
+        Assert.Null(persistedRequest.IsActive);
+        Assert.Equal(2, persistedRequest.RetryCount);
+        Assert.Empty(await _dbContext.TranslationRequestLogs
+            .Where(log => log.TranslationRequestId == request.Id)
+            .ToListAsync());
+        translationRequestServiceMock.Verify(service => service.UpdateActiveCount(), Times.Never);
+        progressServiceMock.Verify(
+            service => service.Emit(It.IsAny<TranslationRequest>(), It.IsAny<int>()),
+            Times.Never);
+    }
+
+    [Theory]
+    [InlineData(TranslationStatus.Failed)]
+    [InlineData(TranslationStatus.Completed)]
+    [InlineData(TranslationStatus.Interrupted)]
+    [InlineData(TranslationStatus.Cancelled)]
+    public async Task TryMarkGenericFailureAsync_DoesNotOverwriteTerminalRequest(
+        TranslationStatus terminalStatus)
+    {
+        var translationRequestServiceMock = new Mock<ITranslationRequestService>();
+        translationRequestServiceMock
+            .Setup(service => service.UpdateActiveCount())
+            .ReturnsAsync(0);
+        var job = BuildStateTransitionJob(
+            translationRequestServiceMock.Object,
+            Mock.Of<IProgressService>());
+        var request = new TranslationRequest
+        {
+            Title = "Terminal generic failure request",
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.InProgress,
+            IsActive = true,
+            RetryCount = 2
+        };
+
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var externalContextOptions = new DbContextOptionsBuilder<LingarrDbContext>()
+            .UseSqlite(_connection)
+            .Options;
+        await using (var externalContext = new LingarrDbContext(externalContextOptions))
+        {
+            await externalContext.TranslationRequests
+                .Where(item => item.Id == request.Id)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(item => item.Status, terminalStatus)
+                    .SetProperty(item => item.IsActive, (bool?)null));
+        }
+
+        var failed = await job.TryMarkGenericFailureAsync(
+            request,
+            DateTime.UtcNow,
+            DateTime.UtcNow.AddHours(1),
+            CancellationToken.None);
+
+        Assert.False(failed);
+
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(terminalStatus, persistedRequest.Status);
+        Assert.Null(persistedRequest.IsActive);
+        Assert.Equal(2, persistedRequest.RetryCount);
+        translationRequestServiceMock.Verify(service => service.UpdateActiveCount(), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(TranslationStatus.Failed)]
+    [InlineData(TranslationStatus.Completed)]
+    [InlineData(TranslationStatus.Interrupted)]
+    [InlineData(TranslationStatus.Cancelled)]
+    public async Task ExecuteAsync_WhenGenericFailureLosesTerminalRace_DoesNotOverwriteWinnerOrRunFailureSideEffects(
+        TranslationStatus terminalStatus)
+    {
+        var sourceSubtitlePath = Path.Combine(_tempDirectory, "generic-failure-race.en.srt");
+        await File.WriteAllTextAsync(sourceSubtitlePath, BuildSrtContent(50));
+
+        var movie = CreateMovie(25);
+        movie.Path = _tempDirectory;
+        var request = CreatePendingMovieRequest(movie, sourceSubtitlePath);
+        request.TranslatedSubtitle = "/movies/winner.pl.srt";
+
+        _dbContext.Movies.Add(movie);
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var externalContextOptions = new DbContextOptionsBuilder<LingarrDbContext>()
+            .UseSqlite(_connection)
+            .Options;
+        await using var externalContext = new LingarrDbContext(externalContextOptions);
+
+        var translationServiceMock = new Mock<ITranslationService>();
+        translationServiceMock
+            .Setup(service => service.TranslateAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(async (
+                string _,
+                string _,
+                string _,
+                List<string>? _,
+                List<string>? _,
+                CancellationToken _) =>
+            {
+                await externalContext.TranslationRequests
+                    .Where(item => item.Id == request.Id)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(item => item.Status, terminalStatus)
+                        .SetProperty(item => item.IsActive, (bool?)null)
+                        .SetProperty(item => item.TranslatedSubtitle, "/movies/winner.pl.srt"));
+                throw new TranslationException("stale generic failure");
+            });
+
+        var translationRequestServiceMock = new Mock<ITranslationRequestService>();
+        translationRequestServiceMock
+            .Setup(service => service.UpdateTranslationRequest(
+                It.IsAny<TranslationRequest>(),
+                It.IsAny<TranslationStatus>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync((TranslationRequest value, TranslationStatus status, string? _) =>
+            {
+                value.Status = status;
+                value.IsActive = status == TranslationStatus.InProgress;
+                return value;
+            });
+        translationRequestServiceMock
+            .Setup(service => service.ClearMediaHash(It.IsAny<TranslationRequest>()))
+            .Returns(Task.CompletedTask);
+        translationRequestServiceMock
+            .Setup(service => service.UpdateActiveCount())
+            .ReturnsAsync(0);
+
+        var job = BuildExecutableJob(
+            new SubtitleService(NullLogger<SubtitleService>.Instance),
+            Mock.Of<ISubtitleExtractionService>(),
+            translationServiceMock.Object,
+            translationRequestServiceOverride: translationRequestServiceMock.Object);
+
+        await job.ExecuteAsync(request.Id, CancellationToken.None);
+
+        var persistedRequest = await externalContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(terminalStatus, persistedRequest.Status);
+        Assert.Equal("/movies/winner.pl.srt", persistedRequest.TranslatedSubtitle);
+        translationRequestServiceMock.Verify(
+            service => service.UpdateTranslationRequest(
+                It.IsAny<TranslationRequest>(),
+                TranslationStatus.Failed,
+                It.IsAny<string?>()),
+            Times.Never);
+        translationRequestServiceMock.Verify(
+            service => service.ClearMediaHash(It.IsAny<TranslationRequest>()),
+            Times.Never);
+        translationRequestServiceMock.Verify(service => service.UpdateActiveCount(), Times.Never);
+        Assert.Empty(await externalContext.TranslationRequestLogs
+            .Where(log => log.TranslationRequestId == request.Id)
+            .ToListAsync());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenCompletionLosesRace_DoesNotOverwriteNewerRetryOutput()
+    {
+        var sourceSubtitlePath = Path.Combine(_tempDirectory, "completion-race.en.srt");
+        var outputPath = Path.Combine(_tempDirectory, "completion-race.pl.srt");
+        await File.WriteAllTextAsync(sourceSubtitlePath, BuildSrtContent(50));
+
+        var movie = CreateMovie(26);
+        movie.Path = _tempDirectory;
+        var request = CreatePendingMovieRequest(movie, sourceSubtitlePath);
+
+        _dbContext.Movies.Add(movie);
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var externalContextOptions = new DbContextOptionsBuilder<LingarrDbContext>()
+            .UseSqlite(_connection)
+            .Options;
+        await using var externalContext = new LingarrDbContext(externalContextOptions);
+
+        var subtitleServiceMock = new Mock<ISubtitleService>();
+        string? stagedPath = null;
+        subtitleServiceMock
+            .Setup(service => service.ReadSubtitles(sourceSubtitlePath))
+            .ReturnsAsync(BuildSubtitleItems(50));
+        subtitleServiceMock
+            .Setup(service => service.CreateFallbackPaths(
+                sourceSubtitlePath,
+                "pl",
+                "lingarr",
+                "-ai-",
+                ".srt",
+                null))
+            .Returns([outputPath]);
+        subtitleServiceMock
+            .Setup(service => service.WriteSubtitles(
+                It.IsAny<string>(),
+                It.IsAny<List<SubtitleItem>>(),
+                It.IsAny<bool>()))
+            .Returns(async (string path, List<SubtitleItem> subtitles, bool _) =>
+            {
+                stagedPath = path;
+                await File.WriteAllTextAsync(path, "stale worker output");
+                await File.WriteAllTextAsync(outputPath, "newer retry output");
+                var generatedSubtitlePaths = JsonSerializer.Serialize(new[] { outputPath });
+                await externalContext.TranslationRequests
+                    .Where(item => item.Id == request.Id)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(item => item.Status, TranslationStatus.Completed)
+                        .SetProperty(item => item.IsActive, (bool?)null)
+                        .SetProperty(item => item.TranslatedSubtitle, outputPath)
+                        .SetProperty(item => item.GeneratedSubtitlePaths, generatedSubtitlePaths));
+            });
+
+        var translationServiceMock = new Mock<ITranslationService>();
+        translationServiceMock
+            .Setup(service => service.TranslateAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync("Czesc");
+
+        var job = BuildExecutableJob(
+            subtitleServiceMock.Object,
+            Mock.Of<ISubtitleExtractionService>(),
+            translationServiceMock.Object,
+            CreatePassingQualityValidator().Object);
+
+        await job.ExecuteAsync(request.Id, CancellationToken.None);
+
+        var persistedRequest = await externalContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Completed, persistedRequest.Status);
+        Assert.Equal("newer retry output", await File.ReadAllTextAsync(outputPath));
+        Assert.NotNull(stagedPath);
+        Assert.False(File.Exists(stagedPath));
     }
 
     [Fact]
@@ -593,6 +2462,7 @@ public class TranslationJobTests : IDisposable
             SourceLanguage = "en",
             TargetLanguage = "pl",
             MediaType = MediaType.Movie,
+            WorkloadKind = TranslationWorkloadKind.CustomSource,
             Status = TranslationStatus.Pending,
             SubtitleToTranslate = sourceSubtitlePath
         };
@@ -660,7 +2530,12 @@ public class TranslationJobTests : IDisposable
                 It.IsAny<TranslationRequest>(),
                 It.IsAny<TranslationStatus>(),
                 It.IsAny<string?>()))
-            .ReturnsAsync((TranslationRequest value, TranslationStatus _, string? _) => value);
+            .ReturnsAsync((TranslationRequest value, TranslationStatus status, string? _) =>
+            {
+                value.Status = status;
+                value.IsActive = status == TranslationStatus.InProgress;
+                return value;
+            });
         translationRequestServiceMock
             .Setup(service => service.ClearMediaHash(It.IsAny<TranslationRequest>()))
             .Returns(Task.CompletedTask);
@@ -712,6 +2587,7 @@ public class TranslationJobTests : IDisposable
                 FileSizeBytes = 0
             });
         var sourceSubtitleResolverMock = new Mock<ISourceSubtitleResolver>();
+        SetupPreparedTranslationSource(sourceSubtitleResolverMock);
         sourceSubtitleResolverMock
             .Setup(service => service.ResolveReadableSourcePathAsync(
                 It.IsAny<TranslationRequest>(),
@@ -740,7 +2616,7 @@ public class TranslationJobTests : IDisposable
             _embeddedSubtitleCacheService,
             Mock.Of<IUploadWorkspaceService>());
 
-        await Assert.ThrowsAsync<TranslationException>(() => job.ExecuteAsync(request.Id, CancellationToken.None));
+        await Assert.ThrowsAsync<MissingTranslationException>(() => job.ExecuteAsync(request.Id, CancellationToken.None));
 
         Assert.True(File.Exists(extractedAssPath));
         var updatedRequest = await _dbContext.TranslationRequests.SingleAsync(item => item.Id == request.Id);
@@ -786,6 +2662,7 @@ public class TranslationJobTests : IDisposable
             SourceLanguage = "en",
             TargetLanguage = "pl",
             MediaType = MediaType.Movie,
+            WorkloadKind = TranslationWorkloadKind.CustomSource,
             Status = TranslationStatus.Pending,
             SubtitleToTranslate = sourceSubtitlePath
         };
@@ -863,7 +2740,12 @@ public class TranslationJobTests : IDisposable
                 It.IsAny<TranslationRequest>(),
                 It.IsAny<TranslationStatus>(),
                 It.IsAny<string?>()))
-            .ReturnsAsync((TranslationRequest value, TranslationStatus _, string? _) => value);
+            .ReturnsAsync((TranslationRequest value, TranslationStatus status, string? _) =>
+            {
+                value.Status = status;
+                value.IsActive = status == TranslationStatus.InProgress;
+                return value;
+            });
         translationRequestServiceMock
             .Setup(service => service.ClearMediaHash(It.IsAny<TranslationRequest>()))
             .Returns(Task.CompletedTask);
@@ -915,6 +2797,7 @@ public class TranslationJobTests : IDisposable
                 FileSizeBytes = 0
             });
         var sourceSubtitleResolverMock = new Mock<ISourceSubtitleResolver>();
+        SetupPreparedTranslationSource(sourceSubtitleResolverMock);
         sourceSubtitleResolverMock
             .Setup(service => service.ResolveReadableSourcePathAsync(
                 It.IsAny<TranslationRequest>(),
@@ -943,7 +2826,7 @@ public class TranslationJobTests : IDisposable
             _embeddedSubtitleCacheService,
             Mock.Of<IUploadWorkspaceService>());
 
-        await Assert.ThrowsAsync<TranslationException>(() => job.ExecuteAsync(request.Id, CancellationToken.None));
+        await Assert.ThrowsAsync<MissingTranslationException>(() => job.ExecuteAsync(request.Id, CancellationToken.None));
 
         Assert.True(File.Exists(extractedAssPath));
         var updatedRequest = await _dbContext.TranslationRequests.SingleAsync(item => item.Id == request.Id);
@@ -1038,7 +2921,12 @@ public class TranslationJobTests : IDisposable
                 It.IsAny<TranslationRequest>(),
                 It.IsAny<TranslationStatus>(),
                 It.IsAny<string?>()))
-            .ReturnsAsync((TranslationRequest value, TranslationStatus _, string? _) => value);
+            .ReturnsAsync((TranslationRequest value, TranslationStatus status, string? _) =>
+            {
+                value.Status = status;
+                value.IsActive = status == TranslationStatus.InProgress;
+                return value;
+            });
         translationRequestServiceMock
             .Setup(service => service.UpdateActiveCount())
             .ReturnsAsync(0);
@@ -1079,6 +2967,7 @@ public class TranslationJobTests : IDisposable
                 FileSizeBytes = 1
             });
         var sourceSubtitleResolverMock = new Mock<ISourceSubtitleResolver>();
+        SetupPreparedTranslationSource(sourceSubtitleResolverMock);
         sourceSubtitleResolverMock
             .Setup(service => service.ResolveReadableSourcePathAsync(
                 It.IsAny<TranslationRequest>(),
@@ -1119,6 +3008,427 @@ public class TranslationJobTests : IDisposable
         Assert.Equal(2, generatedPaths.Count);
         Assert.Contains(generatedPaths, path => Path.GetExtension(path) == ".ass" && File.Exists(path));
         Assert.Contains(generatedPaths, path => Path.GetExtension(path) == ".srt" && File.Exists(path));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAsync_WhenTheSourceFileIsCleaned_RecordsTheCleanedFile(bool isOcrOutput)
+    {
+        var sourceSubtitlePath = Path.Combine(_tempDirectory, "movie-62.en.srt");
+        await File.WriteAllTextAsync(
+            sourceSubtitlePath,
+            string.Join('\n', Enumerable.Range(1, 60).Select(index =>
+                $"{index}\n00:{index:00}:00,000 --> 00:{index:00}:02,000\n" +
+                (index == 30 ? "m 0 0 l 150 0 150 1 0 1\n" : $"This is line number {index}.\n"))));
+        var originalLength = new FileInfo(sourceSubtitlePath).Length;
+
+        var movie = CreateMovie(62);
+        movie.Path = _tempDirectory;
+        if (isOcrOutput)
+        {
+            movie.EmbeddedSubtitles.Add(new EmbeddedSubtitle
+            {
+                MovieId = movie.Id,
+                StreamIndex = 1,
+                Language = "eng",
+                CodecName = "hdmv_pgs_subtitle",
+                OcrStatus = SubtitleOcrStatus.Succeeded,
+                OcrExtractedPath = sourceSubtitlePath
+            });
+        }
+
+        var request = new TranslationRequest
+        {
+            MediaId = movie.Id,
+            Title = movie.Title,
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            WorkloadItemKey = "library:Movie:62",
+            Status = TranslationStatus.Pending,
+            SubtitleToTranslate = sourceSubtitlePath,
+            SourceSubtitleFormat = ".srt",
+            SubtitleOutputMode = "match-source",
+            RequiredOutputFormats = ".srt",
+            IsActive = true
+        };
+
+        _dbContext.Movies.Add(movie);
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var settingServiceMock = new Mock<ISettingService>();
+        settingServiceMock
+            .Setup(service => service.GetSettings(It.IsAny<IEnumerable<string>>()))
+            .ReturnsAsync((IEnumerable<string> keys) =>
+            {
+                var settings = keys.ToDictionary(key => key, _ => string.Empty);
+                settings[SettingKeys.Translation.ServiceType] = "mock";
+                settings[SettingKeys.Translation.FixOverlappingSubtitles] = "false";
+                settings[SettingKeys.Translation.StripSubtitleFormatting] = "false";
+                settings[SettingKeys.Translation.AddTranslatorInfo] = "false";
+                settings[SettingKeys.SubtitleValidation.ValidateSubtitles] = "false";
+                settings[SettingKeys.Translation.AiContextPromptEnabled] = "false";
+                settings[SettingKeys.Translation.UseBatchTranslation] = "false";
+                settings[SettingKeys.Translation.RemoveLanguageTag] = "true";
+                settings[SettingKeys.Translation.UseSubtitleTagging] = "true";
+                settings[SettingKeys.Translation.SubtitleTag] = "lingarr";
+                settings[SettingKeys.Translation.SubtitleTagShort] = "-ai-";
+                settings[SettingKeys.Translation.SubtitleOutputMode] = "match-source";
+                settings[SettingKeys.Translation.MaxBatchSplitAttempts] = "3";
+                settings[SettingKeys.Translation.BatchRetryMode] = "deferred";
+                settings[SettingKeys.Translation.RepairContextRadius] = "10";
+                settings[SettingKeys.Translation.RepairMaxRetries] = "1";
+                settings[SettingKeys.Translation.StripAssDrawingCommands] = "true";
+                settings[SettingKeys.Translation.CleanSourceAssDrawings] = "true";
+                settings[SettingKeys.Translation.BatchContextEnabled] = "false";
+                return settings;
+            });
+
+        var subtitleService = new SubtitleService(NullLogger<SubtitleService>.Instance);
+        var translationServiceMock = new Mock<ITranslationService>();
+        translationServiceMock
+            .Setup(service => service.TranslateAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync("Czesc");
+
+        var translationServiceFactoryMock = new Mock<ITranslationServiceFactory>();
+        translationServiceFactoryMock
+            .Setup(factory => factory.CreateTranslationService("mock"))
+            .Returns(translationServiceMock.Object);
+
+        var translationRequestServiceMock = new Mock<ITranslationRequestService>();
+        translationRequestServiceMock
+            .Setup(service => service.UpdateTranslationRequest(
+                It.IsAny<TranslationRequest>(),
+                It.IsAny<TranslationStatus>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync((TranslationRequest value, TranslationStatus status, string? _) =>
+            {
+                value.Status = status;
+                value.IsActive = status == TranslationStatus.InProgress;
+                return value;
+            });
+        translationRequestServiceMock
+            .Setup(service => service.UpdateActiveCount())
+            .ReturnsAsync(0);
+
+        var cancellationServiceMock = new Mock<ITranslationCancellationService>();
+        cancellationServiceMock
+            .Setup(service => service.RegisterJob(It.IsAny<int>()))
+            .Returns(CancellationToken.None);
+
+        var progressServiceMock = new Mock<IProgressService>();
+        progressServiceMock
+            .Setup(service => service.Emit(It.IsAny<TranslationRequest>(), It.IsAny<int>()))
+            .Returns(Task.CompletedTask);
+
+        var mediaStateServiceMock = new Mock<IMediaStateService>();
+        mediaStateServiceMock
+            .Setup(service => service.UpdateStateAsync(It.IsAny<Lingarr.Core.Interfaces.IMedia>(), It.IsAny<MediaType>(), It.IsAny<bool>()))
+            .ReturnsAsync(TranslationState.Complete);
+
+        var statisticsServiceMock = new Mock<IStatisticsService>();
+        statisticsServiceMock
+            .Setup(service => service.UpdateTranslationStatisticsFromSubtitles(
+                It.IsAny<TranslationRequest>(),
+                It.IsAny<string>(),
+                It.IsAny<List<SubtitleItem>>()))
+            .ReturnsAsync(0);
+
+        var sourceSnapshotServiceMock = new Mock<ISourceSubtitleSnapshotService>();
+        sourceSnapshotServiceMock
+            .Setup(service => service.CreateExternalSnapshot(It.IsAny<string>(), It.IsAny<string>()))
+            .Returns((string path, string _) => new SourceSubtitleSnapshot
+            {
+                Version = SourceSubtitleSnapshot.CurrentVersion,
+                SourceType = SourceSubtitleSnapshot.ExternalType,
+                SourceLanguage = "en",
+                Identity = "external",
+                Fingerprint = $"size:{new FileInfo(path).Length}",
+                FileSizeBytes = 1
+            });
+        sourceSnapshotServiceMock
+            .Setup(service => service.CreateEmbeddedSnapshot(It.IsAny<EmbeddedSubtitle>(), It.IsAny<string>()))
+            .Returns((EmbeddedSubtitle track, string _) => new SourceSubtitleSnapshot
+            {
+                Version = SourceSubtitleSnapshot.CurrentVersion,
+                SourceType = SourceSubtitleSnapshot.EmbeddedType,
+                SourceLanguage = "en",
+                Identity = "embedded",
+                Fingerprint = $"size:{new FileInfo(track.OcrExtractedPath!).Length}",
+                StreamIndex = track.StreamIndex
+            });
+        var sourceSubtitleResolverMock = new Mock<ISourceSubtitleResolver>();
+        SetupPreparedTranslationSource(sourceSubtitleResolverMock);
+        sourceSubtitleResolverMock
+            .Setup(service => service.ResolveReadableSourcePathAsync(
+                It.IsAny<TranslationRequest>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((TranslationRequest value, CancellationToken _) => value.SubtitleToTranslate);
+
+        var job = new TranslationJob(
+            NullLogger<TranslationJob>.Instance,
+            settingServiceMock.Object,
+            _dbContext,
+            progressServiceMock.Object,
+            subtitleService,
+            Mock.Of<IScheduleService>(),
+            statisticsServiceMock.Object,
+            translationServiceFactoryMock.Object,
+            translationRequestServiceMock.Object,
+            Mock.Of<IBatchFallbackService>(),
+            Mock.Of<ISubtitleExtractionService>(),
+            cancellationServiceMock.Object,
+            mediaStateServiceMock.Object,
+            Mock.Of<ICustomMediaStateService>(),
+            Mock.Of<IDeferredRepairService>(),
+            Mock.Of<IDashboardService>(),
+            sourceSnapshotServiceMock.Object,
+            sourceSubtitleResolverMock.Object,
+            _embeddedSubtitleCacheService,
+            Mock.Of<IUploadWorkspaceService>());
+
+        await job.ExecuteAsync(request.Id, CancellationToken.None);
+
+        var updatedRequest = await _dbContext.TranslationRequests.SingleAsync(item => item.Id == request.Id);
+        var cleanedLength = new FileInfo(sourceSubtitlePath).Length;
+
+        Assert.NotEqual(originalLength, cleanedLength);
+        Assert.Equal($"size:{cleanedLength}", updatedRequest.SourceSnapshotFingerprint);
+        Assert.Equal(
+            isOcrOutput ? SourceSubtitleSnapshot.EmbeddedType : SourceSubtitleSnapshot.ExternalType,
+            updatedRequest.SourceSnapshotType);
+        Assert.Equal(TranslationStatus.Completed, updatedRequest.Status);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenLaterOutputFormatFails_CleansPreviouslyStagedArtifacts()
+    {
+        var sourceSubtitlePath = Path.Combine(_tempDirectory, "partial-output.en.ass");
+        await File.WriteAllTextAsync(sourceSubtitlePath, "source");
+
+        var movie = CreateMovie(61);
+        movie.Path = _tempDirectory;
+        var request = new TranslationRequest
+        {
+            MediaId = movie.Id,
+            Title = movie.Title,
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.Pending,
+            SubtitleToTranslate = sourceSubtitlePath,
+            SourceSubtitleFormat = ".ass",
+            SubtitleOutputMode = "match-source",
+            RequiredOutputFormats = ".ass",
+            IsActive = true
+        };
+
+        _dbContext.Movies.Add(movie);
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var quarantineRoot = Path.Combine(_tempDirectory, "quarantine");
+        var previousQuarantineRoot = Environment.GetEnvironmentVariable("LINGARR_TRANSLATION_QUARANTINE_PATH");
+        Environment.SetEnvironmentVariable("LINGARR_TRANSLATION_QUARANTINE_PATH", quarantineRoot);
+
+        var assFinalPath = Path.Combine(_tempDirectory, "partial-output.pl.lingarr.ass");
+        var srtFinalPath = Path.Combine(_tempDirectory, "partial-output.pl.lingarr.srt");
+        var subtitleServiceMock = new Mock<ISubtitleService>();
+        subtitleServiceMock
+            .Setup(service => service.ReadSubtitles(sourceSubtitlePath))
+            .ReturnsAsync(BuildSubtitleItems(50));
+        subtitleServiceMock
+            .Setup(service => service.CreateFallbackPaths(
+                sourceSubtitlePath,
+                "pl",
+                "lingarr",
+                "-ai-",
+                ".ass",
+                null))
+            .Returns([assFinalPath]);
+        subtitleServiceMock
+            .Setup(service => service.CreateFallbackPaths(
+                sourceSubtitlePath,
+                "pl",
+                "lingarr",
+                "-ai-",
+                ".srt",
+                null))
+            .Returns([srtFinalPath]);
+        subtitleServiceMock
+            .Setup(service => service.WriteSubtitles(
+                It.IsAny<string>(),
+                It.IsAny<List<SubtitleItem>>(),
+                It.IsAny<bool>()))
+            .Returns(async (string path, List<SubtitleItem> _, bool _) =>
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                await File.WriteAllTextAsync(path, "partial output");
+                if (string.Equals(Path.GetExtension(path), ".srt", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new IOException("forced later-format write failure");
+                }
+            });
+
+        var translationServiceMock = new Mock<ITranslationService>();
+        translationServiceMock
+            .Setup(service => service.TranslateAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync("Czesc");
+
+        var job = BuildExecutableJob(
+            subtitleServiceMock.Object,
+            Mock.Of<ISubtitleExtractionService>(),
+            translationServiceMock.Object,
+            CreatePassingQualityValidator().Object,
+            new Dictionary<string, string>
+            {
+                [SettingKeys.Translation.SubtitleOutputMode] = "both"
+            });
+
+        try
+        {
+            await Assert.ThrowsAsync<IOException>(() => job.ExecuteAsync(request.Id, CancellationToken.None));
+
+            Assert.False(File.Exists(assFinalPath));
+            Assert.False(File.Exists(srtFinalPath));
+            Assert.False(
+                Directory.Exists(quarantineRoot) &&
+                Directory.EnumerateFiles(quarantineRoot, "*", SearchOption.AllDirectories).Any());
+            Assert.Empty(
+                Directory.EnumerateFiles(_tempDirectory, "*lingarr-publish-*.tmp", SearchOption.AllDirectories));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("LINGARR_TRANSLATION_QUARANTINE_PATH", previousQuarantineRoot);
+        }
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenPublicationFailsAfterFirstSidecarMove_RestoresEarlierOutput()
+    {
+        var sourceSubtitlePath = Path.Combine(_tempDirectory, "publication-race.en.ass");
+        await File.WriteAllTextAsync(sourceSubtitlePath, BuildSrtContent(50));
+
+        var movie = CreateMovie(62);
+        movie.Path = _tempDirectory;
+        var request = new TranslationRequest
+        {
+            MediaId = movie.Id,
+            Title = movie.Title,
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.Pending,
+            SubtitleToTranslate = sourceSubtitlePath,
+            SourceSubtitleFormat = ".ass",
+            SubtitleOutputMode = "both",
+            RequiredOutputFormats = ".ass,.srt",
+            IsActive = true
+        };
+
+        _dbContext.Movies.Add(movie);
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var quarantineRoot = Path.Combine(_tempDirectory, "publication-quarantine");
+        var previousQuarantineRoot = Environment.GetEnvironmentVariable("LINGARR_TRANSLATION_QUARANTINE_PATH");
+        Environment.SetEnvironmentVariable("LINGARR_TRANSLATION_QUARANTINE_PATH", quarantineRoot);
+
+        var firstFinalPath = Path.Combine(_tempDirectory, "publication-race.pl.lingarr.ass");
+        var blockedFinalPath = Path.Combine(_tempDirectory, "blocked-publication-output");
+        Directory.CreateDirectory(blockedFinalPath);
+
+        var subtitleServiceMock = new Mock<ISubtitleService>();
+        subtitleServiceMock
+            .Setup(service => service.ReadSubtitles(sourceSubtitlePath))
+            .ReturnsAsync(BuildSubtitleItems(50));
+        subtitleServiceMock
+            .Setup(service => service.CreateFallbackPaths(
+                sourceSubtitlePath,
+                "pl",
+                "lingarr",
+                "-ai-",
+                ".ass",
+                null))
+            .Returns([firstFinalPath]);
+        subtitleServiceMock
+            .Setup(service => service.CreateFallbackPaths(
+                sourceSubtitlePath,
+                "pl",
+                "lingarr",
+                "-ai-",
+                ".srt",
+                null))
+            .Returns([blockedFinalPath]);
+        subtitleServiceMock
+            .Setup(service => service.WriteSubtitles(
+                It.IsAny<string>(),
+                It.IsAny<List<SubtitleItem>>(),
+                It.IsAny<bool>()))
+            .Returns(async (string path, List<SubtitleItem> _, bool _) =>
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                await File.WriteAllTextAsync(path, "staged publication output");
+            });
+
+        var translationServiceMock = new Mock<ITranslationService>();
+        translationServiceMock
+            .Setup(service => service.TranslateAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync("Czesc");
+
+        var job = BuildExecutableJob(
+            subtitleServiceMock.Object,
+            Mock.Of<ISubtitleExtractionService>(),
+            translationServiceMock.Object,
+            CreatePassingQualityValidator().Object,
+            new Dictionary<string, string>
+            {
+                [SettingKeys.Translation.SubtitleOutputMode] = "both"
+            });
+
+        try
+        {
+            var publicationException = await Assert.ThrowsAnyAsync<Exception>(
+                () => job.ExecuteAsync(request.Id, CancellationToken.None));
+            Assert.True(
+                publicationException is IOException or UnauthorizedAccessException,
+                $"Unexpected publication exception: {publicationException.GetType().Name}");
+
+            var persistedRequest = await _dbContext.TranslationRequests
+                .AsNoTracking()
+                .SingleAsync(item => item.Id == request.Id);
+            Assert.Equal(TranslationStatus.Failed, persistedRequest.Status);
+            Assert.False(File.Exists(firstFinalPath));
+            Assert.True(Directory.Exists(blockedFinalPath));
+            Assert.Empty(
+                Directory.EnumerateFiles(_tempDirectory, "*lingarr-rollback-*.bak", SearchOption.AllDirectories));
+            Assert.Empty(
+                Directory.EnumerateFiles(_tempDirectory, "*lingarr-publish-*.tmp", SearchOption.AllDirectories));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("LINGARR_TRANSLATION_QUARANTINE_PATH", previousQuarantineRoot);
+        }
     }
 
     [Fact]
@@ -1206,7 +3516,8 @@ public class TranslationJobTests : IDisposable
                     It.IsAny<List<string>?>(),
                     It.IsAny<List<string>?>(),
                     It.IsAny<CancellationToken>()))
-                .ReturnsAsync((string text, string _, string _, List<string>? _, List<string>? _, CancellationToken _) => text);
+                .ReturnsAsync((string text, string _, string _, List<string>? _, List<string>? _, CancellationToken _) =>
+                    $"Przetlumaczona linia {text.Split(' ').Last()}");
 
             var translationServiceFactoryMock = new Mock<ITranslationServiceFactory>();
             translationServiceFactoryMock
@@ -1268,6 +3579,7 @@ public class TranslationJobTests : IDisposable
                     FileSizeBytes = 1
                 });
             var sourceSubtitleResolverMock = new Mock<ISourceSubtitleResolver>();
+            SetupPreparedTranslationSource(sourceSubtitleResolverMock);
             sourceSubtitleResolverMock
                 .Setup(service => service.ResolveReadableSourcePathAsync(
                     It.IsAny<TranslationRequest>(),
@@ -1373,6 +3685,7 @@ public class TranslationJobTests : IDisposable
             SourceLanguage = "en",
             TargetLanguage = "pl",
             MediaType = MediaType.Movie,
+            WorkloadKind = TranslationWorkloadKind.CustomSource,
             Status = TranslationStatus.Pending,
             SubtitleToTranslate = sourceSubtitlePath,
             SourceSnapshotStreamIndex = 2
@@ -1421,11 +3734,155 @@ public class TranslationJobTests : IDisposable
             extractionServiceMock.Object,
             translationServiceMock.Object);
 
-        await Assert.ThrowsAsync<TranslationException>(() => job.ExecuteAsync(request.Id, CancellationToken.None));
+        await Assert.ThrowsAsync<MissingTranslationException>(() => job.ExecuteAsync(request.Id, CancellationToken.None));
 
         Assert.NotNull(excludedStreams);
         Assert.Contains(2, excludedStreams!);
         Assert.Equal(fallbackSubtitlePath, request.SubtitleToTranslate);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_UsesPreparedForcedDialogueCountAndExactStreamSnapshot()
+    {
+        var sourceSubtitlePath = Path.Combine(_tempDirectory, "movie-82.eng.srt");
+        await File.WriteAllTextAsync(sourceSubtitlePath, BuildSrtContent(284));
+
+        var movie = CreateMovie(82);
+        movie.Path = _tempDirectory;
+        movie.EmbeddedSubtitles.Add(new EmbeddedSubtitle
+        {
+            MovieId = movie.Id,
+            StreamIndex = 1,
+            Language = "eng",
+            Title = "English",
+            CodecName = "subrip",
+            IsTextBased = true,
+            IsForced = true,
+            IsExtracted = true,
+            ExtractedPath = sourceSubtitlePath
+        });
+
+        var request = new TranslationRequest
+        {
+            MediaId = movie.Id,
+            Title = movie.Title,
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.Pending,
+            SubtitleToTranslate = sourceSubtitlePath
+        };
+
+        _dbContext.Movies.Add(movie);
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var translationServiceMock = new Mock<ITranslationService>();
+        translationServiceMock
+            .Setup(service => service.TranslateAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string text, string _, string _, List<string>? _, List<string>? _, CancellationToken _) => text);
+
+        var resolverMock = new Mock<ISourceSubtitleResolver>();
+        resolverMock
+            .Setup(service => service.PrepareTranslationSourceAsync(
+                It.IsAny<TranslationRequest>(),
+                It.IsAny<TranslationSourcePreparationOptions>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((TranslationRequest _, TranslationSourcePreparationOptions _, CancellationToken _) =>
+                new PreparedTranslationSource(sourceSubtitlePath, movie.EmbeddedSubtitles.Single(), 284, false));
+
+        var job = BuildExecutableJob(
+            new SubtitleService(NullLogger<SubtitleService>.Instance),
+            Mock.Of<ISubtitleExtractionService>(),
+            translationServiceMock.Object,
+            sourceSubtitleResolverOverride: resolverMock.Object);
+
+        await job.ExecuteAsync(request.Id, CancellationToken.None);
+
+        var updatedRequest = await _dbContext.TranslationRequests.SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(284, updatedRequest.SourceSubtitleEntryCount);
+        Assert.Equal(SubtitleLanguageHelper.TypeForcedDialogue, updatedRequest.SourceSubtitleType);
+        Assert.Equal("English", updatedRequest.SelectedStreamTitle);
+        Assert.Equal(1, updatedRequest.SourceSnapshotStreamIndex);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_PreservesExplicitExternalPreparationWithoutGuessingEmbeddedMetadata()
+    {
+        var sourceSubtitlePath = Path.Combine(_tempDirectory, "external-eng.srt");
+        await File.WriteAllTextAsync(sourceSubtitlePath, BuildSrtContent(50));
+
+        var movie = CreateMovie(83);
+        movie.Path = _tempDirectory;
+        movie.EmbeddedSubtitles.Add(new EmbeddedSubtitle
+        {
+            MovieId = movie.Id,
+            StreamIndex = 0,
+            Language = "por",
+            Title = "Portuguese",
+            CodecName = "subrip",
+            IsTextBased = true,
+            IsForced = true,
+            IsExtracted = true,
+            ExtractedPath = Path.Combine(_tempDirectory, "unrelated-portuguese.srt")
+        });
+
+        var request = new TranslationRequest
+        {
+            MediaId = movie.Id,
+            Title = movie.Title,
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.Pending,
+            SubtitleToTranslate = sourceSubtitlePath,
+            SelectedStreamTitle = "Stale Portuguese",
+            IsForcedSubtitle = true
+        };
+
+        _dbContext.Movies.Add(movie);
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var translationServiceMock = new Mock<ITranslationService>();
+        translationServiceMock
+            .Setup(service => service.TranslateAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string text, string _, string _, List<string>? _, List<string>? _, CancellationToken _) => text);
+
+        var resolverMock = new Mock<ISourceSubtitleResolver>();
+        resolverMock
+            .Setup(service => service.PrepareTranslationSourceAsync(
+                It.IsAny<TranslationRequest>(),
+                It.IsAny<TranslationSourcePreparationOptions>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PreparedTranslationSource(sourceSubtitlePath, null, 50, false));
+
+        var job = BuildExecutableJob(
+            new SubtitleService(NullLogger<SubtitleService>.Instance),
+            Mock.Of<ISubtitleExtractionService>(),
+            translationServiceMock.Object,
+            sourceSubtitleResolverOverride: resolverMock.Object);
+
+        await job.ExecuteAsync(request.Id, CancellationToken.None);
+
+        var updatedRequest = await _dbContext.TranslationRequests.SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(50, updatedRequest.SourceSubtitleEntryCount);
+        Assert.Equal(SourceSubtitleSnapshot.ExternalType, updatedRequest.SourceSnapshotType);
+        Assert.Null(updatedRequest.SourceSnapshotStreamIndex);
+        Assert.Null(updatedRequest.SelectedStreamTitle);
+        Assert.False(updatedRequest.IsForcedSubtitle);
     }
 
     [Fact]
@@ -2004,6 +4461,347 @@ public class TranslationJobTests : IDisposable
     }
 
     [Fact]
+    public async Task ExecuteAsync_WhenMkvPublicationLosesFinalCas_LeavesReplacementMediaAndSidecarUntouched()
+    {
+        var mediaPath = Path.Combine(_tempDirectory, "movie-21-cas-race.mkv");
+        await File.WriteAllTextAsync(mediaPath, "original media");
+
+        var movie = CreateMovie(21);
+        movie.Path = _tempDirectory;
+        movie.FileName = Path.GetFileName(mediaPath);
+
+        var sourceSubtitlePath = _embeddedSubtitleCacheService.GetCachePath(
+            movie.Id,
+            MediaType.Movie,
+            streamIndex: 0,
+            codecName: "subrip",
+            language: "eng");
+        await File.WriteAllTextAsync(sourceSubtitlePath, BuildSrtContent(50));
+
+        var request = new TranslationRequest
+        {
+            MediaId = movie.Id,
+            Title = movie.Title,
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            WorkloadKind = TranslationWorkloadKind.Library,
+            WorkloadItemKey = "library:Movie:21",
+            Status = TranslationStatus.Pending,
+            SubtitleToTranslate = sourceSubtitlePath,
+            SourceSubtitleFormat = ".srt",
+            SubtitleOutputMode = "match-source",
+            RequiredOutputFormats = ".srt",
+            IsActive = true
+        };
+
+        _dbContext.Movies.Add(movie);
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var subtitleService = new SubtitleService(NullLogger<SubtitleService>.Instance);
+        var winnerSidecarPath = subtitleService
+            .CreateFallbackPaths(mediaPath, "pl", "lingarr", "-ai-", ".srt", null)
+            .First();
+        var extractionServiceMock = new Mock<ISubtitleExtractionService>();
+        extractionServiceMock
+            .Setup(service => service.SyncEmbeddedSubtitles(It.IsAny<Movie>()))
+            .Returns(Task.CompletedTask);
+
+        var translationServiceMock = new Mock<ITranslationService>();
+        translationServiceMock
+            .Setup(service => service.TranslateAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync("Czesc");
+
+        var mkvEmbeddingServiceMock = new Mock<IMkvEmbeddingService>();
+        mkvEmbeddingServiceMock
+            .Setup(service => service.WouldExceedPathLimit(It.IsAny<string>()))
+            .Returns(false);
+        mkvEmbeddingServiceMock
+            .Setup(service => service.EmbedSubtitleAsync(
+                mediaPath,
+                It.IsAny<string>(),
+                "pl",
+                "pl (Lingarr)",
+                It.IsAny<CancellationToken>()))
+            .Returns<string, string, string, string?, CancellationToken>(async (path, _, _, _, _) =>
+            {
+                await File.WriteAllTextAsync(path, "stale worker media");
+                return new MkvEmbedResult(true, path);
+            });
+
+        var job = BuildExecutableJob(
+            subtitleService,
+            extractionServiceMock.Object,
+            translationServiceMock.Object,
+            CreatePassingQualityValidator().Object,
+            new Dictionary<string, string>
+            {
+                [SettingKeys.Translation.EmbedInContainer] = "true"
+            },
+            mkvEmbeddingServiceMock.Object);
+        job.BeforeFinalCompletionCommitAsync = async () =>
+        {
+            await File.WriteAllTextAsync(mediaPath, "replacement winner media");
+            await File.WriteAllTextAsync(winnerSidecarPath, "replacement winner sidecar");
+            var winnerPaths = JsonSerializer.Serialize(new[] { winnerSidecarPath });
+            await _dbContext.TranslationRequests
+                .Where(item => item.Id == request.Id)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(item => item.Status, TranslationStatus.Completed)
+                    .SetProperty(item => item.IsActive, (bool?)null)
+                    .SetProperty(item => item.JobId, (string?)null)
+                    .SetProperty(item => item.TranslatedSubtitle, winnerSidecarPath)
+                    .SetProperty(item => item.GeneratedSubtitlePaths, winnerPaths));
+        };
+
+        await job.ExecuteAsync(request.Id, CancellationToken.None);
+
+        Assert.Equal("replacement winner media", await File.ReadAllTextAsync(mediaPath));
+        Assert.Equal("replacement winner sidecar", await File.ReadAllTextAsync(winnerSidecarPath));
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Completed, persistedRequest.Status);
+        Assert.Equal(winnerSidecarPath, persistedRequest.TranslatedSubtitle);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenReplacementWinsWithIdenticalContent_DoesNotRollBackReplacementFiles()
+    {
+        var mediaPath = Path.Combine(_tempDirectory, "movie-22-identical-cas-race.mkv");
+        await File.WriteAllTextAsync(mediaPath, "original media");
+
+        var movie = CreateMovie(22);
+        movie.Path = _tempDirectory;
+        movie.FileName = Path.GetFileName(mediaPath);
+
+        var sourceSubtitlePath = _embeddedSubtitleCacheService.GetCachePath(
+            movie.Id,
+            MediaType.Movie,
+            streamIndex: 0,
+            codecName: "subrip",
+            language: "eng");
+        await File.WriteAllTextAsync(sourceSubtitlePath, BuildSrtContent(50));
+
+        var request = new TranslationRequest
+        {
+            MediaId = movie.Id,
+            Title = movie.Title,
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            WorkloadKind = TranslationWorkloadKind.Library,
+            WorkloadItemKey = "library:Movie:22",
+            Status = TranslationStatus.Pending,
+            SubtitleToTranslate = sourceSubtitlePath,
+            SourceSubtitleFormat = ".srt",
+            SubtitleOutputMode = "match-source",
+            RequiredOutputFormats = ".srt",
+            IsActive = true
+        };
+
+        _dbContext.Movies.Add(movie);
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var subtitleService = new SubtitleService(NullLogger<SubtitleService>.Instance);
+        var winnerSidecarPath = subtitleService
+            .CreateFallbackPaths(mediaPath, "pl", "lingarr", "-ai-", ".srt", null)
+            .First();
+        var extractionServiceMock = new Mock<ISubtitleExtractionService>();
+        extractionServiceMock
+            .Setup(service => service.SyncEmbeddedSubtitles(It.IsAny<Movie>()))
+            .Returns(Task.CompletedTask);
+
+        var translationServiceMock = new Mock<ITranslationService>();
+        translationServiceMock
+            .Setup(service => service.TranslateAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync("Czesc");
+
+        var mkvEmbeddingServiceMock = new Mock<IMkvEmbeddingService>();
+        mkvEmbeddingServiceMock
+            .Setup(service => service.WouldExceedPathLimit(It.IsAny<string>()))
+            .Returns(false);
+        mkvEmbeddingServiceMock
+            .Setup(service => service.EmbedSubtitleAsync(
+                mediaPath,
+                It.IsAny<string>(),
+                "pl",
+                "pl (Lingarr)",
+                It.IsAny<CancellationToken>()))
+            .Returns<string, string, string, string?, CancellationToken>(async (path, _, _, _, _) =>
+            {
+                await File.WriteAllTextAsync(path, "identical stale media");
+                return new MkvEmbedResult(true, path);
+            });
+
+        var job = BuildExecutableJob(
+            subtitleService,
+            extractionServiceMock.Object,
+            translationServiceMock.Object,
+            CreatePassingQualityValidator().Object,
+            new Dictionary<string, string>
+            {
+                [SettingKeys.Translation.EmbedInContainer] = "true"
+            },
+            mkvEmbeddingServiceMock.Object);
+        job.BeforeFinalCompletionCommitAsync = async () =>
+        {
+            // A replacement worker completes the request with byte-identical media
+            // output. The stale worker must not roll these files back: the identical
+            // hash would otherwise pass its ownership check and delete the committed
+            // container.
+            await File.WriteAllTextAsync(mediaPath, "identical stale media");
+            await File.WriteAllTextAsync(winnerSidecarPath, "replacement winner sidecar");
+            var winnerPaths = JsonSerializer.Serialize(new[] { winnerSidecarPath });
+            await _dbContext.TranslationRequests
+                .Where(item => item.Id == request.Id)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(item => item.Status, TranslationStatus.Completed)
+                    .SetProperty(item => item.IsActive, (bool?)null)
+                    .SetProperty(item => item.JobId, (string?)null)
+                    .SetProperty(item => item.TranslatedSubtitle, winnerSidecarPath)
+                    .SetProperty(item => item.GeneratedSubtitlePaths, winnerPaths));
+        };
+
+        await job.ExecuteAsync(request.Id, CancellationToken.None);
+
+        Assert.Equal("identical stale media", await File.ReadAllTextAsync(mediaPath));
+        Assert.Equal("replacement winner sidecar", await File.ReadAllTextAsync(winnerSidecarPath));
+        var persistedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Completed, persistedRequest.Status);
+        Assert.Equal(winnerSidecarPath, persistedRequest.TranslatedSubtitle);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenBatchMkvEmbeddingFails_DoesNotPerformSequentialEmbedsAndMarksRequestFailed()
+    {
+        var mediaPath = Path.Combine(_tempDirectory, "movie-20-dual.mkv");
+        await File.WriteAllTextAsync(mediaPath, "original mkv");
+
+        var movie = CreateMovie(201);
+        movie.Path = _tempDirectory;
+        movie.FileName = Path.GetFileName(mediaPath);
+
+        var sourceSubtitlePath = _embeddedSubtitleCacheService.GetCachePath(
+            movie.Id,
+            MediaType.Movie,
+            streamIndex: 0,
+            codecName: "ass",
+            language: "eng");
+        await File.WriteAllTextAsync(sourceSubtitlePath, BuildAssContent(50));
+
+        var request = new TranslationRequest
+        {
+            MediaId = movie.Id,
+            Title = movie.Title,
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            WorkloadKind = TranslationWorkloadKind.Library,
+            WorkloadItemKey = "library:Movie:201",
+            Status = TranslationStatus.Pending,
+            SubtitleToTranslate = sourceSubtitlePath,
+            SourceSubtitleFormat = ".ass",
+            SubtitleOutputMode = "both",
+            RequiredOutputFormats = ".ass,.srt",
+            IsActive = true
+        };
+
+        _dbContext.Movies.Add(movie);
+        _dbContext.TranslationRequests.Add(request);
+        await _dbContext.SaveChangesAsync();
+
+        var translationServiceMock = new Mock<ITranslationService>();
+        translationServiceMock
+            .Setup(service => service.TranslateAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<List<string>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync("Czesc");
+
+        var mkvEmbeddingServiceMock = new Mock<IMkvEmbeddingService>();
+        mkvEmbeddingServiceMock
+            .Setup(service => service.WouldExceedPathLimit(It.IsAny<string>()))
+            .Returns(false);
+        mkvEmbeddingServiceMock
+            .Setup(service => service.EmbedSubtitlesAsync(
+                mediaPath,
+                It.IsAny<IReadOnlyCollection<MkvSubtitleInput>>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new MkvEmbedResult(
+                Success: false,
+                Error: "forced failure while adding the second subtitle track"));
+
+        var job = BuildExecutableJob(
+            new SubtitleService(NullLogger<SubtitleService>.Instance),
+            Mock.Of<ISubtitleExtractionService>(),
+            translationServiceMock.Object,
+            CreatePassingQualityValidator().Object,
+            new Dictionary<string, string>
+            {
+                [SettingKeys.Translation.EmbedInContainer] = "true",
+                [SettingKeys.Translation.SubtitleOutputMode] = "both"
+            },
+            mkvEmbeddingServiceMock.Object);
+
+        var exception = await Assert.ThrowsAsync<TranslationException>(
+            () => job.ExecuteAsync(request.Id, CancellationToken.None));
+
+        Assert.Contains("Batch MKV embedding failed", exception.Message);
+        Assert.Contains("No multi-output container publication was accepted", exception.Message);
+        Assert.Equal("original mkv", await File.ReadAllTextAsync(mediaPath));
+
+        var updatedRequest = await _dbContext.TranslationRequests
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == request.Id);
+        Assert.Equal(TranslationStatus.Failed, updatedRequest.Status);
+
+        mkvEmbeddingServiceMock.Verify(
+            service => service.EmbedSubtitlesAsync(
+                mediaPath,
+                It.Is<IReadOnlyCollection<MkvSubtitleInput>>(items =>
+                    items.Count == 2 &&
+                    items.Any(item => item.SubtitlePath.EndsWith(".ass", StringComparison.OrdinalIgnoreCase)) &&
+                    items.Any(item => item.SubtitlePath.EndsWith(".srt", StringComparison.OrdinalIgnoreCase))),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+        mkvEmbeddingServiceMock.Verify(
+            service => service.EmbedSubtitleAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string?>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+
+        var failureLog = await _dbContext.TranslationRequestLogs
+            .AsNoTracking()
+            .Where(log => log.TranslationRequestId == request.Id && log.Level == "Error")
+            .Select(log => log.Message + " " + log.Details)
+            .SingleAsync();
+        Assert.Contains("Batch MKV embedding failed", failureLog);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_WhenWritingSidecar_DoesNotRefreshEmbeddedSubtitleIndex()
     {
         var sourceSubtitlePath = Path.Combine(_tempDirectory, "movie-21.en.srt");
@@ -2234,6 +5032,192 @@ public class TranslationJobTests : IDisposable
         return new ThrowingBatchTranslationService(exception);
     }
 
+    private TranslationJob BuildStateTransitionJob(
+        ITranslationRequestService translationRequestService,
+        IProgressService progressService,
+        ITranslationCheckpointService? translationCheckpointService = null,
+        ISubtitleExtractionService? extractionService = null)
+    {
+        return new TranslationJob(
+            NullLogger<TranslationJob>.Instance,
+            _settingServiceMock.Object,
+            _dbContext,
+            progressService,
+            new SubtitleService(NullLogger<SubtitleService>.Instance),
+            Mock.Of<IScheduleService>(),
+            Mock.Of<IStatisticsService>(),
+            Mock.Of<ITranslationServiceFactory>(),
+            translationRequestService,
+            Mock.Of<IBatchFallbackService>(),
+            extractionService ?? Mock.Of<ISubtitleExtractionService>(),
+            Mock.Of<ITranslationCancellationService>(),
+            Mock.Of<IMediaStateService>(),
+            Mock.Of<ICustomMediaStateService>(),
+            Mock.Of<IDeferredRepairService>(),
+            Mock.Of<IDashboardService>(),
+            Mock.Of<ISourceSubtitleSnapshotService>(),
+            Mock.Of<ISourceSubtitleResolver>(),
+            _embeddedSubtitleCacheService,
+            Mock.Of<IUploadWorkspaceService>(),
+            translationCheckpointService);
+    }
+
+    [Fact]
+    public async Task TryExtractCustomSourceSubtitle_ReportsTheEmbeddedTrackItUsed()
+    {
+        var source = new CustomSource
+        {
+            Name = "Folder",
+            SourceType = CustomSourceType.MovieRoot,
+            RootPath = _tempDirectory
+        };
+        var item = new CustomMediaItem
+        {
+            CustomSourceId = 0,
+            CustomSource = source,
+            ItemKind = CustomMediaItemKind.Movie,
+            Title = "Clip",
+            FileName = "clip.mkv",
+            Path = Path.Combine(_tempDirectory, "clip.mkv"),
+            RelativePath = "clip.mkv"
+        };
+        _dbContext.CustomMediaItems.Add(item);
+        await _dbContext.SaveChangesAsync();
+
+        var track = new EmbeddedSubtitle
+        {
+            StreamIndex = 2,
+            Language = "eng",
+            CodecName = "subrip",
+            IsTextBased = true
+        };
+        var extractedPath = Path.Combine(_tempDirectory, "clip.eng.srt");
+        var extraction = new Mock<ISubtitleExtractionService>();
+        extraction.Setup(service => service.ProbeEmbeddedSubtitles(item.Path))
+            .ReturnsAsync([track]);
+        extraction.Setup(service => service.ExtractSubtitle(item.Path, 2, _tempDirectory, "subrip", "eng"))
+            .ReturnsAsync(extractedPath);
+        var job = BuildStateTransitionJob(
+            Mock.Of<ITranslationRequestService>(),
+            Mock.Of<IProgressService>(),
+            extractionService: extraction.Object);
+
+        var result = await job.TryExtractCustomSourceSubtitleAsync(
+            new TranslationRequest
+            {
+                Title = item.Title,
+                SourceLanguage = "en",
+                TargetLanguage = "pl",
+                MediaType = MediaType.Movie,
+                Status = TranslationStatus.InProgress,
+                CustomMediaItemId = item.Id,
+                SourceSnapshotStreamIndex = 2
+            },
+            CancellationToken.None);
+
+        Assert.Equal(extractedPath, result.Path);
+        Assert.Same(track, result.Track);
+        Assert.True(TranslationJob.ShouldUseEmbeddedSourceSubtitle(result.Path, result.Track));
+    }
+
+    private TranslationJob BuildUnsafeKillJob(Mock<IMediaSubtitleProcessor> mediaSubtitleProcessorMock)
+    {
+        var translationRequestServiceMock = new Mock<ITranslationRequestService>();
+        translationRequestServiceMock
+            .Setup(service => service.ClearMediaHash(It.IsAny<TranslationRequest>()))
+            .Returns(Task.CompletedTask);
+        translationRequestServiceMock
+            .Setup(service => service.UpdateActiveCount())
+            .ReturnsAsync(0);
+
+        var progressServiceMock = new Mock<IProgressService>();
+        progressServiceMock
+            .Setup(service => service.Emit(It.IsAny<TranslationRequest>(), It.IsAny<int>()))
+            .Returns(Task.CompletedTask);
+
+        var mediaStateServiceMock = new Mock<IMediaStateService>();
+        mediaStateServiceMock
+            .Setup(service => service.UpdateStateAsync(
+                It.IsAny<Lingarr.Core.Interfaces.IMedia>(),
+                It.IsAny<MediaType>(),
+                It.IsAny<bool>()))
+            .ReturnsAsync(TranslationState.Failed);
+
+        return new TranslationJob(
+            NullLogger<TranslationJob>.Instance,
+            _settingServiceMock.Object,
+            _dbContext,
+            progressServiceMock.Object,
+            new SubtitleService(NullLogger<SubtitleService>.Instance),
+            Mock.Of<IScheduleService>(),
+            Mock.Of<IStatisticsService>(),
+            Mock.Of<ITranslationServiceFactory>(),
+            translationRequestServiceMock.Object,
+            Mock.Of<IBatchFallbackService>(),
+            Mock.Of<ISubtitleExtractionService>(),
+            Mock.Of<ITranslationCancellationService>(),
+            mediaStateServiceMock.Object,
+            Mock.Of<ICustomMediaStateService>(),
+            Mock.Of<IDeferredRepairService>(),
+            Mock.Of<IDashboardService>(),
+            Mock.Of<ISourceSubtitleSnapshotService>(),
+            Mock.Of<ISourceSubtitleResolver>(),
+            _embeddedSubtitleCacheService,
+            Mock.Of<IUploadWorkspaceService>(),
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            mediaSubtitleProcessorMock.Object);
+    }
+
+    private static Mock<IMediaSubtitleProcessor> CreateMediaSubtitleProcessorMock(int queuedCount)
+    {
+        var processorMock = new Mock<IMediaSubtitleProcessor>();
+        processorMock
+            .Setup(processor => processor.ProcessMediaForceAsync(
+                It.IsAny<Lingarr.Core.Interfaces.IMedia>(),
+                It.IsAny<MediaType>(),
+                It.IsAny<bool>(),
+                It.IsAny<bool>(),
+                It.IsAny<bool>(),
+                It.IsAny<bool>(),
+                It.IsAny<int?>(),
+                It.IsAny<bool>()))
+            .ReturnsAsync(queuedCount);
+        return processorMock;
+    }
+
+    private static TranslationRequest CreateUnsafeSparseMovieRequest(
+        Movie movie,
+        int requestId,
+        string ownerToken)
+    {
+        return new TranslationRequest
+        {
+            Id = requestId,
+            MediaId = movie.Id,
+            Title = movie.Title,
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            WorkloadKind = TranslationWorkloadKind.Library,
+            WorkloadItemKey = $"library:Movie:{movie.Id}",
+            Status = TranslationStatus.InProgress,
+            IsActive = true,
+            JobId = ownerToken,
+            SubtitleToTranslate = Path.Combine(Path.GetTempPath(), "unsafe-sparse.en.srt"),
+            SourceSubtitleFormat = ".srt",
+            SubtitleOutputMode = "match-source",
+            RequiredOutputFormats = ".srt",
+            SourceSubtitleType = SubtitleLanguageHelper.TypeFull,
+            SourceSubtitleEntryCount = 1
+        };
+    }
+
     private TranslationJob BuildExecutableJob(
         ISubtitleService subtitleService,
         ISubtitleExtractionService extractionService,
@@ -2241,7 +5225,9 @@ public class TranslationJobTests : IDisposable
         ISubtitleQualityValidatorService? qualityValidatorService = null,
         IReadOnlyDictionary<string, string>? settingOverrides = null,
         IMkvEmbeddingService? mkvEmbeddingService = null,
-        ITranslationSiblingSequenceApprovalService? siblingSequenceApprovalService = null)
+        ITranslationSiblingSequenceApprovalService? siblingSequenceApprovalService = null,
+        ITranslationRequestService? translationRequestServiceOverride = null,
+        ISourceSubtitleResolver? sourceSubtitleResolverOverride = null)
     {
         var settingServiceMock = new Mock<ISettingService>();
         settingServiceMock
@@ -2345,18 +5331,24 @@ public class TranslationJobTests : IDisposable
             });
         sourceSnapshotServiceMock
             .Setup(service => service.CreateEmbeddedSnapshot(It.IsAny<EmbeddedSubtitle>(), It.IsAny<string>()))
-            .Returns(new SourceSubtitleSnapshot
+            .Returns((EmbeddedSubtitle subtitle, string _) => new SourceSubtitleSnapshot
             {
                 Version = SourceSubtitleSnapshot.CurrentVersion,
                 SourceType = SourceSubtitleSnapshot.EmbeddedType,
                 SourceLanguage = "en",
-                Identity = "embedded",
+                Identity = $"embedded:{subtitle.StreamIndex}",
                 Fingerprint = "fingerprint-embedded",
                 FileSizeBytes = 1,
-                StreamIndex = 3
+                StreamIndex = subtitle.StreamIndex
             });
 
-        var sourceSubtitleResolverMock = new Mock<ISourceSubtitleResolver>();
+        var sourceSubtitleResolverMock = sourceSubtitleResolverOverride == null
+            ? new Mock<ISourceSubtitleResolver>()
+            : Mock.Get(sourceSubtitleResolverOverride);
+        if (sourceSubtitleResolverOverride == null)
+        {
+            SetupPreparedTranslationSource(sourceSubtitleResolverMock);
+        }
         sourceSubtitleResolverMock
             .Setup(service => service.ResolveReadableSourcePathAsync(
                 It.IsAny<TranslationRequest>(),
@@ -2372,7 +5364,7 @@ public class TranslationJobTests : IDisposable
             Mock.Of<IScheduleService>(),
             statisticsServiceMock.Object,
             translationServiceFactoryMock.Object,
-            translationRequestServiceMock.Object,
+            translationRequestServiceOverride ?? translationRequestServiceMock.Object,
             Mock.Of<IBatchFallbackService>(),
             extractionService,
             cancellationServiceMock.Object,
@@ -2391,6 +5383,42 @@ public class TranslationJobTests : IDisposable
             null,
             mkvEmbeddingService,
             siblingSequenceApprovalService);
+    }
+
+    private void SetupPreparedTranslationSource(Mock<ISourceSubtitleResolver> resolverMock)
+    {
+        resolverMock
+            .Setup(service => service.PrepareTranslationSourceAsync(
+                It.IsAny<TranslationRequest>(),
+                It.IsAny<TranslationSourcePreparationOptions>(),
+                It.IsAny<CancellationToken>()))
+            .Returns((TranslationRequest request, TranslationSourcePreparationOptions _, CancellationToken _) =>
+                CreatePreparedTranslationSourceAsync(request));
+    }
+
+    private async Task<PreparedTranslationSource?> CreatePreparedTranslationSourceAsync(TranslationRequest request)
+    {
+        var subtitlePath = request.SubtitleToTranslate;
+        if (string.IsNullOrWhiteSpace(subtitlePath) || !File.Exists(subtitlePath))
+        {
+            return null;
+        }
+
+        EmbeddedSubtitle? selectedSubtitle = null;
+        if (request.MediaId.HasValue)
+        {
+            var exactPathMatch = _dbContext.EmbeddedSubtitles
+                .Where(subtitle => subtitle.ExtractedPath == subtitlePath || subtitle.OcrExtractedPath == subtitlePath);
+            selectedSubtitle = request.MediaType == MediaType.Movie
+                ? await exactPathMatch.FirstOrDefaultAsync(subtitle => subtitle.MovieId == request.MediaId.Value)
+                : await exactPathMatch.FirstOrDefaultAsync(subtitle => subtitle.EpisodeId == request.MediaId.Value);
+        }
+
+        return new PreparedTranslationSource(
+            subtitlePath,
+            selectedSubtitle,
+            Math.Max(0, SubtitleExtractionService.CountSubtitleEntries(subtitlePath)),
+            false);
     }
 
     private static Mock<ISubtitleQualityValidatorService> CreatePassingQualityValidator()

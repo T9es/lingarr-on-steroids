@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -19,7 +20,7 @@ namespace Lingarr.Server.Services.Subtitle;
 /// <summary>
 /// Service for detecting and extracting embedded subtitles from media files using FFmpeg/FFprobe.
 /// </summary>
-public class SubtitleExtractionService : ISubtitleExtractionService
+public partial class SubtitleExtractionService : ISubtitleExtractionService
 {
     private readonly ILogger<SubtitleExtractionService> _logger;
     private readonly LingarrDbContext _dbContext;
@@ -60,12 +61,53 @@ public class SubtitleExtractionService : ISubtitleExtractionService
     public const string ExtractionMarkerPrefix = "; Lingarr-Extracted:";
     
     /// <summary>
-    /// Minimum number of subtitle entries required for a track to be considered valid.
+    /// Legacy fixed minimum number of subtitle entries required for a track to be considered valid
+    /// when the media duration is unknown. Duration-aware checks should use
+    /// <see cref="GetMinimumDialogueEntries"/> instead.
     /// Tracks below this threshold are likely Signs/Songs, Forced, or otherwise incomplete.
     /// Based on analysis: even "A Quiet Place" (minimal dialogue) has 165 entries.
     /// Signs/Forced tracks typically have 0-30 entries.
     /// </summary>
     public const int MinimumDialogueEntries = 50;
+
+    /// <summary>
+    /// Minimum number of dialogue entries required for short-form content, regardless of duration.
+    /// </summary>
+    private const int MinimumDurationAwareDialogueEntries = 10;
+
+    /// <summary>
+    /// Duration-aware floor for full-dialogue tracks:
+    /// max(10, ceil(2.5 * min(durationMinutes, 40))).
+    /// Short-form content has proportionally fewer cues, so a fixed 50 entry floor rejects
+    /// complete dialogue tracks (for example a 4.5 minute episode with 33 entries needs 12).
+    /// The 40 minute cap keeps long films at 100 entries. Falls back to
+    /// <see cref="MinimumDialogueEntries"/> when the duration is unknown, non-finite, or not positive.
+    /// </summary>
+    public static int GetMinimumDialogueEntries(double? durationSeconds)
+    {
+        if (!durationSeconds.HasValue ||
+            double.IsNaN(durationSeconds.Value) ||
+            double.IsInfinity(durationSeconds.Value) ||
+            durationSeconds.Value <= 0)
+        {
+            return MinimumDialogueEntries;
+        }
+
+        var cappedDurationMinutes = Math.Min(durationSeconds.Value / 60.0, 40.0);
+        var scaledFloor = Math.Ceiling(2.5 * cappedDurationMinutes);
+        return Math.Max(MinimumDurationAwareDialogueEntries, (int)scaledFloor);
+    }
+
+    /// <summary>
+    /// Entries a finished translation needs before it counts as the real translation of a
+    /// media file. Follows the duration-aware floor for short-form content, but never goes
+    /// above <see cref="MinimumDialogueEntries"/>: the source floor climbs to 100 for long
+    /// films, and applying that to translations would turn complete ones into "sparse" ones.
+    /// </summary>
+    public static int GetMinimumTargetDialogueEntries(double? durationSeconds)
+    {
+        return Math.Min(MinimumDialogueEntries, GetMinimumDialogueEntries(durationSeconds));
+    }
 
     public SubtitleExtractionService(
         ILogger<SubtitleExtractionService> logger,
@@ -88,22 +130,21 @@ public class SubtitleExtractionService : ISubtitleExtractionService
     {
         try
         {
-            var process = new Process
+            var startInfo = new ProcessStartInfo
             {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = "ffprobe",
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    ArgumentList = { "-version" }
-                }
+                FileName = "ffprobe",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                ArgumentList = { "-version" }
             };
 
-            process.Start();
-            await process.WaitForExitAsync();
-            return process.ExitCode == 0;
+            var result = await ChildProcessRunner.RunAsync(
+                startInfo,
+                TimeSpan.FromSeconds(30),
+                CancellationToken.None);
+            return result.Succeeded;
         }
         catch (Exception ex)
         {
@@ -268,42 +309,41 @@ public class SubtitleExtractionService : ISubtitleExtractionService
             // If copying doesn't work for the target format, we remove -c:s copy for conversion
             var copyMode = extension is ".ass" or ".ssa";
 
-            var process = new Process
+            var startInfo = new ProcessStartInfo
             {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = "ffmpeg",
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                }
+                FileName = "ffmpeg",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
             };
 
-            process.StartInfo.ArgumentList.Add("-i");
-            process.StartInfo.ArgumentList.Add(mediaFilePath);
-            process.StartInfo.ArgumentList.Add("-map");
-            process.StartInfo.ArgumentList.Add($"0:s:{streamIndex}");
+            startInfo.ArgumentList.Add("-i");
+            startInfo.ArgumentList.Add(mediaFilePath);
+            startInfo.ArgumentList.Add("-map");
+            startInfo.ArgumentList.Add($"0:s:{streamIndex}");
 
             if (copyMode)
             {
-                process.StartInfo.ArgumentList.Add("-c:s");
-                process.StartInfo.ArgumentList.Add("copy");
+                startInfo.ArgumentList.Add("-c:s");
+                startInfo.ArgumentList.Add("copy");
             }
 
-            process.StartInfo.ArgumentList.Add(outputPath);
-            process.StartInfo.ArgumentList.Add("-y");
+            startInfo.ArgumentList.Add(outputPath);
+            startInfo.ArgumentList.Add("-y");
 
-            _logger.LogDebug("Running FFmpeg: ffmpeg {Arguments}", string.Join(" ", process.StartInfo.ArgumentList));
+            _logger.LogDebug("Running FFmpeg: ffmpeg {Arguments}", string.Join(" ", startInfo.ArgumentList));
 
-            process.Start();
-            var stderr = await process.StandardError.ReadToEndAsync();
-            await process.WaitForExitAsync();
+            var result = await ChildProcessRunner.RunAsync(
+                startInfo,
+                TimeSpan.FromMinutes(10),
+                CancellationToken.None);
 
-            if (process.ExitCode != 0)
+            if (result.TimedOut || result.ExitCode != 0)
             {
-                _logger.LogWarning("FFmpeg extraction failed (exit code {ExitCode}): {Error}",
-                    process.ExitCode, stderr);
+                _logger.LogWarning(
+                    "FFmpeg extraction failed (exit code {ExitCode}, timed out: {TimedOut}): {Error}",
+                    result.ExitCode, result.TimedOut, result.StandardError);
                 return null;
             }
 
@@ -327,13 +367,26 @@ public class SubtitleExtractionService : ISubtitleExtractionService
                 await EnsureExtractionMarkerAsync(outputPath);
             }
 
+            if (_embeddedSubtitleCacheService.IsManagedCachePath(outputPath))
+            {
+                _embeddedSubtitleCacheService.RecordSourceSnapshot(outputPath, mediaFilePath);
+            }
+
             return outputPath;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error extracting subtitle stream {StreamIndex} from {FilePath}",
-                streamIndex, mediaFilePath);
-            return null;
+            _logger.LogError(ex, "Error extracting subtitle stream {StreamIndex} from {FilePath} to {OutputPath}",
+                streamIndex, mediaFilePath, outputPath);
+
+            // Do NOT fold this into a null return: callers translate null into a generic
+            // 'could not be resolved' failure, which hides the real cause (OOM, IO, parse
+            // failure). Rethrow with a descriptive message so the failure stays visible
+            // and diagnosable end to end. Transient failures still fail the request,
+            // exactly as before — just with the actual reason surfaced.
+            throw new InvalidOperationException(
+                $"Subtitle extraction failed for stream {streamIndex} of {Path.GetFileName(mediaFilePath)}: {ex.Message}",
+                ex);
         }
     }
     private async Task<string?> ExtractSubtitleToPathInternalAsync(
@@ -538,6 +591,8 @@ public class SubtitleExtractionService : ISubtitleExtractionService
                     .Where(e => e.EpisodeId == episodeId && e.MovieId == movieId)
                     .ToListAsync();
 
+                InvalidateManagedArtifactFiles(existingSubtitles, mediaPath);
+
                 await _dbContext.EmbeddedSubtitles
                     .Where(e => e.EpisodeId == episodeId && e.MovieId == movieId)
                     .ExecuteDeleteAsync();
@@ -554,7 +609,7 @@ public class SubtitleExtractionService : ISubtitleExtractionService
 
                     sub.EpisodeId = episodeId;
                     sub.MovieId = movieId;
-                    CopyOcrMetadataIfSameStream(existingSubtitles, sub);
+                    CopyCachedMetadataIfSameStream(existingSubtitles, sub, mediaPath);
                     _dbContext.EmbeddedSubtitles.Add(sub);
                 }
 
@@ -723,7 +778,10 @@ public class SubtitleExtractionService : ISubtitleExtractionService
                 var combinedText = string.Join(" ", item.Lines); // Check original for drawings
                 if (SubtitleFormatterService.IsAssDrawingCommand(combinedText)) continue;
 
-                item.Lines = cleanedLines; // Update to cleaned lines
+                item.Lines = item.Lines
+                    .Where(line => !string.IsNullOrWhiteSpace(SubtitleFormatterService.RemoveMarkup(line)))
+                    .Select(SimpleStyling.Keep)
+                    .ToList();
                 item.PlaintextLines = cleanedLines; // Consistent
                 filteredItems.Add(item);
             }
@@ -886,6 +944,36 @@ public class SubtitleExtractionService : ISubtitleExtractionService
         }
     }
 
+    /// <summary>
+    /// When the last entry of a subtitle file ends, in seconds. Null when the file cannot be read or
+    /// holds no timed entry.
+    /// </summary>
+    public static double? GetLastEntryEndSeconds(string filePath)
+    {
+        try
+        {
+            return File.ReadLines(filePath)
+                .Select(line => EntryEndRegex().Match(line))
+                .Where(match => match.Success)
+                .Select(match => (double?)(
+                    ParseTimePart(match.Groups["hours"]) * 3600 +
+                    ParseTimePart(match.Groups["minutes"]) * 60 +
+                    ParseTimePart(match.Groups["seconds"])))
+                .Max();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static int ParseTimePart(Group part) =>
+        part.Success ? int.Parse(part.Value, CultureInfo.InvariantCulture) : 0;
+
+    /// <summary>The end time of an SRT or WebVTT timing line, or of an ASS dialogue line.</summary>
+    [GeneratedRegex(@"(?:-->|^\s*Dialogue:[^,]*,[^,]*,)\s*(?:(?<hours>\d{1,3}):)?(?<minutes>\d{1,2}):(?<seconds>\d{2})[.,]")]
+    private static partial Regex EntryEndRegex();
+
     private static int CountTextCueEntries(string filePath, bool isWebVtt)
     {
         var count = 0;
@@ -973,18 +1061,64 @@ public class SubtitleExtractionService : ISubtitleExtractionService
             return;
         }
 
-        var content = await File.ReadAllTextAsync(filePath);
-        if (string.IsNullOrWhiteSpace(content))
+        // Never buffer the whole file: a large ASS (observed 223 MB, ~450 MB as UTF-16) blew
+        // the container heap when 4 workers ran marker writes concurrently. The entry count
+        // streams via File.ReadLines and the content pass below uses a fixed-size buffer,
+        // so peak memory stays constant regardless of file size.
+        var entryCount = CountSubtitleEntries(filePath);
+        if (entryCount < 0)
         {
-            return;
+            throw new IOException($"Cannot read subtitle file to write extraction marker: {filePath}");
         }
 
-        var builder = new System.Text.StringBuilder();
-        builder.AppendLine($"{ExtractionMarkerPrefix} StreamIndex=0, Entries={CountSubtitleEntries(filePath)}");
-        builder.AppendLine();
-        builder.Append(content);
+        // Write marker header + content into a temp file in one streaming pass, then atomically
+        // move it over the original so readers never observe a partially marked file.
+        var tempPath = $"{filePath}.lingarr-tmp";
+        try
+        {
+            var hasContent = false;
+            await using (var source = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var reader = new StreamReader(source))
+            await using (var destination = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            await using (var writer = new StreamWriter(destination, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false)))
+            {
+                await writer.WriteAsync($"{ExtractionMarkerPrefix} StreamIndex=0, Entries={entryCount}\n\n");
 
-        await File.WriteAllTextAsync(filePath, builder.ToString());
+                var buffer = new char[8192];
+                int charsRead;
+                while ((charsRead = await reader.ReadAsync(buffer)) > 0)
+                {
+                    if (!hasContent)
+                    {
+                        for (var i = 0; i < charsRead; i++)
+                        {
+                            if (!char.IsWhiteSpace(buffer[i]))
+                            {
+                                hasContent = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    await writer.WriteAsync(buffer.AsMemory(0, charsRead));
+                }
+            }
+
+            if (!hasContent)
+            {
+                // Matches the previous behavior: empty/whitespace-only files stay unmarked.
+                return;
+            }
+
+            File.Move(tempPath, filePath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                File.Delete(tempPath);
+            }
+        }
     }
 
     /// <summary>
@@ -992,8 +1126,17 @@ public class SubtitleExtractionService : ISubtitleExtractionService
     /// </summary>
     public static bool IsSparseSubtitle(string filePath)
     {
+        return IsSparseSubtitle(filePath, MinimumDialogueEntries);
+    }
+
+    /// <summary>
+    /// Checks if a subtitle file has fewer than <paramref name="minimumDialogueEntries"/> entries.
+    /// An unreadable file (count of -1) is never sparse.
+    /// </summary>
+    public static bool IsSparseSubtitle(string filePath, int minimumDialogueEntries)
+    {
         var count = CountSubtitleEntries(filePath);
-        return count >= 0 && count < MinimumDialogueEntries;
+        return count >= 0 && count < minimumDialogueEntries;
     }
 
     private async Task<string?> RunFfprobe(string mediaFilePath)
@@ -1002,44 +1145,43 @@ public class SubtitleExtractionService : ISubtitleExtractionService
         {
             _logger.LogDebug("Running FFprobe on: {FullPath}", mediaFilePath);
             
-            var process = new Process
+            var startInfo = new ProcessStartInfo
             {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = "ffprobe",
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                }
+                FileName = "ffprobe",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
             };
 
-            process.StartInfo.ArgumentList.Add("-v");
-            process.StartInfo.ArgumentList.Add("quiet");
-            process.StartInfo.ArgumentList.Add("-print_format");
-            process.StartInfo.ArgumentList.Add("json");
-            process.StartInfo.ArgumentList.Add("-show_streams");
-            process.StartInfo.ArgumentList.Add("-select_streams");
-            process.StartInfo.ArgumentList.Add("s");
-            process.StartInfo.ArgumentList.Add(mediaFilePath);
+            startInfo.ArgumentList.Add("-v");
+            startInfo.ArgumentList.Add("quiet");
+            startInfo.ArgumentList.Add("-print_format");
+            startInfo.ArgumentList.Add("json");
+            startInfo.ArgumentList.Add("-show_streams");
+            startInfo.ArgumentList.Add("-select_streams");
+            startInfo.ArgumentList.Add("s");
+            startInfo.ArgumentList.Add(mediaFilePath);
 
-            process.Start();
-            var output = await process.StandardOutput.ReadToEndAsync();
-            var stderr = await process.StandardError.ReadToEndAsync();
-            await process.WaitForExitAsync();
+            var result = await ChildProcessRunner.RunAsync(
+                startInfo,
+                TimeSpan.FromMinutes(2),
+                CancellationToken.None);
+            var output = result.StandardOutput;
+            var stderr = result.StandardError;
 
-            _logger.LogDebug("FFprobe result for {FileName}: exit={ExitCode}, output={Length} chars, stderr={StdErrLength} chars",
-                Path.GetFileName(mediaFilePath), process.ExitCode, output.Length, stderr.Length);
-            
+            _logger.LogDebug("FFprobe result for {FileName}: exit={ExitCode}, timedOut={TimedOut}, output={Length} chars, stderr={StdErrLength} chars",
+                Path.GetFileName(mediaFilePath), result.ExitCode, result.TimedOut, output.Length, stderr.Length);
+
             if (!string.IsNullOrEmpty(stderr))
             {
                 _logger.LogDebug("FFprobe stderr: {StdErr}", stderr);
             }
-            
-            if (process.ExitCode != 0)
+
+            if (result.TimedOut || result.ExitCode != 0)
             {
-                _logger.LogWarning("FFprobe exited with code {ExitCode} for {FilePath}. Stderr: {StdErr}",
-                    process.ExitCode, mediaFilePath, stderr);
+                _logger.LogWarning("FFprobe exited with code {ExitCode} (timed out: {TimedOut}) for {FilePath}. Stderr: {StdErr}",
+                    result.ExitCode, result.TimedOut, mediaFilePath, stderr);
                 return null;
             }
 
@@ -1214,10 +1356,21 @@ public class SubtitleExtractionService : ISubtitleExtractionService
                 return null;
             }
 
+            if (embeddedSubtitles != null &&
+                InvalidateStaleManagedArtifacts(embeddedSubtitles, mediaPath!))
+            {
+                await _dbContext.SaveChangesAsync();
+            }
+
             if (useInternalCache)
             {
                 _embeddedSubtitleCacheService.EnsureCacheDirectory();
             }
+
+            // Tracks the last exception thrown while extracting a candidate. If every
+            // candidate ends in an exception, that is a real failure (e.g. OOM during
+            // marker write) and must not surface as the generic "no suitable subtitle".
+            Exception? lastExtractionFailure = null;
 
             // If a preferred stream index is specified, try that first
             if (preferredStreamIndex.HasValue)
@@ -1264,6 +1417,7 @@ public class SubtitleExtractionService : ISubtitleExtractionService
                     }
                     catch (Exception ex)
                     {
+                        lastExtractionFailure = ex;
                         _logger.LogWarning(ex, 
                             "Failed to extract preferred stream {StreamIndex}, falling back to auto-selection", 
                             preferredStreamIndex.Value);
@@ -1432,6 +1586,7 @@ public class SubtitleExtractionService : ISubtitleExtractionService
                 }
                 catch (Exception ex)
                 {
+                    lastExtractionFailure = ex;
                     _logger.LogWarning(ex, "Failed to extract candidate Stream {StreamIndex}", candidate.StreamIndex);
                     // Continue to next candidate
                 }
@@ -1475,6 +1630,18 @@ public class SubtitleExtractionService : ISubtitleExtractionService
                 return selectedCandidate.ExtractedPath;
             }
             
+            if (lastExtractionFailure != null)
+            {
+                // Every candidate failed with an exception (OOM, IO, parse, ...): surface the
+                // real cause instead of returning null, which would degrade into the generic
+                // 'Source subtitle could not be resolved' failure with the root cause lost.
+                _logger.LogError(lastExtractionFailure,
+                    "All embedded subtitle candidates failed extraction for media {MediaId}", mediaId);
+                throw new InvalidOperationException(
+                    $"Embedded subtitle extraction failed for all candidates of media {mediaId}: {lastExtractionFailure.Message}",
+                    lastExtractionFailure);
+            }
+
             _logger.LogWarning("All suitable embedded subtitle candidates failed extraction or were excluded");
             return null;
         }
@@ -1605,7 +1772,7 @@ public class SubtitleExtractionService : ISubtitleExtractionService
         // Prefer subtitles whose language matches the configured source language.
         // If none match, fall back to all readable streams.
         var languageMatched = readableSubtitles
-            .Where(s => SubtitleLanguageHelper.LanguageMatches(s.Language, sourceLanguage))
+            .Where(s => SubtitleLanguageHelper.LanguageMatchesEffective(s, sourceLanguage))
             .ToList();
 
         var candidates = languageMatched.Count > 0 ? languageMatched : readableSubtitles;
@@ -1619,9 +1786,10 @@ public class SubtitleExtractionService : ISubtitleExtractionService
             .ToList();
     }
 
-    private static void CopyOcrMetadataIfSameStream(
+    private void CopyCachedMetadataIfSameStream(
         IReadOnlyCollection<EmbeddedSubtitle> existingSubtitles,
-        EmbeddedSubtitle newSubtitle)
+        EmbeddedSubtitle newSubtitle,
+        string mediaPath)
     {
         var existing = existingSubtitles.FirstOrDefault(subtitle =>
             subtitle.StreamIndex == newSubtitle.StreamIndex &&
@@ -1635,9 +1803,30 @@ public class SubtitleExtractionService : ISubtitleExtractionService
             return;
         }
 
+        if (newSubtitle.IsTextBased &&
+            existing.IsTextBased &&
+            existing.IsExtracted &&
+            !string.IsNullOrWhiteSpace(existing.ExtractedPath) &&
+            File.Exists(existing.ExtractedPath) &&
+            _embeddedSubtitleCacheService.IsManagedCachePath(existing.ExtractedPath) &&
+            _embeddedSubtitleCacheService.IsCurrentForSource(existing.ExtractedPath, mediaPath))
+        {
+            newSubtitle.IsExtracted = true;
+            newSubtitle.ExtractedPath = existing.ExtractedPath;
+        }
+
+        CopyMeasurementsIfSameMedia(existing, newSubtitle, mediaPath);
+
         if (SubtitleOcrStatePolicy.IsStaleTransient(existing, DateTime.UtcNow))
         {
             SubtitleOcrStatePolicy.ResetStaleTransient(newSubtitle);
+            return;
+        }
+
+        if (IsStaleManagedArtifact(existing.OcrExtractedPath, mediaPath))
+        {
+            _embeddedSubtitleCacheService.Invalidate(existing.OcrExtractedPath!);
+            SubtitleOcrStatePolicy.Reset(newSubtitle);
             return;
         }
 
@@ -1650,6 +1839,83 @@ public class SubtitleExtractionService : ISubtitleExtractionService
         newSubtitle.OcrQualityScore = existing.OcrQualityScore;
         newSubtitle.OcrIssueSummary = existing.OcrIssueSummary;
         newSubtitle.OcrApprovedAt = existing.OcrApprovedAt;
+    }
+
+    /// <summary>
+    /// Keeps what was read from the track. A sync replaces every row, so without this each sync
+    /// would detect the language again and forget which tracks turned out to be signs only.
+    /// </summary>
+    private static void CopyMeasurementsIfSameMedia(
+        EmbeddedSubtitle existing,
+        EmbeddedSubtitle newSubtitle,
+        string mediaPath)
+    {
+        if (existing.MeasuredMediaFingerprint == null ||
+            existing.MeasuredMediaFingerprint != MediaFileFingerprint.Create(mediaPath))
+        {
+            return;
+        }
+
+        newSubtitle.MeasuredMediaFingerprint = existing.MeasuredMediaFingerprint;
+        newSubtitle.EntryCount = existing.EntryCount;
+        newSubtitle.DialogueEntryCount = existing.DialogueEntryCount;
+        newSubtitle.DetectedLanguage = existing.DetectedLanguage;
+        newSubtitle.DetectedLanguageConfidence = existing.DetectedLanguageConfidence;
+        newSubtitle.LanguageDetectionMethod = existing.LanguageDetectionMethod;
+        newSubtitle.LanguageDetectionEvidence = existing.LanguageDetectionEvidence;
+        newSubtitle.LanguageCheckedAt = existing.LanguageCheckedAt;
+        newSubtitle.LanguageDetectionVersion = existing.LanguageDetectionVersion;
+    }
+
+    private bool InvalidateStaleManagedArtifacts(
+        IEnumerable<EmbeddedSubtitle> subtitles,
+        string mediaPath)
+    {
+        var changed = false;
+        foreach (var subtitle in subtitles)
+        {
+            if (IsStaleManagedArtifact(subtitle.ExtractedPath, mediaPath))
+            {
+                _embeddedSubtitleCacheService.Invalidate(subtitle.ExtractedPath!);
+                subtitle.IsExtracted = false;
+                subtitle.ExtractedPath = null;
+                changed = true;
+            }
+
+            if (IsStaleManagedArtifact(subtitle.OcrExtractedPath, mediaPath))
+            {
+                _embeddedSubtitleCacheService.Invalidate(subtitle.OcrExtractedPath!);
+                SubtitleOcrStatePolicy.Reset(subtitle);
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
+
+    private void InvalidateManagedArtifactFiles(
+        IEnumerable<EmbeddedSubtitle> subtitles,
+        string mediaPath)
+    {
+        foreach (var subtitle in subtitles)
+        {
+            if (IsStaleManagedArtifact(subtitle.ExtractedPath, mediaPath))
+            {
+                _embeddedSubtitleCacheService.Invalidate(subtitle.ExtractedPath!);
+            }
+
+            if (IsStaleManagedArtifact(subtitle.OcrExtractedPath, mediaPath))
+            {
+                _embeddedSubtitleCacheService.Invalidate(subtitle.OcrExtractedPath!);
+            }
+        }
+    }
+
+    private bool IsStaleManagedArtifact(string? path, string mediaPath)
+    {
+        return !string.IsNullOrWhiteSpace(path) &&
+               _embeddedSubtitleCacheService.IsManagedCachePath(path) &&
+               !_embeddedSubtitleCacheService.IsCurrentForSource(path, mediaPath);
     }
 
     private static string? BuildStreamSpecificLanguageTag(string? language, int streamIndex)
@@ -1672,6 +1938,7 @@ public class SubtitleExtractionService : ISubtitleExtractionService
     {
         var result = new List<AvailableSubtitleResponse>();
         List<EmbeddedSubtitle>? embeddedSubtitles = null;
+        string? mediaPath = null;
 
         // Get media and its embedded subtitles
         if (mediaType == MediaType.Episode)
@@ -1691,6 +1958,8 @@ public class SubtitleExtractionService : ISubtitleExtractionService
                 _logger.LogWarning("Episode has no path/filename: {MediaId}", mediaId);
                 return result;
             }
+
+            mediaPath = FindMediaFile(episode.Path, episode.FileName);
 
             // Sync embedded subtitles if not already done
             if (episode.EmbeddedSubtitles == null || episode.EmbeddedSubtitles.Count == 0)
@@ -1719,6 +1988,8 @@ public class SubtitleExtractionService : ISubtitleExtractionService
                 return result;
             }
 
+            mediaPath = FindMediaFile(movie.Path, movie.FileName);
+
             // Sync embedded subtitles if not already done
             if (movie.EmbeddedSubtitles == null || movie.EmbeddedSubtitles.Count == 0)
             {
@@ -1739,6 +2010,9 @@ public class SubtitleExtractionService : ISubtitleExtractionService
             return result;
         }
 
+        var metadataChanged = mediaPath != null &&
+                              InvalidateStaleManagedArtifacts(embeddedSubtitles, mediaPath);
+
         var staleSubtitles = embeddedSubtitles
             .Where(sub => sub.IsExtracted &&
                           !string.IsNullOrEmpty(sub.ExtractedPath) &&
@@ -1752,7 +2026,11 @@ public class SubtitleExtractionService : ISubtitleExtractionService
                 staleSubtitle.IsExtracted = false;
                 staleSubtitle.ExtractedPath = null;
             }
+            metadataChanged = true;
+        }
 
+        if (metadataChanged)
+        {
             await _dbContext.SaveChangesAsync();
         }
 
@@ -1799,7 +2077,12 @@ public class SubtitleExtractionService : ISubtitleExtractionService
                 IsOcrSupported = !sub.IsTextBased &&
                                  (string.Equals(sub.CodecName, "hdmv_pgs_subtitle", StringComparison.OrdinalIgnoreCase) ||
                                   string.Equals(sub.CodecName, "pgssub", StringComparison.OrdinalIgnoreCase)),
-                IsOcrUsable = sub.HasUsableOcr()
+                IsOcrUsable = sub.HasUsableOcr(),
+                DetectedLanguage = sub.DetectedLanguage,
+                DetectedLanguageConfidence = sub.DetectedLanguageConfidence,
+                LanguageDetectionMethod = sub.LanguageDetectionMethod,
+                LanguageDetectionEvidence = sub.LanguageDetectionEvidence,
+                LanguageCheckedAt = sub.LanguageCheckedAt
             });
         }
 

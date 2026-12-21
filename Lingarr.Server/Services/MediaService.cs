@@ -11,6 +11,7 @@ using Lingarr.Server.Interfaces.Services.Integration;
 using Lingarr.Server.Interfaces.Services.Subtitle;
 using Lingarr.Core.Interfaces;
 using Lingarr.Server.Models.Sync;
+using Lingarr.Server.Services.Media;
 
 namespace Lingarr.Server.Services;
 
@@ -53,16 +54,19 @@ public class MediaService : IMediaService
         string? orderBy,
         bool ascending,
         int pageNumber,
-        int pageSize)
+        int pageSize,
+        LibraryFilter filter = LibraryFilter.All)
     {
         var query = _dbContext.Movies
             .Include(m => m.Images)
             .AsSplitQuery()
-            .AsQueryable();
+            .AsQueryable()
+            .WhereMatches(filter);
 
         if (!string.IsNullOrEmpty(searchQuery))
         {
-            query = query.Where(m => EF.Functions.ILike(m.Title, $"%{searchQuery}%"));
+            var term = searchQuery.ToLowerInvariant();
+            query = query.Where(m => m.Title.ToLower().Contains(term));
         }
 
         query = orderBy switch
@@ -79,34 +83,7 @@ public class MediaService : IMediaService
             .Take(pageSize)
             .ToListAsync();
 
-        var tasks = movies.Select(async movie =>
-        {
-            if (movie.Path == null)
-            {
-                return null;
-            }
-
-            var subtitles = await _subtitleService.GetAllSubtitles(movie.Path);
-            return new MovieResponse
-            {
-                Id = movie.Id,
-                RadarrId = movie.RadarrId,
-                SourceInstanceId = movie.SourceInstanceId,
-                Title = movie.Title,
-                FileName = movie.FileName ?? string.Empty,
-                Path = movie.Path,
-                DateAdded = movie.DateAdded,
-                Images = movie.Images,
-                Subtitles = subtitles,
-                ExcludeFromTranslation = movie.ExcludeFromTranslation,
-                TranslationAgeThreshold = movie.TranslationAgeThreshold,
-                IsPriority = movie.IsPriority,
-                PriorityDate = movie.PriorityDate,
-                TranslationState = (int)movie.TranslationState
-            };
-        });
-
-        var results = await Task.WhenAll(tasks);
+        var results = await Task.WhenAll(movies.Select(ToResponse));
         var enrichedMovies = results.Where(m => m != null).Cast<MovieResponse>().ToList();
 
         return new PagedResult<MovieResponse>
@@ -116,6 +93,63 @@ public class MediaService : IMediaService
             PageNumber = pageNumber,
             PageSize = pageSize
         };
+    }
+
+    /// <inheritdoc />
+    public async Task<MovieResponse?> GetMovie(int id)
+    {
+        var movie = await _dbContext.Movies
+            .AsNoTracking()
+            .Include(m => m.Images)
+            .FirstOrDefaultAsync(m => m.Id == id);
+
+        return movie == null ? null : await ToResponse(movie);
+    }
+
+    /// <summary>
+    /// Describes a movie together with the subtitle files found next to it. A movie without a
+    /// folder cannot be shown, so it has no response.
+    /// </summary>
+    private async Task<MovieResponse?> ToResponse(Movie movie)
+    {
+        if (movie.Path == null)
+        {
+            return null;
+        }
+
+        return new MovieResponse
+        {
+            Id = movie.Id,
+            RadarrId = movie.RadarrId,
+            SourceInstanceId = movie.SourceInstanceId,
+            Title = movie.Title,
+            FileName = movie.FileName ?? string.Empty,
+            Path = movie.Path,
+            DateAdded = movie.DateAdded,
+            Images = movie.Images,
+            Subtitles = await _subtitleService.GetAllSubtitles(movie.Path),
+            ExcludeFromTranslation = movie.ExcludeFromTranslation,
+            TranslationAgeThreshold = movie.TranslationAgeThreshold,
+            IsPriority = movie.IsPriority,
+            PriorityDate = movie.PriorityDate,
+            TranslationState = (int)movie.TranslationState
+        };
+    }
+
+    /// <inheritdoc />
+    public async Task<LibraryCounts> GetMovieCounts()
+    {
+        var movies = _dbContext.Movies.AsNoTracking();
+
+        var all = await movies.CountAsync();
+        var excluded = await movies.CountAsync(movie => movie.ExcludeFromTranslation);
+        var countByState = await movies
+            .WhereNotMissing()
+            .GroupBy(movie => movie.TranslationState)
+            .Select(group => new { State = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.State, group => group.Count);
+
+        return LibraryFilters.CountsFrom(countByState, all, excluded);
     }
 
     /// <inheritdoc />
@@ -402,22 +436,27 @@ public class MediaService : IMediaService
     }
 
     /// <inheritdoc />
-    public async Task<PagedResult<Show>> GetShows(
+    public async Task<PagedResult<ShowResponse>> GetShows(
         string? searchQuery,
         string? orderBy,
         bool ascending,
         int pageNumber,
-        int pageSize)
+        int pageSize,
+        LibraryFilter filter = LibraryFilter.All)
     {
+        var rollUps = await _dbContext.Episodes.RollUpByShowAsync();
+
         var query = _dbContext.Shows
             .AsNoTracking()
             .Include(s => s.Images)
             .AsSplitQuery()
-            .AsQueryable();
+            .AsQueryable()
+            .WhereMatches(filter, rollUps);
 
         if (!string.IsNullOrEmpty(searchQuery))
         {
-            query = query.Where(s => EF.Functions.ILike(s.Title, $"%{searchQuery}%"));
+            var term = searchQuery.ToLowerInvariant();
+            query = query.Where(s => s.Title.ToLower().Contains(term));
         }
 
         query = orderBy switch
@@ -434,9 +473,11 @@ public class MediaService : IMediaService
             .Take(pageSize)
             .ToListAsync();
 
-        return new PagedResult<Show>
+        return new PagedResult<ShowResponse>
         {
-            Items = shows,
+            Items = shows
+                .Select(show => ToResponse(show, rollUps.GetValueOrDefault(show.Id, ShowRollUp.None)))
+                .ToList(),
             TotalCount = totalCount,
             PageNumber = pageNumber,
             PageSize = pageSize
@@ -444,9 +485,10 @@ public class MediaService : IMediaService
     }
 
     /// <inheritdoc />
-    public async Task<Show?> GetShow(int id)
+    public async Task<ShowDetailResponse?> GetShow(int id)
     {
         var show = await _dbContext.Shows
+            .AsNoTracking()
             .Include(s => s.Images)
             .Include(s => s.Seasons)
             .ThenInclude(season => season.Episodes)
@@ -458,22 +500,78 @@ public class MediaService : IMediaService
             return null;
         }
 
-        show.Seasons = show.Seasons
+        // Episodes Sonarr reported missing are left out here as they are in the roll-up.
+        var seasons = show.Seasons
             .OrderBy(season => season.SeasonNumber)
             .ThenBy(season => season.Id)
+            .Select(season => ToResponse(season, season.Episodes.Where(episode => episode.MissingSince == null)))
             .ToList();
+        var rollUp = ShowRollUp.Of(seasons.SelectMany(season => season.Episodes)
+            .Select(episode => (TranslationState)episode.TranslationState));
 
-        foreach (var season in show.Seasons)
-        {
-            season.Episodes = season.Episodes
-                .OrderBy(episode => episode.EpisodeNumber)
-                .ThenBy(episode => episode.Id)
-                .ToList();
-        }
-
-        return show;
+        return new ShowDetailResponse(ToResponse(show, rollUp)) { Seasons = seasons };
     }
-    
+
+    /// <inheritdoc />
+    public async Task<LibraryCounts> GetShowCounts()
+    {
+        var shows = _dbContext.Shows.AsNoTracking();
+        var rollUps = await _dbContext.Episodes.RollUpByShowAsync();
+
+        var all = await shows.CountAsync();
+        var excluded = await shows.CountAsync(show => show.ExcludeFromTranslation);
+        var showsByState = rollUps.Values
+            .GroupBy(rollUp => rollUp.State)
+            .ToDictionary(group => group.Key, group => group.Count());
+
+        return LibraryFilters.CountsFrom(showsByState, all, excluded);
+    }
+
+    private static ShowResponse ToResponse(Show show, ShowRollUp rollUp) => new()
+    {
+        Id = show.Id,
+        SonarrId = show.SonarrId,
+        SourceInstanceId = show.SourceInstanceId,
+        Title = show.Title,
+        Path = show.Path,
+        DateAdded = show.DateAdded,
+        Images = show.Images.Select(image => new ImageResponse(image.Id, image.Type, image.Path)).ToList(),
+        ExcludeFromTranslation = show.ExcludeFromTranslation,
+        TranslationAgeThreshold = show.TranslationAgeThreshold,
+        IsPriority = show.IsPriority,
+        PriorityDate = show.PriorityDate,
+        TranslationState = (int)rollUp.State,
+        EpisodeCount = rollUp.EpisodeCount,
+        TranslatedCount = rollUp.TranslatedCount
+    };
+
+    private static SeasonResponse ToResponse(Season season, IEnumerable<Episode> episodes)
+    {
+        var present = episodes.OrderBy(episode => episode.EpisodeNumber).ThenBy(episode => episode.Id).ToList();
+        var rollUp = ShowRollUp.Of(present.Select(episode => episode.TranslationState));
+
+        return new SeasonResponse
+        {
+            Id = season.Id,
+            SeasonNumber = season.SeasonNumber,
+            Path = season.Path,
+            ExcludeFromTranslation = season.ExcludeFromTranslation,
+            TranslationState = (int)rollUp.State,
+            EpisodeCount = rollUp.EpisodeCount,
+            TranslatedCount = rollUp.TranslatedCount,
+            Episodes = present.Select(episode => new EpisodeResponse
+            {
+                Id = episode.Id,
+                EpisodeNumber = episode.EpisodeNumber,
+                Title = episode.Title,
+                FileName = episode.FileName,
+                Path = episode.Path,
+                ExcludeFromTranslation = episode.ExcludeFromTranslation,
+                TranslationState = (int)episode.TranslationState
+            }).ToList()
+        };
+    }
+
     /// <inheritdoc />
     public async Task<bool> Exclude(
         MediaType mediaType,
@@ -542,7 +640,7 @@ public class MediaService : IMediaService
     public async Task<bool> Threshold(
         MediaType mediaType,
         int id,
-        int hours)
+        int? hours)
     {
         try
         {
@@ -663,13 +761,5 @@ public class MediaService : IMediaService
             _logger.LogError(ex, "Error performing integrity check for media item. Type: {MediaType}, Id: {Id}", mediaType, id);
             return 0;
         }
-    }
-    
-    /// <inheritdoc />
-    public string StartBulkIntegrityCheck()
-    {
-        var jobId = Hangfire.BackgroundJob.Enqueue<Jobs.BulkIntegrityCheckJob>(job => job.Execute());
-        _logger.LogInformation("Started bulk integrity check job: {JobId}", jobId);
-        return jobId;
     }
 }

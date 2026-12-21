@@ -66,12 +66,14 @@ const removable = computed(() => {
 })
 
 const executeAction = async (action: TRANSLATION_ACTIONS) => {
-    loading.value = true
-    await props.onAction(action)
+    if (loading.value) {
+        return
+    }
 
-    if (action == TRANSLATION_ACTIONS.RETRY) {
-        // Special case to set loading to false when onAction is done
-        // Retry is the only case that does not change props.status
+    loading.value = true
+    try {
+        await props.onAction(action)
+    } finally {
         loading.value = false
     }
 }

@@ -131,12 +131,11 @@ public class NanoGptUsageService : INanoGptUsageService
         if (long.TryParse(allowanceSetting, out var allowance) && allowance > 0)
         {
             var localUsage = await _tokenUsageService.GetUsageAsync("nanogpt");
+            var usedThisWeek = await _tokenUsageService.GetTokensUsedSinceAsync("nanogpt", DateTime.UtcNow.AddDays(-7));
             snapshot.WeeklyTokens.Limit = allowance;
-            snapshot.WeeklyTokens.Used = localUsage.TokensUsedToday;
-            snapshot.WeeklyTokens.Remaining = Math.Max(allowance - localUsage.TokensUsedToday, 0);
-            snapshot.WeeklyTokens.PercentUsed = allowance > 0
-                ? (double)localUsage.TokensUsedToday / allowance
-                : 0;
+            snapshot.WeeklyTokens.Used = usedThisWeek;
+            snapshot.WeeklyTokens.Remaining = Math.Max(allowance - usedThisWeek, 0);
+            snapshot.WeeklyTokens.PercentUsed = (double)usedThisWeek / allowance;
             snapshot.WeeklyTokens.ResetAt = localUsage.ResetAt;
         }
     }

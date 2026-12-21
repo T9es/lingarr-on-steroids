@@ -598,7 +598,7 @@ public class SourceSubtitleSnapshotServiceTests
     }
 
     [Fact]
-    public async Task ResolveCurrentSnapshotAsync_ShouldRejectPathologicalExternalAssAndUseEmbeddedSource()
+    public async Task ResolveCurrentSnapshotAsync_ShouldUsePathologicalExternalAssWhenItIsOnlyUsableSource()
     {
         var dbContext = CreateDbContext();
         var settingServiceMock = new Mock<ISettingService>();
@@ -645,16 +645,7 @@ public class SourceSubtitleSnapshotServiceTests
             var snapshot = await service.ResolveCurrentSnapshotAsync(
                 movie,
                 MediaType.Movie,
-                [
-                    new EmbeddedSubtitle
-                    {
-                        StreamIndex = 4,
-                        Language = "eng",
-                        Title = "English",
-                        CodecName = "subrip",
-                        IsTextBased = true
-                    }
-                ],
+                [],
                 [
                     new Subtitles
                     {
@@ -666,8 +657,197 @@ public class SourceSubtitleSnapshotServiceTests
                 ]);
 
             Assert.NotNull(snapshot);
-            Assert.Equal(SourceSubtitleSnapshot.EmbeddedType, snapshot!.SourceType);
-            Assert.Equal(4, snapshot.StreamIndex);
+            Assert.Equal(SourceSubtitleSnapshot.ExternalType, snapshot!.SourceType);
+            Assert.Contains(Path.GetFileName(pathologicalAssPath), snapshot.Identity, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            if (File.Exists(pathologicalAssPath))
+            {
+                File.Delete(pathologicalAssPath);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ResolveCurrentSnapshotAsync_ShouldPreferUsableCaptionExternalSrtOverPathologicalAss()
+    {
+        var dbContext = CreateDbContext();
+        var settingServiceMock = new Mock<ISettingService>();
+        var subtitleServiceMock = new Mock<ISubtitleService>();
+        var pathologicalAssPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.en.ass");
+        var cleanSrtPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.en.sdh.srt");
+
+        try
+        {
+            await File.WriteAllTextAsync(
+                pathologicalAssPath,
+                "[Events]\n" + string.Join(
+                    "\n",
+                    Enumerable.Range(1, 600).Select(index =>
+                        $"Dialogue: 0,0:00:{index % 60:00}.00,0:00:{index % 60:00}.50,Default,,0,0,0,,a")));
+            await File.WriteAllTextAsync(
+                cleanSrtPath,
+                string.Join(
+                    "\n\n",
+                    Enumerable.Range(1, 100).Select(index =>
+                        $"{index}\n00:00:{index % 60:00},000 --> 00:00:{index % 60:00},500\nMeaningful line {index}")));
+
+            settingServiceMock
+                .Setup(s => s.GetSettingAsJson<SourceLanguage>(SettingKeys.Translation.SourceLanguages))
+                .ReturnsAsync([new SourceLanguage { Name = "English", Code = "en" }]);
+
+            settingServiceMock
+                .Setup(s => s.GetSetting(SettingKeys.Translation.IgnoreCaptions))
+                .ReturnsAsync("false");
+
+            var service = new SourceSubtitleSnapshotService(
+                dbContext,
+                settingServiceMock.Object,
+                subtitleServiceMock.Object,
+                NullLogger<SourceSubtitleSnapshotService>.Instance);
+
+            var movie = new Movie
+            {
+                Id = 7,
+                RadarrId = 7,
+                Title = "Movie",
+                Path = "/movies",
+                FileName = "movie.mkv",
+                DateAdded = DateTime.UtcNow
+            };
+
+            var snapshot = await service.ResolveCurrentSnapshotAsync(
+                movie,
+                MediaType.Movie,
+                [],
+                [
+                    new Subtitles
+                    {
+                        Path = pathologicalAssPath,
+                        FileName = "movie.en.ass",
+                        Language = "en",
+                        Format = ".ass"
+                    },
+                    new Subtitles
+                    {
+                        Path = cleanSrtPath,
+                        FileName = "movie.en.sdh.srt",
+                        Language = "en",
+                        Caption = "sdh",
+                        Format = ".srt"
+                    }
+                ]);
+
+            Assert.NotNull(snapshot);
+            Assert.Equal(SourceSubtitleSnapshot.ExternalType, snapshot!.SourceType);
+            // Pathological ASS beats captions in the fallback tier: a signs dump is still
+            // closer to usable dialogue than an SDH caption track.
+            Assert.Contains(Path.GetFileName(pathologicalAssPath), snapshot.Identity, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(Path.GetFileName(cleanSrtPath), snapshot.Identity, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            if (File.Exists(pathologicalAssPath))
+            {
+                File.Delete(pathologicalAssPath);
+            }
+
+            if (File.Exists(cleanSrtPath))
+            {
+                File.Delete(cleanSrtPath);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ResolveCurrentSnapshotAsync_ShouldPreferCleanFullExternalSrtOverCaptionAndPathologicalAss()
+    {
+        var dbContext = CreateDbContext();
+        var settingServiceMock = new Mock<ISettingService>();
+        var subtitleServiceMock = new Mock<ISubtitleService>();
+        var pathologicalAssPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.en.ass");
+        var captionSrtPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.en.sdh.srt");
+        var fullSrtPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.en.srt");
+
+        try
+        {
+            await File.WriteAllTextAsync(
+                pathologicalAssPath,
+                "[Events]\n" + string.Join(
+                    "\n",
+                    Enumerable.Range(1, 600).Select(index =>
+                        $"Dialogue: 0,0:00:{index % 60:00}.00,0:00:{index % 60:00}.50,Default,,0,0,0,,a")));
+            await File.WriteAllTextAsync(
+                captionSrtPath,
+                string.Join(
+                    "\n\n",
+                    Enumerable.Range(1, 100).Select(index =>
+                        $"{index}\n00:00:{index % 60:00},000 --> 00:00:{index % 60:00},500\nCaption line {index}")));
+            await File.WriteAllTextAsync(
+                fullSrtPath,
+                string.Join(
+                    "\n\n",
+                    Enumerable.Range(1, 100).Select(index =>
+                        $"{index}\n00:00:{index % 60:00},000 --> 00:00:{index % 60:00},500\nFull line {index}")));
+
+            settingServiceMock
+                .Setup(s => s.GetSettingAsJson<SourceLanguage>(SettingKeys.Translation.SourceLanguages))
+                .ReturnsAsync([new SourceLanguage { Name = "English", Code = "en" }]);
+
+            settingServiceMock
+                .Setup(s => s.GetSetting(SettingKeys.Translation.IgnoreCaptions))
+                .ReturnsAsync("false");
+
+            var service = new SourceSubtitleSnapshotService(
+                dbContext,
+                settingServiceMock.Object,
+                subtitleServiceMock.Object,
+                NullLogger<SourceSubtitleSnapshotService>.Instance);
+
+            var movie = new Movie
+            {
+                Id = 10,
+                RadarrId = 10,
+                Title = "Movie",
+                Path = "/movies",
+                FileName = "movie.mkv",
+                DateAdded = DateTime.UtcNow
+            };
+
+            var snapshot = await service.ResolveCurrentSnapshotAsync(
+                movie,
+                MediaType.Movie,
+                [],
+                [
+                    new Subtitles
+                    {
+                        Path = pathologicalAssPath,
+                        FileName = "movie.en.ass",
+                        Language = "en",
+                        Format = ".ass"
+                    },
+                    new Subtitles
+                    {
+                        Path = captionSrtPath,
+                        FileName = "movie.en.sdh.srt",
+                        Language = "en",
+                        Caption = "sdh",
+                        Format = ".srt"
+                    },
+                    new Subtitles
+                    {
+                        Path = fullSrtPath,
+                        FileName = "movie.en.srt",
+                        Language = "en",
+                        Format = ".srt"
+                    }
+                ]);
+
+            Assert.NotNull(snapshot);
+            Assert.Equal(SourceSubtitleSnapshot.ExternalType, snapshot!.SourceType);
+            Assert.Contains(Path.GetFileName(fullSrtPath), snapshot.Identity, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(Path.GetFileName(captionSrtPath), snapshot.Identity, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain(Path.GetFileName(pathologicalAssPath), snapshot.Identity, StringComparison.OrdinalIgnoreCase);
         }
         finally
@@ -675,6 +855,364 @@ public class SourceSubtitleSnapshotServiceTests
             if (File.Exists(pathologicalAssPath))
             {
                 File.Delete(pathologicalAssPath);
+            }
+
+            if (File.Exists(captionSrtPath))
+            {
+                File.Delete(captionSrtPath);
+            }
+
+            if (File.Exists(fullSrtPath))
+            {
+                File.Delete(fullSrtPath);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ResolveExternalSourceWithAutoAsync_ShouldPreferUsableCaptionExternalSrtOverPathologicalAss()
+    {
+        var dbContext = CreateDbContext();
+        var settingServiceMock = new Mock<ISettingService>();
+        var subtitleServiceMock = new Mock<ISubtitleService>();
+        var pathologicalAssPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.en.ass");
+        var cleanSrtPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.en.sdh.srt");
+
+        try
+        {
+            await File.WriteAllTextAsync(
+                pathologicalAssPath,
+                "[Events]\n" + string.Join(
+                    "\n",
+                    Enumerable.Range(1, 600).Select(index =>
+                        $"Dialogue: 0,0:00:{index % 60:00}.00,0:00:{index % 60:00}.50,Default,,0,0,0,,a")));
+            await File.WriteAllTextAsync(
+                cleanSrtPath,
+                string.Join(
+                    "\n\n",
+                    Enumerable.Range(1, 100).Select(index =>
+                        $"{index}\n00:00:{index % 60:00},000 --> 00:00:{index % 60:00},500\nMeaningful line {index}")));
+
+            settingServiceMock
+                .Setup(s => s.GetSetting(SettingKeys.Translation.IgnoreCaptions))
+                .ReturnsAsync("false");
+
+            var service = new SourceSubtitleSnapshotService(
+                dbContext,
+                settingServiceMock.Object,
+                subtitleServiceMock.Object,
+                NullLogger<SourceSubtitleSnapshotService>.Instance);
+
+            var movie = new Movie
+            {
+                Id = 9,
+                RadarrId = 9,
+                Title = "Movie",
+                Path = "/movies",
+                FileName = "movie.mkv",
+                DateAdded = DateTime.UtcNow
+            };
+
+            var resolved = await service.ResolveExternalSourceWithAutoAsync(
+                movie,
+                [
+                    new Subtitles
+                    {
+                        Path = pathologicalAssPath,
+                        FileName = "movie.en.ass",
+                        Language = "en",
+                        Format = ".ass"
+                    },
+                    new Subtitles
+                    {
+                        Path = cleanSrtPath,
+                        FileName = "movie.en.sdh.srt",
+                        Language = "en",
+                        Caption = "sdh",
+                        Format = ".srt"
+                    }
+                ],
+                useAutoMode: true,
+                targetLanguages: []);
+
+            Assert.NotNull(resolved);
+            // Pathological ASS beats captions in the fallback tier.
+            Assert.Equal(pathologicalAssPath, resolved!.Subtitle.Path);
+        }
+        finally
+        {
+            if (File.Exists(pathologicalAssPath))
+            {
+                File.Delete(pathologicalAssPath);
+            }
+
+            if (File.Exists(cleanSrtPath))
+            {
+                File.Delete(cleanSrtPath);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ResolveExternalSourceWithAutoAsync_ExcludesGeneratedPolishOutputAndKeepsEnglishSnapshotStable()
+    {
+        var dbContext = CreateDbContext();
+        var service = CreateService(dbContext);
+        var tempDirectory = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDirectory);
+        var sourcePath = Path.Combine(tempDirectory, "movie.en.srt");
+        var generatedPath = Path.Combine(tempDirectory, "movie.pl.srt");
+
+        try
+        {
+            await File.WriteAllTextAsync(sourcePath, CreateSrtContent("English source line"));
+            await File.WriteAllTextAsync(generatedPath, CreateSrtContent("Polish output before edit"));
+            var movie = new Movie
+            {
+                Id = 41,
+                RadarrId = 41,
+                Title = "Movie",
+                Path = tempDirectory,
+                FileName = "movie.mkv",
+                DateAdded = DateTime.UtcNow
+            };
+            dbContext.TranslationRequests.Add(new TranslationRequest
+            {
+                MediaId = movie.Id,
+                Title = movie.Title,
+                SourceLanguage = "en",
+                TargetLanguage = "pl",
+                MediaType = MediaType.Movie,
+                Status = TranslationStatus.Completed,
+                WorkloadKind = TranslationWorkloadKind.Library,
+                CompletedAt = DateTime.UtcNow.AddMinutes(-1),
+                GeneratedSubtitlePaths = System.Text.Json.JsonSerializer.Serialize(new[] { generatedPath })
+            });
+            await dbContext.SaveChangesAsync();
+
+            var subtitles = new List<Subtitles>
+            {
+                new() { Path = generatedPath, FileName = "movie.pl.srt", Language = "pl", Format = ".srt" },
+                new() { Path = sourcePath, FileName = "movie.en.srt", Language = "en", Format = ".srt" }
+            };
+
+            var first = await service.ResolveExternalSourceWithAutoAsync(
+                movie,
+                subtitles,
+                useAutoMode: true,
+                targetLanguages: ["pl", "de"]);
+
+            await File.WriteAllTextAsync(generatedPath, CreateSrtContent("Polish output after edit"));
+
+            var second = await service.ResolveExternalSourceWithAutoAsync(
+                movie,
+                subtitles,
+                useAutoMode: true,
+                targetLanguages: ["pl", "de"]);
+
+            Assert.NotNull(first);
+            Assert.NotNull(second);
+            Assert.Equal(sourcePath, first!.Subtitle.Path);
+            Assert.Equal(sourcePath, second!.Subtitle.Path);
+            Assert.Equal(first.Snapshot.Identity, second.Snapshot.Identity);
+            Assert.Equal(first.Snapshot.Fingerprint, second.Snapshot.Fingerprint);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDirectory))
+            {
+                Directory.Delete(tempDirectory, recursive: true);
+            }
+        }
+
+        static string CreateSrtContent(string linePrefix)
+        {
+            return string.Join(
+                "\n\n",
+                Enumerable.Range(1, 60).Select(index =>
+                {
+                    var start = TimeSpan.FromSeconds(index * 2);
+                    var end = start.Add(TimeSpan.FromSeconds(1));
+                    return $"{index}\n{start.ToString(@"hh\:mm\:ss\,fff")} --> {end.ToString(@"hh\:mm\:ss\,fff")}\n{linePrefix} {index}";
+                }));
+        }
+    }
+
+    [Fact]
+    public async Task ResolveExternalSourceWithAutoAsync_ExcludesLegacyCurrentLibraryOutputAsSource()
+    {
+        var dbContext = CreateDbContext();
+        var service = CreateService(dbContext);
+        var generatedPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}", "movie.pl.srt");
+        var movie = new Movie
+        {
+            Id = 42,
+            RadarrId = 42,
+            Title = "Movie",
+            Path = "/movies",
+            FileName = "movie.mkv",
+            DateAdded = DateTime.UtcNow
+        };
+        dbContext.TranslationRequests.Add(new TranslationRequest
+        {
+            MediaId = movie.Id,
+            Title = movie.Title,
+            SourceLanguage = "en",
+            TargetLanguage = "pl",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.Completed,
+            WorkloadKind = TranslationWorkloadKind.Library,
+            TranslatedSubtitle = generatedPath
+        });
+        await dbContext.SaveChangesAsync();
+
+        var resolved = await service.ResolveExternalSourceWithAutoAsync(
+            movie,
+            [new Subtitles
+            {
+                Path = generatedPath,
+                FileName = "movie.pl.srt",
+                Language = "pl",
+                Format = ".srt"
+            }],
+            useAutoMode: true,
+            targetLanguages: ["de"]);
+
+        Assert.Null(resolved);
+    }
+
+    [Theory]
+    [InlineData(TranslationWorkloadKind.Library, 999)]
+    [InlineData(TranslationWorkloadKind.Upload, 43)]
+    public async Task ResolveExternalSourceWithAutoAsync_DoesNotExcludeOutputsFromOtherMediaOrWorkloads(
+        TranslationWorkloadKind workloadKind,
+        int metadataMediaId)
+    {
+        var dbContext = CreateDbContext();
+        var service = CreateService(dbContext);
+        var generatedPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}", "movie.fr.srt");
+        var movie = new Movie
+        {
+            Id = 43,
+            RadarrId = 43,
+            Title = "Movie",
+            Path = "/movies",
+            FileName = "movie.mkv",
+            DateAdded = DateTime.UtcNow
+        };
+        dbContext.TranslationRequests.Add(new TranslationRequest
+        {
+            MediaId = metadataMediaId,
+            Title = "Earlier translation",
+            SourceLanguage = "en",
+            TargetLanguage = "fr",
+            MediaType = MediaType.Movie,
+            Status = TranslationStatus.Completed,
+            WorkloadKind = workloadKind,
+            TranslatedSubtitle = generatedPath
+        });
+        await dbContext.SaveChangesAsync();
+
+        var resolved = await service.ResolveExternalSourceWithAutoAsync(
+            movie,
+            [new Subtitles
+            {
+                Path = generatedPath,
+                FileName = "movie.fr.srt",
+                Language = "fr",
+                Format = ".srt"
+            }],
+            useAutoMode: true,
+            targetLanguages: ["de"]);
+
+        Assert.NotNull(resolved);
+        Assert.Equal(generatedPath, resolved!.Subtitle.Path);
+    }
+
+    [Fact]
+    public async Task ResolveCurrentSnapshotAsync_ShouldPreferLessPathologicalExternalAssCandidate()
+    {
+        var dbContext = CreateDbContext();
+        var settingServiceMock = new Mock<ISettingService>();
+        var subtitleServiceMock = new Mock<ISubtitleService>();
+        var morePathologicalAssPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.more.en.ass");
+        var lessPathologicalAssPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.less.en.ass");
+
+        try
+        {
+            await File.WriteAllTextAsync(
+                morePathologicalAssPath,
+                "[Events]\n" + string.Join(
+                    "\n",
+                    Enumerable.Range(1, 600).Select(index =>
+                        $"Dialogue: 0,0:00:{index % 60:00}.00,0:00:{index % 60:00}.50,Default,,0,0,0,,a")));
+            await File.WriteAllTextAsync(
+                lessPathologicalAssPath,
+                "[Events]\n" + string.Join(
+                    "\n",
+                    Enumerable.Range(1, 600).Select(index =>
+                        $"Dialogue: 0,0:00:{index % 60:00}.00,0:00:{index % 60:00}.50,Default,,0,0,0,,repeated dialogue")));
+
+            settingServiceMock
+                .Setup(s => s.GetSettingAsJson<SourceLanguage>(SettingKeys.Translation.SourceLanguages))
+                .ReturnsAsync([new SourceLanguage { Name = "English", Code = "en" }]);
+
+            settingServiceMock
+                .Setup(s => s.GetSetting(SettingKeys.Translation.IgnoreCaptions))
+                .ReturnsAsync("false");
+
+            var service = new SourceSubtitleSnapshotService(
+                dbContext,
+                settingServiceMock.Object,
+                subtitleServiceMock.Object,
+                NullLogger<SourceSubtitleSnapshotService>.Instance);
+
+            var movie = new Movie
+            {
+                Id = 8,
+                RadarrId = 8,
+                Title = "Movie",
+                Path = "/movies",
+                FileName = "movie.mkv",
+                DateAdded = DateTime.UtcNow
+            };
+
+            var snapshot = await service.ResolveCurrentSnapshotAsync(
+                movie,
+                MediaType.Movie,
+                [],
+                [
+                    new Subtitles
+                    {
+                        Path = morePathologicalAssPath,
+                        FileName = "movie.more.en.ass",
+                        Language = "en",
+                        Format = ".ass"
+                    },
+                    new Subtitles
+                    {
+                        Path = lessPathologicalAssPath,
+                        FileName = "movie.less.en.ass",
+                        Language = "en",
+                        Format = ".ass"
+                    }
+                ]);
+
+            Assert.NotNull(snapshot);
+            Assert.Equal(SourceSubtitleSnapshot.ExternalType, snapshot!.SourceType);
+            Assert.Contains(Path.GetFileName(lessPathologicalAssPath), snapshot.Identity, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(Path.GetFileName(morePathologicalAssPath), snapshot.Identity, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            if (File.Exists(morePathologicalAssPath))
+            {
+                File.Delete(morePathologicalAssPath);
+            }
+
+            if (File.Exists(lessPathologicalAssPath))
+            {
+                File.Delete(lessPathologicalAssPath);
             }
         }
     }

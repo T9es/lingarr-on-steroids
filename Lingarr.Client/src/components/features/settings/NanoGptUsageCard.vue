@@ -1,5 +1,5 @@
 <template>
-    <div class="border-secondary bg-primary mt-6 flex flex-col rounded-md border p-4 shadow-sm">
+    <div class="border-field bg-primary/60 mt-6 flex flex-col rounded-md border p-4">
         <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
             <div>
                 <p class="font-semibold">
@@ -18,7 +18,9 @@
             </button>
         </div>
 
-        <div v-if="errorMessage" class="mt-3 rounded-md bg-red-500/10 p-3 text-sm text-red-300">
+        <div
+            v-if="errorMessage"
+            class="border-danger/40 bg-danger-soft text-danger mt-3 rounded-md border p-3 text-sm">
             {{ errorMessage }}
         </div>
 
@@ -263,7 +265,7 @@ const UsageWindow = defineComponent({
     setup(props) {
         return () => {
             const percent = getPercent(props.window)
-            return h('div', { class: 'border-secondary/60 bg-tertiary rounded-md border p-3' }, [
+            return h('div', { class: 'border-field bg-tertiary rounded-md border p-3' }, [
                 h(
                     'div',
                     { class: 'flex items-center justify-between gap-2 text-sm font-semibold' },
@@ -284,8 +286,8 @@ const UsageWindow = defineComponent({
                         h('div', {
                             class: [
                                 'bg-accent absolute top-0 left-0 h-full transition-all',
-                                percent > 80 ? 'bg-yellow-500' : '',
-                                percent >= 100 ? 'bg-red-500' : ''
+                                percent > 80 ? 'bg-warning' : '',
+                                percent >= 100 ? 'bg-danger' : ''
                             ],
                             style: { width: `${percent}%` }
                         })

@@ -51,4 +51,48 @@ public class TranslationEchoGuardTests
         Assert.Equal([1, 2, 3], analysis.EchoedPositions);
         Assert.True(analysis.IsMostlyEchoed);
     }
+
+    [Fact]
+    public void AnalyzeBatch_WhenShortOrdinaryCueEchoesSource_DoesNotFlagEcho()
+    {
+        var sourceItems = new List<BatchSubtitleItem>
+        {
+            new() { Position = 1, Line = "I know" }
+        };
+        var translatedByPosition = new Dictionary<int, string>
+        {
+            [1] = "I know"
+        };
+
+        var analysis = TranslationEchoGuard.AnalyzeBatch(
+            sourceItems,
+            translatedByPosition,
+            sourceLanguage: "en",
+            targetLanguage: "pl");
+
+        // Short cues (single words, interjections, names) are legitimately returned
+        // unchanged; they are exempt from echo flagging so they cannot fail the request.
+        Assert.Empty(analysis.EchoedPositions);
+        Assert.Equal(0, analysis.ComparableCount);
+    }
+
+    [Fact]
+    public void AnalyzeBatch_WhenCountdownNumbersAndInitialNamesEchoSource_ReturnsNoEchoes()
+    {
+        var sourceItems = new List<BatchSubtitleItem>
+        {
+            new() { Position = 3, Line = "182, 181, 180, 179, 178, 177" },
+            new() { Position = 847, Line = "F. Scott Fitzgerald." }
+        };
+        var translatedByPosition = sourceItems.ToDictionary(item => item.Position, item => item.Line);
+
+        var analysis = TranslationEchoGuard.AnalyzeBatch(
+            sourceItems,
+            translatedByPosition,
+            sourceLanguage: "en",
+            targetLanguage: "pl");
+
+        Assert.Empty(analysis.EchoedPositions);
+        Assert.Equal(0, analysis.ComparableCount);
+    }
 }

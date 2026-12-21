@@ -17,21 +17,26 @@ namespace Lingarr.Server.Services;
 /// </summary>
 public class DashboardService : IDashboardService
 {
+    private const int ApiUsageDays = 7;
+
     private readonly IStatisticsService _statisticsService;
     private readonly ITranslationRequestService _translationRequestService;
     private readonly LingarrDbContext _dbContext;
     private readonly ITokenUsageService _tokenUsageService;
+    private readonly TimeProvider _timeProvider;
 
     public DashboardService(
         IStatisticsService statisticsService,
         ITranslationRequestService translationRequestService,
         LingarrDbContext dbContext,
-        ITokenUsageService tokenUsageService)
+        ITokenUsageService tokenUsageService,
+        TimeProvider timeProvider)
     {
         _statisticsService = statisticsService;
         _translationRequestService = translationRequestService;
         _dbContext = dbContext;
         _tokenUsageService = tokenUsageService;
+        _timeProvider = timeProvider;
     }
 
 /// <inheritdoc />
@@ -135,72 +140,42 @@ public class DashboardService : IDashboardService
     /// <inheritdoc />
     public async Task<ApiUsageStatus> GetApiUsage()
     {
-        var cutoff = DateTime.UtcNow.AddDays(-7);
-        var recentUsage = await _dbContext.ApiUsageLogs
-            .Where(u => u.Timestamp >= cutoff)
-            .OrderByDescending(u => u.Timestamp)
+        var today = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
+        var days = Enumerable.Range(1 - ApiUsageDays, ApiUsageDays).Select(today.AddDays).ToList();
+        var from = days[0].ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var until = today.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+
+        var calls = await _dbContext.ApiUsageLogs
+            .Where(u => u.Timestamp >= from && u.Timestamp < until)
+            .Select(u => new ApiCall(u.Service, u.Timestamp, u.Success, u.ResponseTimeMs, u.TokensUsed))
             .ToListAsync();
-
-        var today = DateTime.UtcNow.Date;
-        var todayUsage = recentUsage.Where(u => u.Timestamp.Date == today);
-        var weekUsage = recentUsage;
-
-        var byService = recentUsage
-            .GroupBy(u => u.Service)
-            .ToDictionary(
-                g => g.Key,
-                g =>
-                {
-                    var serviceUsage = g.ToList();
-                    var today = DateTime.UtcNow.Date;
-                    var todayUsage = serviceUsage.Where(u => u.Timestamp.Date == today).ToList();
-                    
-                    return new ServiceUsage
-                    {
-                        TotalCalls = serviceUsage.Count(),
-                        TotalTokens = serviceUsage.Sum(u => u.TokensUsed ?? 0),
-                        AverageResponseTime = serviceUsage.Any() ? serviceUsage.Average(u => u.ResponseTimeMs) : 0,
-                        ErrorCount = serviceUsage.Count(u => !u.Success),
-                        SuccessRate = serviceUsage.Any() ? (int)((serviceUsage.Count(u => u.Success) / (double)serviceUsage.Count()) * 100) : 100,
-                        CallsToday = todayUsage.Count(),
-                        CallsWeek = serviceUsage.Count(),
-                        CallsMonth = serviceUsage.Count(),
-                        
-                        DailyBreakdown = serviceUsage
-                            .GroupBy(u => u.Timestamp.Date)
-                            .OrderBy(d => d.Key)
-                            .Select(d => new DailyUsage
-                            {
-                                Date = d.Key,
-                                CallCount = d.Count(),
-                                TokenCount = d.Sum(u => u.TokensUsed ?? 0)
-                            })
-                            .Take(7)
-                            .ToList()
-                    };
-                });
+        var callsByDay = calls.ToLookup(c => DateOnly.FromDateTime(c.Timestamp));
 
         return new ApiUsageStatus
         {
-            TotalCallsToday = todayUsage.Count(),
-            TotalCallsWeek = weekUsage.Count(),
-            TotalTokensToday = todayUsage.Sum(u => u.TokensUsed ?? 0),
-            TotalTokensWeek = weekUsage.Sum(u => u.TokensUsed ?? 0),
-            AverageResponseTime = weekUsage.Any() ? weekUsage.Average(u => u.ResponseTimeMs) : 0,
-            ErrorCount = weekUsage.Count(u => !u.Success),
-            SuccessRate = weekUsage.Any() ? (int)((weekUsage.Count(u => u.Success) / (double)weekUsage.Count()) * 100) : 100,
-            ByService = byService,
-            RecentCalls = recentUsage.Take(50).Select(u => new ApiUsageEntry
+            Total = Totals(calls),
+            Days = days.Select(day => new DailyUsage
             {
-                Timestamp = u.Timestamp,
-                Service = u.Service,
-                TokensUsed = u.TokensUsed ?? 0,
-                ResponseTimeMs = u.ResponseTimeMs,
-                Success = u.Success,
-                ErrorMessage = u.ErrorMessage
-            }).ToList()
+                Date = day,
+                CallCount = callsByDay[day].Count(),
+                FailedCount = callsByDay[day].Count(c => !c.Success)
+            }).ToList(),
+            ByService = calls
+                .GroupBy(c => c.Service)
+                .ToDictionary(g => g.Key, g => Totals(g.ToList()))
         };
     }
+
+    private static UsageTotals Totals(IReadOnlyCollection<ApiCall> calls) => new()
+    {
+        TotalCalls = calls.Count,
+        FailedCount = calls.Count(c => !c.Success),
+        TotalTokens = calls.Sum(c => c.TokensUsed ?? 0),
+        AverageResponseTime = calls.Count == 0 ? 0 : calls.Average(c => c.ResponseTimeMs)
+    };
+
+    private sealed record ApiCall(
+        string Service, DateTime Timestamp, bool Success, long ResponseTimeMs, int? TokensUsed);
 
     /// <inheritdoc />
     public async Task<List<ErrorLogEntry>> GetErrorLog(int limit = 50, int offset = 0)
@@ -331,11 +306,10 @@ public class DashboardService : IDashboardService
         if (jobStorage == null) return (new List<JobInfo>(), 0);
         
         var monitoringApi = jobStorage.GetMonitoringApi();
-        var allFailed = monitoringApi.FailedJobs(0, int.MaxValue);
+        var failedCount = monitoringApi.GetStatistics().Failed;
+        var failed = monitoringApi.FailedJobs(Math.Max(offset, 0), Math.Max(limit, 0));
         
-        var jobs = allFailed
-            .Skip(offset)
-            .Take(limit)
+        var jobs = failed
             .Where(job => job.Value?.Job?.Method != null)
             .Select(job => new JobInfo
             {
@@ -348,7 +322,7 @@ public class DashboardService : IDashboardService
             })
             .ToList();
         
-        return (jobs, allFailed.Count);
+        return (jobs, (int)Math.Min(failedCount, int.MaxValue));
     }
 }
 

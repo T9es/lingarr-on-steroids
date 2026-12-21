@@ -16,9 +16,19 @@
 >
 > Upgrade von v1.x? Version 2.0.0 bringt Breaking Changes mit. MySQL/MariaDB wird nicht mehr unterstützt, Einstellungen werden nicht automatisch migriert, und ein sauberer Neustart ist erforderlich.
 >
-> Upgrade von v2.x auf v3.0.0? Siehe [CHANGELOG](CHANGELOG.md) für die Migration. Die Schedule-Seite heißt jetzt Tasks. Onboarding-Assistent, konfigurierbares Job-Scheduling und das Post-Translation Quality Gate wurden geändert. CrofAI ist als KI-Provider dazugekommen. Die Versionsanzeige unten links zeigt jetzt die echte Dev-Build-Version statt "Dev Build".
+> Upgrade von v2.x auf v3.0.0? Siehe [CHANGELOG](CHANGELOG.md) für die Migration. Die Schedule-Seite heißt jetzt Tasks. Onboarding-Assistent, konfigurierbares Job-Scheduling und das Post-Translation Quality Gate wurden geändert. Die Versionsanzeige unten links zeigt jetzt die echte Dev-Build-Version statt "Dev Build".
 
 ---
+
+## Was ist neu in v3.1.0
+
+- **Neuinstallationen funktionieren wieder**, mit PostgreSQL und SQLite.
+- **Neu gestaltete Oberfläche** mit Postern, Filtern und Seitenleisten, auch auf dem Handy nutzbar.
+- **Bessere Quelluntertitel:** Lingarr wählt die beste Spur und meidet abgeschnittene Dateien.
+- **Live-Fortschritt** und **tägliche Token-Limits** auch bei der Stapelübersetzung.
+- **Eigene Untertiteldateien werden nie überschrieben.**
+
+Alle Änderungen stehen in den [Versionshinweisen](https://github.com/T9es/lingarr-on-steroids/releases/tag/v3.1.0) (Englisch).
 
 ## Was ist neu in v3.0.0
 
@@ -26,7 +36,7 @@ Die v3-Version bringt umfangreiche Änderungen gegenüber v2.5.0. Wenn du nur ei
 
 - **Versionsverwaltung aus Git.** Die Assembly-Version wird jetzt zur Build-Zeit aus `git describe` aufgelöst, und der Docker-Build gibt einen `VERSION`-Parameter weiter. Ein Release wird jetzt einfach durch Taggen von `v3.0.0` und Pushen des Tags ausgespielt. `Lingarr.Core.csproj` muss für ein Release nicht mehr manuell bearbeitet werden.
 - **Dev-Build-Badge zeigt die echte Version.** Das Badge unten links in der Seitenleiste zeigt jetzt `Dev <version>` (zum Beispiel `Dev 3.0.0-216-g39ae09b2`) statt des bisherigen generischen `Dev Build`-Texts.
-- **CrofAI, NanoGPT, Chutes.ai und LocalAI** als neue unterstützte Übersetzungsbackends, jeweils mit Quota-Verfolgung.
+- **NanoGPT, Chutes.ai und LocalAI** als neue unterstützte Übersetzungsbackends, jeweils mit Quota-Verfolgung.
 - **OCR für Bitmap-Untertitel.** DVD/VobSub, PGS und ändere bildbasierte Untertitel werden jetzt per OCR in Text umgewandelt und dann wie jede ändere Quelle übersetzt. Zwei neue Medienstatus (`OcrPending`, `OcrBlocked`) decken den OCR-Lebenszyklus ab.
 - **Pro-Provider Circuit Breaker.** Wirft ein Provider vermehrt 5xx-Fehler, öffnet sich der Circuit und Anfragen werden kurzzeitig pausiert, statt dein API-Kontingent während einer Provider-Störung zu verbrauchen.
 - **Wiederaufnahme pausierter Übersetzungen.** Provider-429er (zum Beispiel Gemini-Rate-Limits) beenden eine Übersetzung nicht mehr. Der Worker halt den Slot und setzt die Übersetzung fort, sobald das Limit zurückgesetzt ist.
@@ -38,7 +48,7 @@ Die v3-Version bringt umfangreiche Änderungen gegenüber v2.5.0. Wenn du nur ei
 - **Konfigurierbares Job-Scheduling auf der neuen Tasks-Seite.** Jeder Hangfire- und Übersetzungsjob hat einen eigenen Enable-Schalter und einen Cron-Ausdrück. Die Tasks-Seite ist die umbenannte und neu gestaltete Schedule-Seite, mit geteilten CardComponent-Karten, einem responsiven 1/2/3-Spalten-Raster, Lade- und Leerzuständen und korrigiertem SignalR-Cleanup. Der alte Automationsblock in der Limits-Karte ist weg.
 - **Konfigurierbares Embedding und Spracherkennung mit neuer UI.** Frontend-Einstellungen für MKV-Embedded-Subtitle-Verhalten, untagged-Stream-Spracherkennung und ein Request-Retry-Cap.
 - **MKV-Embed-Fallback für länge Ausgabepfade.** Wenn der Pfad der übersetzten Untertiteldatei gangige Dateisystemlimits uberschreitet (länge Anime-Dateinamen sind der typische Ausloser), wird die Übersetzung direkt in das Original-MKV eingebettet.
-- **Upload-Workspace unter Übersetzungen verschoben.** Der Upload Workspace ist jetzt als Tab in der Übersetzungs-Seite erreichbar, sodass man nicht mehr zwischen Top-Level-Seiten wechseln muss.
+- **Upload-Workspace als eigene Seite.** Der Upload Workspace ist direkt über die Navigation erreichbar, um einzelne Untertitel- und Videodateien zu übersetzen.
 - **Dashboard Infinite Scroll, Completed Translation Compare Viewer, API-Usage-Widget-Erweiterungen.** Quality-of-Life-Updates, die sich bei großen Bibliotheken bezahlt machen.
 - **GitHub-Issue-Vorlagen** für Bug, Featüre und Setup-Fragen liegen unter `.github/ISSUE_TEMPLATE/`. Bitte nutze sie beim Öffnen von Issues.
 
@@ -88,7 +98,7 @@ Dieser Fork konzentriert sich auf stabile Warteschlängen, Multi-Instance-Biblio
 - Fehlschlage erscheinen in einem Quality-Gate-Audit, in dem du die problematische Zeile inline bearbeiten und dann akzeptieren oder ablehnen kannst. Fehlgeschlagene Batches können gesammelt neu eingereiht oder verworfen werden.
 - Ein Completed Translation Compare Viewer erlaubt es, Quell- und Zieltext nach Abschluss direkt nebeneinänder zu vergleichen.
 - Das Dashboard-Verlaufs-Widget nutzt Infinite Scroll statt Paginierung, was bei großen Bibliotheken wichtig wird.
-- Der Upload Workspace ist jetzt als Tab in der Übersetzungs-Seite erreichbar, um Seitenwechsel zu reduzieren. Custom Sources bleibt ein eigener Eintrag in den Einstellungen.
+- Der Upload Workspace ist als eigene Seite direkt über die Navigation erreichbar. Custom Sources bleibt ein eigener Eintrag in den Einstellungen.
 - Konfigurierbares Job-Scheduling liegt auf der neu gestalteten Tasks-Seite (vormals Schedule) mit Per-Job-Enable-Schaltern, Cron-Ausdrücken, geteilten CardComponent-Karten, responsivem Raster und expliziten Lade-/Leerzuständen.
 - Der Client bietet 11 integrierte Themes und nicht nur einen Hell/Dunkel-Schalter.
 - Die UI ist in Englisch, Niederlandisch, Deutsch, Franzosisch, Spanisch, Polnisch und vereinfachtem Chinesisch verfugbar.
@@ -102,7 +112,7 @@ Dieser Fork konzentriert sich auf stabile Warteschlängen, Multi-Instance-Biblio
 - Die Wiederaufnahme pausierter Übersetzungen halt Worker-Slots für Übersetzungen, die auf Rate-Limits stossen (zum Beispiel Gemini 429), und setzt sie automatisch fort, statt die Anfrage fehlschlagen zu lassen.
 - Silent Token Streaming für KI-Provider reduziert die First-Token-Latenz bei längen Übersetzungen.
 - Eigene Übersetzungs-Queues respektieren die Medienprioritat und vermeiden Head-of-Line-Blocking, wenn eine niedrigpriorisierte Übersetzung stockt.
-- Die Chutes-, NanoGPT- und CrofAI-Integrationen bringen jeweils quota-aware Nutzungslogik, providerspezifische Steuerung und eine UI in diesem Fork mit.
+- Die Chutes- und NanoGPT-Integrationen bringen jeweils quota-aware Nutzungslogik, providerspezifische Steuerung und eine UI in diesem Fork mit.
 
 ---
 
@@ -117,7 +127,6 @@ Das ist die aktuelle Kompatibilitatsliste für unseren Fork. Ein Teil davon wird
 - [DeepSeek](https://deepseek.com/)
 - [Chutes.ai](https://chutes.ai/) (mit Quota-Tracking und Auto-Pause)
 - [NanoGPT](https://nano-gpt.com/) (mit Subscription-Nutzung, Reserves und Auto-Pause)
-- [CrofAI](https://crof.ai/) (reine Credit-Nutzung; pausiert Übersetzungen automatisch, wenn das Credit-Guthaben null erreicht)
 - LocalAI / Ollama (selbst gehostet)
 
 **Cloud APIs:**

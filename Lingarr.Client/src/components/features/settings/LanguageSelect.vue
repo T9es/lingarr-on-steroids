@@ -2,7 +2,7 @@
     <div class="relative">
         <div
             ref="triggerRef"
-            class="border-accent flex h-12 cursor-pointer items-center justify-between rounded-md border px-4 py-2"
+            class="border-field flex h-12 cursor-pointer items-center justify-between rounded-md border px-4 py-2"
             :class="{ 'opacity-50 cursor-not-allowed': disabled }"
             @click="toggleDropdown">
             <span v-if="selectedItems.length === 0" class="text-primary-content/50">
@@ -28,7 +28,7 @@
             <ul
                 v-show="isOpen"
                 ref="dropdownRef"
-                class="border-accent bg-primary z-[100] max-h-60 overflow-auto rounded-md border shadow-lg"
+                class="border-field bg-primary z-[100] max-h-60 overflow-auto rounded-md border shadow-lg"
                 :style="{
                     position: 'fixed',
                     top: dropdownPosition.top + 'px',
@@ -42,7 +42,7 @@
                     <input
                         ref="searchInput"
                         v-model="searchTerm"
-                        class="border-accent text-primary-content relative w-full border-b bg-transparent p-2 outline-hidden"
+                        class="border-field text-primary-content relative w-full border-b bg-transparent p-2 outline-hidden"
                         :placeholder="
                             translate('settings.translate.selectOrSearchLanguagePlaceholder')
                         " />

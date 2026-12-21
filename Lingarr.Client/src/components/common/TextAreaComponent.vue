@@ -84,7 +84,7 @@ const textareaClasses = computed(() => [
     'w-full resize-y rounded-md border bg-transparent px-4 py-2 outline-hidden transition-colors duration-200',
     { 'border-green-500': isValid.value },
     { 'border-red-500': isInvalid.value },
-    { 'border-accent': !isValid.value && !isInvalid.value },
+    { 'border-field': !isValid.value && !isInvalid.value },
     'pr-10'
 ])
 

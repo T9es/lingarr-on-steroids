@@ -17,9 +17,19 @@
 >
 > Aktualizacja z v1.x? Wersja 2.0.0 wprowadza breaking changes. MySQL/MariaDB nie jest już wspierany, ustawienia nie są automatycznie migrowane i wymagany jest czysty start.
 >
-> Aktualizacja z v2.x do v3.0.0? Sprawdz [CHANGELOG](CHANGELOG.md) z notatkami migracyjnymi. Strona Schedule zmieniła nazwę na Tasks. Kreator onboardingu, konfigurowalne planowanie zadań oraz post-translation quality gate zostały zmienione. CrofAI dołączył do wspieranych providerów AI. Znaczek wersji w lewym dolnym rogu pokazuje teraz prawdziwą wersję dev-build zamiast "Dev Build".
+> Aktualizacja z v2.x do v3.0.0? Sprawdz [CHANGELOG](CHANGELOG.md) z notatkami migracyjnymi. Strona Schedule zmieniła nazwę na Tasks. Kreator onboardingu, konfigurowalne planowanie zadań oraz post-translation quality gate zostały zmienione. Znaczek wersji w lewym dolnym rogu pokazuje teraz prawdziwą wersję dev-build zamiast "Dev Build".
 
 ---
+
+## Co nowego w v3.1.0
+
+- **Nowe instalacje znów działają**, zarówno z PostgreSQL, jak i SQLite.
+- **Odświeżony interfejs** z plakatami, filtrami i panelami bocznymi, wygodny także na telefonie.
+- **Lepsze napisy źródłowe:** Lingarr wybiera najlepszą ścieżkę i omija ucięte pliki.
+- **Postęp na żywo** i **dzienne limity tokenów** także przy tłumaczeniu partiami.
+- **Twoje własne pliki napisów nigdy nie są nadpisywane.**
+
+Wszystkie zmiany opisują [informacje o wydaniu](https://github.com/T9es/lingarr-on-steroids/releases/tag/v3.1.0) (po angielsku).
 
 ## Co nowego w v3.0.0
 
@@ -27,7 +37,7 @@ Wersja v3 to poważna zmiana w stosunku do v2.5.0. Jeśli przeczytasz tylko jedn
 
 - **Wersjonowanie świadome Git.** Wersja assembly jest teraz rozwiązywana z `git describe` w czasie budowania, a build Dockera przekazuje argument `VERSION`. Wydanie v3.0.0 to już tylko otagowanie `v3.0.0` i push taga. `Lingarr.Core.csproj` nie trzeba już ręcznie edytować.
 - **Znaczek Dev Build pokazuje prawdziwą wersję.** Znaczek w lewym dolnym rogu pokazuje teraz `Dev <version>` (na przykład `Dev 3.0.0-216-g39ae09b2`) zamiast ogólnego tekstu.
-- **CrofAI, NanoGPT, Chutes.ai i LocalAI** dołączają jako nowe wspierane backends tłumaczeń, z śledzeniem limitów dla każdego.
+- **NanoGPT, Chutes.ai i LocalAI** dołączają jako nowe wspierane backends tłumaczeń, z śledzeniem limitów dla każdego.
 - **OCR dla napisów bitmapowych.** Ścieżki DVD/VobSub, PGS i inne oparte na obrazie są przetwarzane przez OCR, a nastepnie tłumaczone jak kazde inne zrodlo. Dwa nowe stany (`OcrPending`, `OcrBlocked`) obejmuja cykl życia OCR.
 - **Circuit breaker per provider.** Gdy provider zaczyna zwracac bledy 5xx, obwod się otwiera i zapytania są pauzowane, zamiast zuzywas twojego limitu API podczas awarii.
 - **Wznawianie wstrzymanych tłumaczeń.** 429 od providera (na przykład limity Gemini) nie kończą już tłumaczenia. Worker trzyma slot i wznawia, gdy limit zostanie zniesiony.
@@ -39,7 +49,7 @@ Wersja v3 to poważna zmiana w stosunku do v2.5.0. Jeśli przeczytasz tylko jedn
 - **Konfigurowalne planowanie zadań na nowej stronie Tasks.** Kazde zadanie Hangfire i tłumaczenia ma własny przełącznik i wyrażenie cron. Strona Tasks to przemianowana i przeprojektowana strona Schedule, z kartami CardComponent, responsywna siatka 1/2/3, stanami ladowania i pustymi oraz poprawionym sprzataniem SignalR. Stary blok automatyzacji na karcie limits zniknal.
 - **Konfigurowalne embedding i wykrywanie języka, z nowym UI.** Ustawienia frontendu dla zachowania MKV-embed, wykrywania języka nieoznaczonych strumieni oraz limitu powtórzeń.
 - **Fallback MKV-embed dla dlugich ścieżek wyjsciowych.** Jeśli ścieżka przetłumaczonego napisu przekroczylaby typowe limity systemu plików (dlugie nazwy plików anime to klasyczny przypadek), tłumaczenie jest osadzane z powrotem w oryginalnym MKV.
-- **Upload workspace przeniesiony pod translations.** Upload Workspace jest teraz dostepny jako zakladka w zakladce Translations, co zmniejsza przeskakiwanie miedzy stronami.
+- **Upload Workspace jako osobna strona.** Upload Workspace ma własną stronę w głównym menu do tłumaczenia pojedynczych plików napisów i wideo.
 - **Nieskończone przewijanie na dashboardzie, completed translation compare viewer, rozszerzenia widgetu API-usage.** Ulepszenia jakosci życia, ktore procentuja przy duzych bibliotekach.
 - **Szablony issue na GitHubie** dla bug, feature i setup są w `.github/ISSUE_TEMPLATE/`. Prosze, uzywaj ich przy otwieraniu issue.
 
@@ -90,7 +100,7 @@ Ten fork skupia się na stabilności kolejek, obsludze wielu instancji, naprawie
 - Bledy pojawiaja się w audycie quality gate, gdzie mozna edytować problematyczny cue inline, a nastepnie zaakceptowac lub odrzucic. Nieudane batche mozna ponownie ustawiac w kolejce lub odrzucac masowo.
 - Completed translation compare viewer pozwala porownac tekst źródłowy i przetłumaczony obok siebie po zakończeniu.
 - Widget historii dashboardu uzywa nieskończonego przewijania zamiast stronicowania, co ma znaczenie przy duzych bibliotekach.
-- Upload Workspace jest teraz zakladka w przeplywie Translations, aby zmniejszyc przeskakiwanie miedzy stronami. Custom Sources pozostaje osobnym elementem w ustawieniach.
+- Upload Workspace ma własną stronę w głównym menu. Custom Sources pozostaje osobnym elementem w ustawieniach.
 - Konfigurowalne planowanie zadań mieszka na nowej stronie Tasks (dawniej Schedule) z przełącznikami per zadanie, wyrażeniami cron, kartami CardComponent, responsywna siatka i jawnymi stanami ladowania i pustymi.
 - Klient ma 11 wbudowanych motywow, a nie tylko przełącznik jasny/ciemny.
 - UI jest dostepne po angielsku, holendersku, niemiecku, francusku, hiszpansku, polsku i po uproszczonemu chinsku.
@@ -104,7 +114,7 @@ Ten fork skupia się na stabilności kolejek, obsludze wielu instancji, naprawie
 - Wznawianie wstrzymanych tłumaczeń trzyma sloty workerów przy limitach i wznawia automatycznie.
 - Silent token streaming dla providerów AI zmniejsza opóźnienie pierwszego tokena przy dlugich tłumaczeniach.
 - Własne kolejki tłumaczeń respektuja priorytet mediow i unikaja head-of-line blockingu, gdy niskopriorytetowe tłumaczenie się zatrzyma.
-- Integracje Chutes, NanoGPT i CrofAI kazda zawiera quota-aware obsługe limitow, logike specyficzna dla providera i UI w tym forku.
+- Integracje Chutes i NanoGPT kazda zawiera quota-aware obsługe limitow, logike specyficzna dla providera i UI w tym forku.
 
 ---
 
@@ -119,7 +129,6 @@ To jest lista tego, co działa w naszym forku dzisiaj. Część z tych usług je
 - [DeepSeek](https://deepseek.com/)
 - [Chutes.ai](https://chutes.ai/) (ze śledzeniem limitów i auto-pauza)
 - [NanoGPT](https://nano-gpt.com/) (z użyciem subskrypcji, rezerwami i auto-pauza)
-- [CrofAI](https://crof.ai/) (tylko kredyty; pauzuje tłumaczenia automatycznie, gdy saldo kredytów spadnie do zera)
 - LocalAI / Ollama (self-hosted)
 
 

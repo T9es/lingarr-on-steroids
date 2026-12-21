@@ -1,44 +1,49 @@
 <template>
-    <div class="bg-secondary w-full p-4">
-        <div class="border-secondary bg-primary text-secondary-content mb-4 border-b-2 font-bold">
-            <div class="flex items-center justify-between px-4 py-3">
-                <h1 class="text-xl">{{ translate('settings.logs.systemLogs') }}</h1>
-                <div class="flex items-center space-x-3">
-                    <div class="flex items-center space-x-4">
-                        <select
-                            v-model="filterOptions.logLevel"
-                            class="bg-secondary text-accent-content border-secondary rounded border px-2 py-1 text-sm">
-                            <option value="all">
-                                {{ translate('settings.logs.allLevels') }}
-                            </option>
-                            <option value="information">
-                                {{ translate('settings.logs.information') }}
-                            </option>
-                            <option value="warning">
-                                {{ translate('settings.logs.warning') }}
-                            </option>
-                            <option value="error">{{ translate('settings.logs.error') }}</option>
-                        </select>
+    <div class="w-full p-4">
+        <div
+            class="bg-secondary border-field flex h-[calc(100vh-9.5rem)] min-h-[26rem] flex-col overflow-hidden rounded-lg border">
+            <div
+                class="border-field flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+                <h1 class="text-primary-content text-lg font-semibold">
+                    {{ translate('settings.logs.systemLogs') }}
+                </h1>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select
+                        v-model="filterOptions.logLevel"
+                        :aria-label="translate('settings.logs.level')"
+                        class="bg-primary border-field text-primary-content focus:ring-accent rounded-md border px-2.5 py-1.5 text-sm outline-hidden focus:ring-2">
+                        <option value="all">
+                            {{ translate('settings.logs.allLevels') }}
+                        </option>
+                        <option value="information">
+                            {{ translate('settings.logs.information') }}
+                        </option>
+                        <option value="warning">
+                            {{ translate('settings.logs.warning') }}
+                        </option>
+                        <option value="error">{{ translate('settings.logs.error') }}</option>
+                    </select>
 
-                        <input
-                            v-model="searchQuery"
-                            type="text"
-                            :placeholder="translate('settings.logs.searchPlaceholder')"
-                            class="bg-secondary text-accent-content border-secondary w-48 rounded border px-2 py-1 text-sm transition-all focus:w-64" />
-                    </div>
+                    <input
+                        v-model="searchQuery"
+                        type="text"
+                        :placeholder="translate('settings.logs.searchPlaceholder')"
+                        class="bg-primary border-field text-primary-content placeholder:text-secondary-content/60 focus:ring-accent w-44 rounded-md border px-2.5 py-1.5 text-sm outline-hidden transition-all focus:ring-2 sm:w-52" />
 
-                    <div class="flex space-x-2">
+                    <div class="flex items-center gap-2">
                         <button
-                            class="bg-accent hover:bg-accent/80 text-primary-content cursor-pointer rounded px-3 py-1 text-sm font-medium transition"
+                            type="button"
+                            class="border-field bg-primary text-primary-content hover:bg-tertiary focus-visible:ring-accent cursor-pointer rounded-md border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
                             @click="exportLogs">
                             {{ translate('settings.logs.export') }}
                         </button>
                         <button
-                            class="text-primary-content cursor-pointer rounded px-3 py-1 text-sm font-medium transition"
+                            type="button"
+                            class="focus-visible:ring-accent cursor-pointer rounded-md border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
                             :class="
                                 isPaused
-                                    ? 'bg-success hover:bg-success/80'
-                                    : 'bg-warning hover:bg-warning/80'
+                                    ? 'border-success/50 bg-success-soft text-success hover:bg-success/20'
+                                    : 'border-warning/50 bg-warning-soft text-warning hover:bg-warning/20'
                             "
                             @click="togglePause">
                             {{
@@ -48,94 +53,116 @@
                             }}
                         </button>
                         <button
-                            class="bg-error hover:bg-error/80 text-primary-content cursor-pointer rounded px-3 py-1 text-sm font-medium transition"
+                            type="button"
+                            class="border-danger/50 bg-danger-soft text-danger hover:bg-danger/20 focus-visible:ring-accent cursor-pointer rounded-md border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
                             @click="clearLogs">
                             {{ translate('settings.logs.clear') }}
                         </button>
                     </div>
                 </div>
             </div>
-        </div>
 
-        <div
-            class="border-secondary bg-primary text-secondary-content grid grid-cols-12 border-b-2 font-bold">
-            <div class="col-span-1 px-4 py-2">
-                {{ translate('settings.logs.time') }}
-            </div>
-            <div class="col-span-1 px-4 py-2">
-                {{ translate('settings.logs.level') }}
-            </div>
-            <div class="col-span-3 px-4 py-2">
-                {{ translate('settings.logs.source') }}
-            </div>
-            <div class="col-span-5 px-4 py-2 md:col-span-7">
-                {{ translate('settings.logs.message') }}
-            </div>
-        </div>
-
-        <div
-            ref="logContainer"
-            class="bg-primary text-accent-content h-[70vh] overflow-x-hidden overflow-y-auto font-mono text-sm">
-            <div v-if="filteredLogs.length === 0" class="flex h-full items-center justify-center">
-                <div class="text-secondary-content/60 text-center">
-                    <div class="mb-2 text-lg">📋</div>
-                    <div>{{ translate('settings.logs.waitingForLogs') }}</div>
+            <div
+                class="border-field bg-tertiary text-secondary-content hidden grid-cols-12 border-b text-xs font-semibold tracking-wide uppercase md:grid">
+                <div class="col-span-2 px-4 py-2 lg:col-span-1">
+                    {{ translate('settings.logs.time') }}
+                </div>
+                <div class="col-span-2 px-4 py-2 lg:col-span-1">
+                    {{ translate('settings.logs.level') }}
+                </div>
+                <div class="col-span-3 px-4 py-2">
+                    {{ translate('settings.logs.source') }}
+                </div>
+                <div class="col-span-5 px-4 py-2 lg:col-span-7">
+                    {{ translate('settings.logs.message') }}
                 </div>
             </div>
 
-            <div class="log-list">
-                <div v-for="log in displayedLogs" :key="log.uniqueId" class="log-entry">
+            <div
+                ref="logContainer"
+                class="bg-primary text-primary-content min-h-0 flex-1 overflow-x-hidden overflow-y-auto font-mono text-xs sm:text-sm">
+                <div
+                    v-if="filteredLogs.length === 0"
+                    class="flex h-full items-center justify-center p-6">
                     <div
-                        class="hover:bg-secondary/20 border-secondary/30 grid grid-cols-12 border-b py-2 transition-colors">
-                        <div class="text-secondary-content/70 col-span-1 px-4">
-                            {{ log.formattedTime }}
-                        </div>
-                        <div class="col-span-1 px-4">
-                            <span
-                                :class="getLogLevelBadgeClass(log.logLevel)"
-                                class="rounded px-2 py-1 text-xs font-medium">
-                                {{ log.logLevel.toUpperCase() }}
-                            </span>
-                        </div>
-                        <div class="col-span-3 px-4 text-blue-300">
-                            {{ log.formattedSource }}
-                        </div>
+                        class="text-secondary-content flex flex-col items-center gap-2 text-center">
+                        <LogIcon class="size-6 opacity-50" aria-hidden="true" />
+                        <span class="font-sans text-sm">
+                            {{ translate('settings.logs.waitingForLogs') }}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="log-list">
+                    <div v-for="log in displayedLogs" :key="log.uniqueId" class="log-entry">
                         <div
-                            class="col-span-5 px-4 md:col-span-7"
-                            v-html="log.formattedMessageHtml"></div>
-                    </div>
+                            class="hover:bg-secondary/40 border-field/60 grid grid-cols-1 gap-1 border-b px-4 py-2 transition-colors md:grid-cols-12 md:gap-0 md:px-0">
+                            <div
+                                class="text-secondary-content flex items-center gap-2 md:col-span-2 md:block md:px-4 lg:col-span-1">
+                                <span class="tabular-nums">{{ log.formattedTime }}</span>
+                                <span
+                                    :class="getLogLevelBadgeClass(log.logLevel)"
+                                    class="rounded px-1.5 py-0.5 text-[11px] font-medium md:hidden">
+                                    {{ log.logLevel.toUpperCase() }}
+                                </span>
+                            </div>
+                            <div class="hidden md:col-span-2 md:block md:px-4 lg:col-span-1">
+                                <span
+                                    :class="getLogLevelBadgeClass(log.logLevel)"
+                                    class="rounded px-2 py-0.5 text-xs font-medium">
+                                    {{ log.logLevel.toUpperCase() }}
+                                </span>
+                            </div>
+                            <div class="text-info truncate md:col-span-3 md:px-4">
+                                {{ log.formattedSource }}
+                            </div>
+                            <div
+                                class="break-words md:col-span-5 md:px-4 lg:col-span-7"
+                                v-html="log.formattedMessageHtml"></div>
+                        </div>
 
-                    <div
-                        v-if="log.stackTrace"
-                        class="border-secondary/30 bg-error/5 ml-6 border-b py-2 pr-4 pl-12 text-xs">
-                        <pre class="whitespace-pre-wrap">{{ log.stackTrace }}</pre>
+                        <div
+                            v-if="log.stackTrace"
+                            class="border-field/60 bg-danger-soft/40 border-b py-2 pr-4 pl-6 text-xs md:pl-12">
+                            <pre class="whitespace-pre-wrap">{{ log.stackTrace }}</pre>
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
 
-        <div
-            class="border-secondary bg-primary text-secondary-content mt-4 flex justify-between border-t-2 px-4 py-2 text-sm">
-            <div class="flex items-center gap-4">
-                <div>{{ translate('settings.logs.totalEntries') }}: {{ filteredLogs.length }}</div>
-                <div class="flex items-center gap-2">
-                    <label>{{ translate('settings.logs.maxLogs') }}:</label>
-                    <select v-model="maxLogs" class="bg-secondary rounded px-1">
-                        <option :value="500">500</option>
-                        <option :value="1000">1000</option>
-                        <option :value="2000">2000</option>
-                    </select>
+            <div
+                class="border-field bg-secondary text-secondary-content flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2 text-xs sm:text-sm">
+                <div class="flex flex-wrap items-center gap-4">
+                    <div class="tabular-nums">
+                        {{ translate('settings.logs.totalEntries') }}: {{ filteredLogs.length }}
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label for="logs-max-select">
+                            {{ translate('settings.logs.maxLogs') }}:
+                        </label>
+                        <select
+                            id="logs-max-select"
+                            v-model="maxLogs"
+                            class="bg-primary border-field text-primary-content rounded border px-1.5 py-0.5 text-xs">
+                            <option :value="500">500</option>
+                            <option :value="1000">1000</option>
+                            <option :value="2000">2000</option>
+                        </select>
+                    </div>
                 </div>
-            </div>
-            <div>
-                {{ translate('settings.logs.autoScroll') }}:
-                <span :class="autoScroll ? 'text-success' : 'text-error'">
-                    {{
-                        autoScroll
-                            ? translate('settings.logs.enabled')
-                            : translate('settings.logs.disabled')
-                    }}
-                </span>
+                <div>
+                    {{ translate('settings.logs.autoScroll') }}:
+                    <span
+                        :class="
+                            autoScroll ? 'text-success font-medium' : 'text-danger font-medium'
+                        ">
+                        {{
+                            autoScroll
+                                ? translate('settings.logs.enabled')
+                                : translate('settings.logs.disabled')
+                        }}
+                    </span>
+                </div>
             </div>
         </div>
     </div>
@@ -145,6 +172,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { IFilterOptions, ILogEntry } from '@/ts'
 import services from '@/services'
+import LogIcon from '@/components/icons/LogIcon.vue'
 
 interface ILogEntryNormalized extends ILogEntry {
     uniqueId: string
@@ -209,9 +237,9 @@ const formatLogMessage = (message: string): string => {
     let formattedMessage = escapeHtml(message)
 
     formattedMessage = formattedMessage
-        .replace(/\|Green\|([^|]*)\|\/Green\|/g, '<span class="text-green-500">$1</span>')
-        .replace(/\|Red\|([^|]*)\|\/Red\|/g, '<span class="text-red-500">$1</span>')
-        .replace(/\|Orange\|([^|]*)\|\/Orange\|/g, '<span class="text-orange-500">$1</span>')
+        .replace(/\|Green\|([^|]*)\|\/Green\|/g, '<span class="text-success">$1</span>')
+        .replace(/\|Red\|([^|]*)\|\/Red\|/g, '<span class="text-danger">$1</span>')
+        .replace(/\|Orange\|([^|]*)\|\/Orange\|/g, '<span class="text-warning">$1</span>')
 
     formattedMessage = formattedMessage.replace(
         /&#039;([A-Z_]+)&#039;/g,
@@ -266,10 +294,10 @@ const buildNormalizedSnapshot = (recentLogs: ILogEntry[]): ILogEntryNormalized[]
 
 const getLogLevelBadgeClass = (level: string): string => {
     const levelLower = level.toLowerCase()
-    if (levelLower.includes('error')) return 'bg-red-500/20 text-red-500'
-    if (levelLower.includes('warning')) return 'bg-orange-500/20 text-orange-500'
-    if (levelLower.includes('information')) return 'bg-green-500/20 text-green-500'
-    return 'bg-info/20 text-info'
+    if (levelLower.includes('error')) return 'bg-danger-soft text-danger'
+    if (levelLower.includes('warning')) return 'bg-warning-soft text-warning'
+    if (levelLower.includes('information')) return 'bg-success-soft text-success'
+    return 'bg-info-soft text-info'
 }
 
 const scrollToBottom = async () => {

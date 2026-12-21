@@ -1,5 +1,5 @@
 <template>
-    <div class="relative items-center transition duration-300 ease-in-out select-none">
+    <div ref="root" class="relative items-center transition duration-300 ease-in-out select-none">
         <!-- Context -->
         <TooltipComponent ref="tooltip" alignment="left">
             <div ref="clickOutside" @click="toggle">
@@ -10,7 +10,8 @@
         <div
             v-show="isOpen"
             ref="excludeClickOutside"
-            class="border-accent bg-primary absolute top-8 right-0 z-10 w-56 rounded-md border bg-clip-border shadow-lg">
+            class="border-accent bg-primary absolute top-8 z-10 w-56 rounded-md border bg-clip-border shadow-lg"
+            :class="opensToTheRight ? 'left-0' : 'right-0'">
             <div class="px-3 py-1" role="menu" aria-orientation="vertical">
                 <!-- Embedded Options -->
                 <div v-if="embeddedSubtitle" class="border-accent mb-1 border-b pb-1">
@@ -79,7 +80,9 @@
                     </div>
                 </div>
 
-                <span class="text-primary-content text-xs" role="menuitem">Translate to ...</span>
+                <span class="text-primary-content text-xs" role="menuitem">
+                    {{ translate('contextMenu.translateTo') }}
+                </span>
                 <div
                     v-for="language in languages"
                     :key="language.code"
@@ -97,7 +100,7 @@
 
 <script setup lang="ts">
 import { ref, Ref, computed, ComputedRef } from 'vue'
-import { IEpisode, ILanguage, IMovie, ISubtitle, MediaType, IEmbeddedSubtitle } from '@/ts'
+import { ILanguage, ISubtitle, MediaType, IEmbeddedSubtitle } from '@/ts'
 import { useSettingStore } from '@/store/setting'
 import { useTranslateStore } from '@/store/translate'
 import { useI18n } from '@/plugins/i18n'
@@ -108,7 +111,7 @@ import LoaderCircleIcon from '@/components/icons/LoaderCircleIcon.vue'
 
 const emit = defineEmits(['update:toggle'])
 const props = defineProps<{
-    media: IMovie | IEpisode
+    media: { id: number }
     subtitle?: ISubtitle
     embeddedSubtitle?: IEmbeddedSubtitle
     mediaType: MediaType
@@ -140,9 +143,22 @@ const ocrActionLabel = computed(() => {
     return translate('embedded.ocrRun')
 })
 
+// The menu hangs from the right edge of what was clicked. Where that would push it past the
+// left edge of a container that clips it (a side panel), it hangs from the left edge instead.
+const MENU_WIDTH_PX = 224
+const root = ref<HTMLElement | null>(null)
+const opensToTheRight = ref(false)
+
 function toggle() {
     emit('update:toggle')
     isOpen.value = !isOpen.value
+    if (!isOpen.value || !root.value) return
+
+    const boundary = root.value.closest('[data-menu-boundary]')
+    opensToTheRight.value =
+        !!boundary &&
+        root.value.getBoundingClientRect().right - MENU_WIDTH_PX <
+            boundary.getBoundingClientRect().left
 }
 
 async function extractSubtitle(force = false): Promise<boolean> {
@@ -164,8 +180,7 @@ async function extractSubtitle(force = false): Promise<boolean> {
     try {
         isExtracting.value = true
         const typeStr = (props.mediaType.toLowerCase() === 'movie' ? 'movie' : 'episode') as
-            | 'movie'
-            | 'episode'
+            'movie' | 'episode'
         const result = await services.subtitle.extractSubtitle(
             typeStr,
             props.media.id,
@@ -218,8 +233,7 @@ async function handleOcr() {
     try {
         isOcrProcessing.value = true
         const typeStr = (props.mediaType.toLowerCase() === 'movie' ? 'movie' : 'episode') as
-            | 'movie'
-            | 'episode'
+            'movie' | 'episode'
         const result = await services.subtitle.queueOcr(typeStr, props.media.id, sub.streamIndex)
         sub.ocrStatus = result.status as typeof sub.ocrStatus
         sub.ocrError = result.error
@@ -241,8 +255,7 @@ async function handleOcrApprove() {
 
     try {
         const typeStr = (props.mediaType.toLowerCase() === 'movie' ? 'movie' : 'episode') as
-            | 'movie'
-            | 'episode'
+            'movie' | 'episode'
         const result = await services.subtitle.approveOcr(typeStr, props.media.id, sub.streamIndex)
         sub.ocrStatus = result.status as typeof sub.ocrStatus
         sub.isOcrUsable = result.success
@@ -264,8 +277,7 @@ async function handleOcrPreview() {
 
     try {
         const typeStr = (props.mediaType.toLowerCase() === 'movie' ? 'movie' : 'episode') as
-            | 'movie'
-            | 'episode'
+            'movie' | 'episode'
         const preview = await services.subtitle.previewOcr(typeStr, props.media.id, sub.streamIndex)
         const samples = preview.lines
             .slice(0, 8)
@@ -315,7 +327,9 @@ async function selectOption(target: ILanguage) {
                 language: props.embeddedSubtitle.language || 'unknown',
                 fileName:
                     props.embeddedSubtitle.title || `Stream ${props.embeddedSubtitle.streamIndex}`,
-                format: props.embeddedSubtitle.isOcrUsable ? '.srt' : props.embeddedSubtitle.codecName,
+                format: props.embeddedSubtitle.isOcrUsable
+                    ? '.srt'
+                    : props.embeddedSubtitle.codecName,
                 caption: props.embeddedSubtitle.title || ''
             }
         }

@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Lingarr.Core.Configuration;
 using Lingarr.Core.Data;
 using Lingarr.Core.Entities;
+using Lingarr.Server.Exceptions;
 using Lingarr.Server.Interfaces.Services;
 using Lingarr.Server.Services.Translation;
 using Microsoft.EntityFrameworkCore;
@@ -118,6 +120,193 @@ public class TokenUsageServiceTests
 
         Assert.Equal(10, tokensUsedBefore);
         Assert.Equal(15, usageAfter.TokensUsedToday);
+    }
+
+    [Fact]
+    public async Task EnsureTokensAvailableAsync_WhenUnderTheLimit_ReturnsImmediately()
+    {
+        await using var dbContext = await BuildContext(
+        [
+            CreateLog("gemini", Utc(2026, 3, 22, 10, 0), completionTokens: 999)
+        ]);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = CreateLimitedService(dbContext, cache, new() { [GeminiLimit] = "1000" });
+
+        await service.EnsureTokensAvailableAsync("gemini", TestToken());
+    }
+
+    [Fact]
+    public async Task EnsureTokensAvailableAsync_WhenTheLimitIsReached_PausesUntilTheNextReset()
+    {
+        await using var dbContext = await BuildContext(
+        [
+            CreateLog("gemini", Utc(2026, 3, 22, 9, 0), completionTokens: 600),
+            CreateLog("gemini", Utc(2026, 3, 22, 10, 0), completionTokens: 400)
+        ]);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = CreateLimitedService(dbContext, cache, new() { [GeminiLimit] = "1000" });
+
+        var pause = await Assert.ThrowsAsync<TokenLimitReachedException>(
+            () => service.EnsureTokensAvailableAsync("gemini", TestToken()));
+
+        Assert.Equal("gemini", pause.Provider);
+        Assert.Equal(1000, pause.TokensUsed);
+        Assert.Equal(1000, pause.TokenLimit);
+        Assert.Equal(Utc(2026, 3, 23, 0, 0), pause.ResumeAt);
+        Assert.True(pause.HasFixedResumeTime);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("0")]
+    [InlineData("-5")]
+    [InlineData("lots")]
+    public async Task EnsureTokensAvailableAsync_WithoutAUsableLimit_NeverBlocks(string configuredLimit)
+    {
+        await using var dbContext = await BuildContext(
+        [
+            CreateLog("gemini", Utc(2026, 3, 22, 10, 0), completionTokens: 9_000_000)
+        ]);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = CreateLimitedService(dbContext, cache, new() { [GeminiLimit] = configuredLimit });
+
+        await service.EnsureTokensAvailableAsync("gemini", TestToken());
+    }
+
+    [Fact]
+    public async Task EnsureTokensAvailableAsync_AfterTheLimitIsRaised_NoLongerBlocks()
+    {
+        await using var dbContext = await BuildContext(
+        [
+            CreateLog("gemini", Utc(2026, 3, 22, 10, 0), completionTokens: 1000)
+        ]);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var settings = new Dictionary<string, string> { [GeminiLimit] = "1000" };
+        var service = CreateLimitedService(dbContext, cache, settings);
+        await Assert.ThrowsAsync<TokenLimitReachedException>(
+            () => service.EnsureTokensAvailableAsync("gemini", TestToken()));
+
+        settings[GeminiLimit] = "2000";
+
+        await service.EnsureTokensAvailableAsync("gemini", TestToken());
+    }
+
+    [Fact]
+    public async Task EnsureTokensAvailableAsync_IgnoresUsageFromBeforeTheCurrentWindow()
+    {
+        await using var dbContext = await BuildContext(
+        [
+            CreateLog("gemini", Utc(2026, 3, 21, 23, 59), completionTokens: 5_000)
+        ]);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = CreateLimitedService(dbContext, cache, new() { [GeminiLimit] = "1000" });
+
+        await service.EnsureTokensAvailableAsync("gemini", TestToken());
+    }
+
+    [Fact]
+    public async Task EnsureTokensAvailableAsync_CountsUsageRecordedAfterTheFirstCheck()
+    {
+        await using var dbContext = await BuildContext(
+        [
+            CreateLog("gemini", Utc(2026, 3, 22, 10, 0), completionTokens: 900)
+        ]);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = CreateLimitedService(dbContext, cache, new() { [GeminiLimit] = "1000" });
+        await service.EnsureTokensAvailableAsync("gemini", TestToken());
+
+        await service.RecordUsageAsync("gemini", promptTokens: 50, completionTokens: 150);
+
+        await Assert.ThrowsAsync<TokenLimitReachedException>(
+            () => service.EnsureTokensAvailableAsync("gemini", TestToken()));
+    }
+
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    [InlineData("", false)]
+    public async Task EnsureTokensAvailableAsync_ForLocalAi_OnlyBlocksWhenItsLimitIsSwitchedOn(
+        string limitEnabled,
+        bool expectBlocked)
+    {
+        await using var dbContext = await BuildContext(
+        [
+            CreateLog("localai", Utc(2026, 3, 22, 10, 0), completionTokens: 1000)
+        ]);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = CreateLimitedService(dbContext, cache, new()
+        {
+            [SettingKeys.Translation.TokenLimits.LocalAiTokenLimit] = "1000",
+            [SettingKeys.Translation.TokenLimits.LocalAiTokenLimitEnabled] = limitEnabled
+        });
+
+        await AssertBlockedAsync(service, "localai", expectBlocked);
+    }
+
+    [Theory]
+    [InlineData("payg", true)]
+    [InlineData("subscription", false)]
+    [InlineData("", false)]
+    public async Task EnsureTokensAvailableAsync_ForChutes_OnlyBlocksInPayAsYouGoMode(
+        string mode,
+        bool expectBlocked)
+    {
+        await using var dbContext = await BuildContext(
+        [
+            CreateLog("chutes", Utc(2026, 3, 22, 10, 0), completionTokens: 1000)
+        ]);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = CreateLimitedService(dbContext, cache, new()
+        {
+            [SettingKeys.Translation.TokenLimits.ChutesTokenLimit] = "1000",
+            [SettingKeys.Translation.TokenLimits.ChutesMode] = mode
+        });
+
+        await AssertBlockedAsync(service, "chutes", expectBlocked);
+    }
+
+    private const string GeminiLimit = SettingKeys.Translation.TokenLimits.GeminiTokenLimit;
+
+    private static async Task AssertBlockedAsync(TokenUsageService service, string provider, bool expectBlocked)
+    {
+        if (expectBlocked)
+        {
+            await Assert.ThrowsAsync<TokenLimitReachedException>(
+                () => service.EnsureTokensAvailableAsync(provider, TestToken()));
+            return;
+        }
+
+        await service.EnsureTokensAvailableAsync(provider, TestToken());
+    }
+
+    /// <summary>
+    /// A backstop so a check that wrongly waits for the reset fails the test instead of hanging it.
+    /// </summary>
+    private static CancellationToken TestToken() => new CancellationTokenSource(TimeSpan.FromSeconds(3)).Token;
+
+    /// <summary>
+    /// The clock stands at 2026-03-22 16:00 UTC with a midnight reset, so the window is that whole day.
+    /// Settings are read on every call, so a test may change the dictionary after building the service.
+    /// </summary>
+    private static TokenUsageService CreateLimitedService(
+        LingarrDbContext dbContext,
+        IMemoryCache cache,
+        Dictionary<string, string> settings)
+    {
+        var settingsMock = new Mock<ISettingService>();
+        settingsMock
+            .Setup(s => s.GetSetting(It.IsAny<string>()))
+            .ReturnsAsync((string key) => settings.TryGetValue(key, out var value)
+                ? value
+                : key == SettingKeys.Translation.TokenLimits.TokenLimitResetTime ? "00:00" : string.Empty);
+
+        return new TokenUsageService(
+            dbContext,
+            settingsMock.Object,
+            NullLogger<TokenUsageService>.Instance,
+            cache,
+            new StubTimeProvider(Utc(2026, 3, 22, 16, 0)));
     }
 
     private static TokenUsageService CreateService(

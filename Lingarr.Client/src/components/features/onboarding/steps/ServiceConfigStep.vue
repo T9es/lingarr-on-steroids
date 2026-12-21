@@ -28,10 +28,6 @@
                 </div>
 
                 <div class="min-w-0 flex-1 space-y-1">
-                    <p
-                        class="text-secondary-content text-xs font-semibold tracking-[0.18em] uppercase">
-                        {{ translate('onboardingSteps.configureService') }}
-                    </p>
                     <h3 class="text-primary-content text-lg font-semibold sm:text-xl">
                         {{
                             translate('onboarding.service.configureSelected', {
@@ -48,7 +44,7 @@
 
         <div
             v-if="serviceConfigComponent"
-            class="bg-primary/40 border-secondary/30 rounded-2xl border p-4 sm:p-5">
+            class="bg-primary/40 border-field/70 rounded-2xl border p-4 sm:p-5">
             <component :is="serviceConfigComponent" @save="onSave" />
         </div>
     </div>
@@ -71,7 +67,6 @@ import GeminiConfig from '@/components/features/settings/services/GeminiConfig.v
 import DeepSeekConfig from '@/components/features/settings/services/DeepSeekConfig.vue'
 import ChutesConfig from '@/components/features/settings/services/ChutesConfig.vue'
 import NanoGptConfig from '@/components/features/settings/services/NanoGptConfig.vue'
-import CrofAiConfig from '@/components/features/settings/services/CrofAiConfig.vue'
 
 const emit = defineEmits<{
     save: []
@@ -94,7 +89,6 @@ const serviceName = computed(() => {
         [SERVICE_TYPE.DEEPSEEK]: 'services.serviceNames.deepseek',
         [SERVICE_TYPE.NANOGPT]: 'services.serviceNames.nanogpt',
         [SERVICE_TYPE.CHUTES]: 'services.serviceNames.chutes',
-        [SERVICE_TYPE.CROFAI]: 'services.serviceNames.crofai',
         [SERVICE_TYPE.GOOGLE]: 'services.serviceNames.google',
         [SERVICE_TYPE.BING]: 'services.serviceNames.bing',
         [SERVICE_TYPE.MICROSOFT]: 'services.serviceNames.microsoft',
@@ -102,7 +96,7 @@ const serviceName = computed(() => {
     }
 
     const nameKey = nameKeys[serviceType.value]
-    return nameKey ? translate(nameKey) : translate('onboardingSteps.configureService')
+    return nameKey ? translate(nameKey) : serviceType.value
 })
 
 const serviceConfigComponent = computed(() => {
@@ -123,8 +117,6 @@ const serviceConfigComponent = computed(() => {
             return DeepSeekConfig
         case SERVICE_TYPE.CHUTES:
             return ChutesConfig
-        case SERVICE_TYPE.CROFAI:
-            return CrofAiConfig
         case SERVICE_TYPE.NANOGPT:
             return NanoGptConfig
         case SERVICE_TYPE.GOOGLE:

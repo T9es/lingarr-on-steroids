@@ -82,6 +82,9 @@ public class CustomMediaSubtitleProcessor : ICustomMediaSubtitleProcessor
         }
 
         var externalSubtitles = await LoadMatchingExternalSubtitlesAsync(mediaDirectory, trackedItem.FileName);
+        MediaSubtitleMatcher.FillMissingLanguages(
+            externalSubtitles,
+            await MediaSubtitleMatcher.GetGeneratedLanguagesForFolderItemAsync(_dbContext, trackedItem.Id));
         var embeddedSubtitles = await _subtitleExtractionService.ProbeEmbeddedSubtitles(trackedItem.Path);
         var mediaHash = CreateHash(externalSubtitles, embeddedSubtitles, sourceLanguages, targetLanguages, ignoreCaptions);
 
@@ -185,14 +188,30 @@ public class CustomMediaSubtitleProcessor : ICustomMediaSubtitleProcessor
                 continue;
             }
 
-            if (await HasActiveRequestAsync(
-                    trackedItem.Id,
-                    selectedSourceLanguage,
-                    targetLanguage,
-                    requiredOutputFormatsKey))
+            var blockingRequest = await FindBlockingRequestAsync(
+                trackedItem.Id,
+                selectedSourceLanguage,
+                targetLanguage,
+                requiredOutputFormatsKey);
+            if (blockingRequest != null)
             {
+                // A manual translate (the only caller that sets priority) retries a failed
+                // request; automation leaves failures to the retry job.
+                if (forcePriority && blockingRequest.Status == TranslationStatus.Failed)
+                {
+                    var retry = await _translationRequestService.RetryTranslationRequest(blockingRequest);
+                    if (retry?.Retried == true) translationsQueued++;
+                }
+
                 continue;
             }
+
+            // This target is missing or outdated, so an earlier finished request has to run again.
+            // Without restarting it, the request would be skipped as a duplicate.
+            var restartsFinishedRequest = await _dbContext.TranslationRequests.AnyAsync(request =>
+                request.CustomMediaItemId == trackedItem.Id &&
+                request.TargetLanguage == targetLanguage &&
+                request.Status == TranslationStatus.Completed);
 
             await _translationRequestService.CreateRequest(new TranslateAbleSubtitle
             {
@@ -204,7 +223,7 @@ public class CustomMediaSubtitleProcessor : ICustomMediaSubtitleProcessor
                 SubtitleFormat = selectedSourceFormat,
                 SourceLanguage = selectedSourceLanguage,
                 TargetLanguage = targetLanguage
-            }, forcePriority);
+            }, forcePriority || restartsFinishedRequest);
 
             translationsQueued++;
         }
@@ -379,7 +398,11 @@ public class CustomMediaSubtitleProcessor : ICustomMediaSubtitleProcessor
             .ToList();
     }
 
-    private async Task<bool> HasActiveRequestAsync(
+    /// <summary>
+    /// Returns the active or failed request that already covers this translation, if any,
+    /// preferring an active one.
+    /// </summary>
+    private async Task<TranslationRequest?> FindBlockingRequestAsync(
         int customMediaItemId,
         string sourceLanguage,
         string targetLanguage,
@@ -394,7 +417,8 @@ public class CustomMediaSubtitleProcessor : ICustomMediaSubtitleProcessor
                 request.SourceLanguage == sourceLanguage &&
                 request.TargetLanguage == targetLanguage &&
                 (request.IsActive == true || request.Status == TranslationStatus.Failed))
-            .AnyAsync();
+            .OrderByDescending(request => request.IsActive == true)
+            .FirstOrDefaultAsync();
     }
 
     private async Task<HashSet<string>> GetStaleTargetLanguagesAsync(

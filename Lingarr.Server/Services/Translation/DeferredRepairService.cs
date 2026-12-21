@@ -3,6 +3,7 @@ using Lingarr.Server.Interfaces.Services;
 using Lingarr.Server.Interfaces.Services.Translation;
 using Lingarr.Server.Models.Batch;
 using Lingarr.Server.Models.FileSystem;
+using Lingarr.Server.Models.Translation;
 using Lingarr.Server.Services.Subtitle;
 
 namespace Lingarr.Server.Services.Translation;
@@ -91,7 +92,8 @@ public class DeferredRepairService : IDeferredRepairService
         {
             Items = batchItems,
             FailedPositions = failedSet,
-            Ranges = ranges
+            Ranges = ranges,
+            ContextRadius = contextRadius
         };
     }
 
@@ -112,7 +114,7 @@ public class DeferredRepairService : IDeferredRepairService
     }
 
     /// <inheritdoc />
-    public async Task<Dictionary<int, string>> ExecuteRepairAsync(
+    public async Task ExecuteRepairAsync(
         ContextualRepairBatch repairBatch,
         IBatchTranslationService batchService,
         IBatchFallbackService fallbackService,
@@ -121,18 +123,17 @@ public class DeferredRepairService : IDeferredRepairService
         int batchSize,
         int maxRetries,
         string fileIdentifier,
+        IDictionary<int, string> repairedTranslations,
         CancellationToken cancellationToken)
     {
         if (repairBatch.Items.Count == 0 || repairBatch.FailedPositions.Count == 0)
         {
-            return new Dictionary<int, string>();
+            return;
         }
 
         maxRetries = Math.Max(1, maxRetries);
-        batchSize = batchSize <= 0 ? 50 : batchSize; // Default to 50 if zero or negative
-        
-        var results = new Dictionary<int, string>();
-        
+        batchSize = batchSize <= 0 ? 50 : batchSize;
+
         _logger.LogInformation(
             "[{FileId}] Starting deferred repair: {FailedCount} failed items with {ContextCount} context items. Using batch size {BatchSize}.",
             fileIdentifier, repairBatch.FailedPositions.Count, 
@@ -150,63 +151,64 @@ public class DeferredRepairService : IDeferredRepairService
                 
                 // Identify which failed items are still missing
                 var stillMissingPositions = repairBatch.FailedPositions
-                    .Where(p => !results.ContainsKey(p) || string.IsNullOrWhiteSpace(results[p]))
+                    .Where(position => !IsRepaired(repairedTranslations, position))
                     .ToHashSet();
 
                 if (stillMissingPositions.Count == 0) break;
 
-                // Filter repairBatch.Items to only include current ranges that contain missing failed positions
-                // However, the repairBatch already contains merged ranges. 
-                // To keep it simple and respect the user's batching request:
-                // We will split the ENTIRE repairBatch.Items (failed + context) into smaller chunks
-                // and process each chunk using the fallback service.
-
-                var chunks = SplitIntoChunks(repairBatch.Items, batchSize);
+                var repairRequests = BuildRepairRequests(repairBatch, stillMissingPositions);
+                var chunks = SplitIntoChunks(repairRequests, batchSize);
                 
                 _logger.LogInformation(
-                    "[{FileId}] Repair attempt {Attempt}: Processing {ChunkCount} chunks of max size {BatchSize}",
-                    fileIdentifier, attempt, chunks.Count, batchSize);
+                    "[{FileId}] Repair attempt {Attempt}: Processing {RequestCount} failed representatives in {ChunkCount} scheduling chunk(s) of max size {BatchSize}",
+                    fileIdentifier, attempt, repairRequests.Count, chunks.Count, batchSize);
 
                 for (int i = 0; i < chunks.Count; i++)
                 {
                     var chunk = chunks[i];
-                    
-                    // Note: Instead of direct TranslateBatchAsync, we use TranslateWithFallbackAsync
-                    // to gracefully handle any individual chunk failure (like JSON truncation)
-                    var chunkResults = await fallbackService.TranslateWithFallbackAsync(
-                        chunk,
-                        batchService,
-                        sourceLanguage,
-                        targetLanguage,
-                        3, // maxSplitAttempts for repairs
-                        fileIdentifier,
-                        i + 1,
-                        chunks.Count,
-                        cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
 
-                    // Extract translations for failed positions that were in this chunk
-                    foreach (var item in chunk)
+                    Dictionary<int, string> chunkResults;
+                    try
                     {
-                        if (repairBatch.FailedPositions.Contains(item.Position) && 
-                            chunkResults.TryGetValue(item.Position, out var translated) && 
-                            !string.IsNullOrWhiteSpace(translated))
-                        {
-                            results[item.Position] = translated;
-                        }
+                        chunkResults = await fallbackService.TranslateWithFallbackAsync(
+                            chunk,
+                            batchService,
+                            sourceLanguage,
+                            targetLanguage,
+                            3,
+                            fileIdentifier,
+                            i + 1,
+                            chunks.Count,
+                            cancellationToken);
                     }
+                    catch (BatchFallbackExhaustedException ex)
+                    {
+                        var keptCount = KeepRepairedLines(
+                            chunk,
+                            ex.TranslatedBeforeExhaustion,
+                            repairBatch.FailedPositions,
+                            repairedTranslations);
+                        _logger.LogInformation(
+                            "[{FileId}] Kept {KeptCount} line(s) translated before the splitter gave up on repair chunk {ChunkNumber}/{ChunkCount}",
+                            fileIdentifier, keptCount, i + 1, chunks.Count);
+                        throw;
+                    }
+
+                    KeepRepairedLines(chunk, chunkResults, repairBatch.FailedPositions, repairedTranslations);
                 }
-                
+
                 // Check if all failed items were translated
                 var finalMissing = repairBatch.FailedPositions
-                    .Where(p => !results.ContainsKey(p) || string.IsNullOrWhiteSpace(results[p]))
+                    .Where(position => !IsRepaired(repairedTranslations, position))
                     .ToList();
-                
+
                 if (finalMissing.Count == 0)
                 {
                     _logger.LogInformation(
                         "[{FileId}] Deferred repair returned candidates for all {Count} failed items on attempt {Attempt}",
                         fileIdentifier, repairBatch.FailedPositions.Count, attempt);
-                    return results;
+                    return;
                 }
                 
                 if (attempt <= maxRetries)
@@ -221,7 +223,9 @@ public class DeferredRepairService : IDeferredRepairService
                         "[{FileId}] Deferred repair exhausted after {Attempts} attempts. {MissingCount} items failed permanently.",
                         fileIdentifier, attempt, finalMissing.Count);
                     
-                    throw new TranslationException(
+                    throw CreateMissingTranslationException(
+                        repairBatch,
+                        repairedTranslations,
                         $"Deferred repair failed after {attempt} attempts. " +
                         $"{finalMissing.Count} items could not be translated.");
                 }
@@ -230,9 +234,20 @@ public class DeferredRepairService : IDeferredRepairService
             {
                 throw;
             }
-            catch (TranslationException) when (attempt > maxRetries)
+            catch (TranslationException ex) when (attempt > maxRetries)
             {
-                throw;
+                if (ex is MissingTranslationException ||
+                    ex is ProviderPauseException ||
+                    TranslationFailureClassifier.IsProviderUnavailable(ex))
+                {
+                    throw;
+                }
+
+                throw CreateMissingTranslationException(
+                    repairBatch,
+                    repairedTranslations,
+                    $"Deferred repair failed after {attempt} attempts.",
+                    ex);
             }
             catch (Exception ex)
             {
@@ -247,7 +262,11 @@ public class DeferredRepairService : IDeferredRepairService
                         "[{FileId}] Deferred repair hit a non-repairable provider configuration failure on attempt {Attempt}. Failing fast.",
                         fileIdentifier,
                         attempt);
-                    throw;
+                    throw CreateMissingTranslationException(
+                        repairBatch,
+                        repairedTranslations,
+                        $"Deferred repair failed after {attempt} attempts because the translation provider configuration is invalid.",
+                        ex);
                 }
 
                 if (attempt <= maxRetries)
@@ -259,12 +278,129 @@ public class DeferredRepairService : IDeferredRepairService
                 else
                 {
                     _logger.LogError(ex, "[{FileId}] Permanent error during repair attempt {Attempt}", fileIdentifier, attempt);
-                    throw;
+                    if (TranslationFailureClassifier.IsProviderUnavailable(ex))
+                    {
+                        throw;
+                    }
+
+                    throw CreateMissingTranslationException(
+                        repairBatch,
+                        repairedTranslations,
+                        $"Deferred repair failed after {attempt} attempts.",
+                        ex);
                 }
             }
         }
-        
-        return results;
+    }
+
+    private static bool IsRepaired(IDictionary<int, string> repairedTranslations, int position) =>
+        repairedTranslations.TryGetValue(position, out var translation) &&
+        !string.IsNullOrWhiteSpace(translation);
+
+    /// <summary>
+    /// Copies the non-empty translations of the chunk's failed positions into
+    /// <paramref name="repairedTranslations"/> and returns how many were copied. Results for
+    /// context-only positions are ignored.
+    /// </summary>
+    private static int KeepRepairedLines(
+        IEnumerable<BatchSubtitleItem> chunk,
+        IReadOnlyDictionary<int, string> chunkResults,
+        IReadOnlySet<int> failedPositions,
+        IDictionary<int, string> repairedTranslations)
+    {
+        var keptCount = 0;
+        foreach (var repairRequest in chunk)
+        {
+            if (failedPositions.Contains(repairRequest.Position) &&
+                chunkResults.TryGetValue(repairRequest.Position, out var translated) &&
+                !string.IsNullOrWhiteSpace(translated))
+            {
+                repairedTranslations[repairRequest.Position] = translated;
+                keptCount++;
+            }
+        }
+
+        return keptCount;
+    }
+
+    private static MissingTranslationException CreateMissingTranslationException(
+        ContextualRepairBatch repairBatch,
+        IDictionary<int, string> repairedTranslations,
+        string message,
+        Exception? innerException = null)
+    {
+        var missingCues = repairBatch.FailedPositions
+            .Where(position => !IsRepaired(repairedTranslations, position))
+            .OrderBy(position => position)
+            .Select(position => new MissingTranslationCue(
+                position,
+                repairBatch.Items.FirstOrDefault(item => item.Position == position)?.Line ?? string.Empty,
+                AutoApprovalEligible: false))
+            .ToList();
+
+        if (missingCues.Count == 0)
+        {
+            missingCues = repairBatch.FailedPositions
+                .OrderBy(position => position)
+                .Select(position => new MissingTranslationCue(
+                    position,
+                    repairBatch.Items.FirstOrDefault(item => item.Position == position)?.Line ?? string.Empty,
+                    AutoApprovalEligible: false))
+                .ToList();
+        }
+
+        return new MissingTranslationException(
+            missingCues,
+            innerException ?? new TranslationException(message));
+    }
+
+    /// <summary>
+    /// Wraps each still-failed line with up to <see cref="ContextualRepairBatch.ContextRadius"/>
+    /// lines before and after it. The fallback service sends a chunk with the earliest item's
+    /// lines before and the latest item's lines after, so a chunk's context never repeats the
+    /// lines the chunk asks to have translated.
+    /// </summary>
+    private static List<BatchSubtitleItem> BuildRepairRequests(
+        ContextualRepairBatch repairBatch,
+        IReadOnlySet<int> failedPositions)
+    {
+        var itemsByPosition = repairBatch.Items.ToDictionary(item => item.Position);
+        var itemsInOrder = repairBatch.Items.OrderBy(item => item.Position).ToList();
+        var radius = repairBatch.ContextRadius;
+        var requests = new List<BatchSubtitleItem>(failedPositions.Count);
+
+        foreach (var position in failedPositions.OrderBy(position => position))
+        {
+            if (!itemsByPosition.TryGetValue(position, out var failedItem))
+            {
+                continue;
+            }
+
+            requests.Add(new ContextualBatchSubtitleItem(
+                failedItem,
+                ContextLinesBetween(itemsInOrder, position - radius, position - 1),
+                ContextLinesBetween(itemsInOrder, position + 1, position + radius)));
+        }
+
+        return requests;
+    }
+
+    /// <summary>
+    /// The non-blank lines at positions <paramref name="firstPosition"/> through
+    /// <paramref name="lastPosition"/>, in order; null when there are none.
+    /// </summary>
+    private static List<string>? ContextLinesBetween(
+        IReadOnlyList<BatchSubtitleItem> itemsInOrder,
+        int firstPosition,
+        int lastPosition)
+    {
+        var lines = itemsInOrder
+            .Where(item => item.Position >= firstPosition && item.Position <= lastPosition)
+            .Select(item => item.Line)
+            .Where(line => !string.IsNullOrWhiteSpace(line))
+            .ToList();
+
+        return lines.Count == 0 ? null : lines;
     }
 
     private static List<List<BatchSubtitleItem>> SplitIntoChunks(List<BatchSubtitleItem> items, int chunkSize)

@@ -29,10 +29,34 @@ internal static class SubtitleSemanticClassifier
         "playing", "reads", "screaming", "singing", "softly", "song", "whispering"
     };
 
+    private static readonly HashSet<string> StandaloneSfxTerms = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "bang", "bangs", "banging", "bell", "bells", "buzz", "buzzes", "buzzing",
+        "clang", "clangs", "clanging", "clatter", "clatters", "clattering", "click", "clicks",
+        "clicking", "cough", "coughs", "coughing", "crash", "crashes", "crashing", "creak",
+        "creaks", "creaking", "cry", "cries", "door", "doors", "explosion", "explosions",
+        "footstep", "footsteps", "giggle", "giggles", "giggling", "gunshot", "gunshots",
+        "heartbeat", "heartbeats", "knock", "knocks", "knocking", "laugh", "laughs", "laughter",
+        "moan", "moans", "moaning", "roar", "roars", "roaring", "rustle", "rustles", "rustling",
+        "sigh", "sighs", "sighing", "slam", "slams", "slamming", "sneeze", "sneezes", "sneezing",
+        "sniff", "sniffs", "sniffing", "sniffles", "sob", "sobs", "sobbing", "squeak", "squeaks",
+        "squeaking", "stomp", "stomps", "stomping", "thud", "thuds", "thunder", "thunderclap",
+        "whistle", "whistles", "whistling", "wind"
+    };
+
+    private static readonly HashSet<string> SdhCueModifiers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "approaching", "away", "distant", "echo", "echoes", "echoing", "faint", "loud", "loudly",
+        "nearby", "off-screen", "offscreen", "outside", "receding", "slow", "slowly", "soft",
+        "sudden", "suddenly"
+    };
+
     private static readonly HashSet<string> LyricOrChantTerms = new(StringComparer.OrdinalIgnoreCase)
     {
         "fond", "embrace", "ha", "ha'aheo", "haaheo", "i", "ka", "lipo", "na", "nani", "noho",
-        "omoi", "kokoro", "tsuyoku", "kedo"
+        "omoi", "kokoro", "tsuyoku", "kedo",
+        // Hawaiian chant vocabulary observed in production files (e.g. Lilo & Stitch)
+        "aloha", "komo", "laila", "malihini", "ohana", "mahalo", "kaua'i", "waba", "tookie"
     };
 
     private static readonly HashSet<string> SignStyleTerms = new(StringComparer.OrdinalIgnoreCase)
@@ -49,13 +73,14 @@ internal static class SubtitleSemanticClassifier
 
     private static readonly HashSet<string> LyricStyleTerms = new(StringComparer.OrdinalIgnoreCase)
     {
-        "karaoke", "kfx", "lyric", "lyrics", "op", "ed", "rom", "song"
+        "karaoke", "kfx", "lyric", "lyrics", "op", "ed", "ending", "rom", "song"
     };
 
     public static SubtitleSemanticClassification Classify(
         SubtitleItem? subtitle,
         string providerText,
-        string? styleName = null)
+        string? styleName = null,
+        IReadOnlySet<string>? repeatedProviderTexts = null)
     {
         var text = SubtitleTextStructure.NormalizeProviderTranslationText(providerText).Trim();
         var style = styleName ?? subtitle?.SsaDialogue?.Style;
@@ -68,7 +93,7 @@ internal static class SubtitleSemanticClassifier
             return new SubtitleSemanticClassification(kind, false, true, ToReason(kind));
         }
 
-        if (SubtitleFormatterService.IsMeaningless(text) || !text.Any(char.IsLetterOrDigit))
+        if (SubtitleFormatterService.IsMeaningless(text) || IsSymbolOrNumericOnlyCue(text))
         {
             return new SubtitleSemanticClassification(
                 SubtitleSemanticKind.SymbolOnly,
@@ -122,6 +147,18 @@ internal static class SubtitleSemanticClassifier
                 ToReason(SubtitleSemanticKind.ProperNameOnly));
         }
 
+        // Repeated identical text = chant/refrain; preserve from source if provider omits.
+        // Only cues that classify as Dialogue reach this point, so cues already classified
+        // as non-Dialogue are never changed.
+        if (repeatedProviderTexts?.Contains(text) == true)
+        {
+            return new SubtitleSemanticClassification(
+                SubtitleSemanticKind.LyricOrChant,
+                true,
+                true,
+                ToReason(SubtitleSemanticKind.LyricOrChant));
+        }
+
         return new SubtitleSemanticClassification(
             SubtitleSemanticKind.Dialogue,
             true,
@@ -131,11 +168,51 @@ internal static class SubtitleSemanticClassifier
 
     public static bool CanIgnoreUnchangedEcho(string text)
     {
-        var classification = Classify(null, text);
+        return CanIgnoreUnchangedEcho(text, null);
+    }
+
+    public static bool CanIgnoreUnchangedEcho(
+        string text,
+        SubtitleItem? subtitle,
+        string? styleName = null)
+    {
+        var classification = Classify(subtitle, text, styleName);
+        return IsSourcePreservable(classification);
+    }
+
+    public static bool IsSafeSourceEcho(
+        SubtitleItem? subtitle,
+        string sourceText,
+        string? translatedText,
+        string? styleName = null)
+    {
+        if (string.IsNullOrWhiteSpace(sourceText) || string.IsNullOrWhiteSpace(translatedText))
+        {
+            return false;
+        }
+
+        var normalizedSource = NormalizeSourceEchoText(sourceText);
+        var normalizedTranslation = NormalizeSourceEchoText(translatedText);
+        return string.Equals(normalizedSource, normalizedTranslation, StringComparison.Ordinal) &&
+               CanIgnoreUnchangedEcho(normalizedSource, subtitle, styleName);
+    }
+
+    private static bool IsSourcePreservable(SubtitleSemanticClassification classification)
+    {
         return classification.Kind is SubtitleSemanticKind.SdhSoundEffect
             or SubtitleSemanticKind.LyricOrChant
             or SubtitleSemanticKind.SignOrTitle
             or SubtitleSemanticKind.ProperNameOnly;
+    }
+
+    private static string NormalizeSourceEchoText(string text)
+    {
+        var normalized = SubtitleTextStructure.NormalizeProviderTranslationText(text)
+            .Replace("\\N", " ", StringComparison.Ordinal)
+            .Replace("\\n", " ", StringComparison.Ordinal)
+            .Replace('\n', ' ')
+            .Trim();
+        return string.Join(' ', normalized.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     }
 
     public static bool IsLikelyCorruptText(string text)
@@ -309,7 +386,14 @@ internal static class SubtitleSemanticClassifier
         }
 
         var tokens = GetWordTokens(trimmed).ToList();
-        return tokens.Any(token => SdhTerms.Contains(token));
+        if (tokens.Any(token => SdhTerms.Contains(token)))
+        {
+            return true;
+        }
+
+        return tokens.Count > 0 &&
+               tokens.Any(token => StandaloneSfxTerms.Contains(token)) &&
+               tokens.All(token => StandaloneSfxTerms.Contains(token) || SdhCueModifiers.Contains(token));
     }
 
     private static bool IsSignOrTitle(string text, string? style)
@@ -360,22 +444,40 @@ internal static class SubtitleSemanticClassifier
     private static bool IsLikelyProperNameOnlyCue(string text)
     {
         var candidate = StripSpeakerPrefix(text);
-        var tokens = GetOriginalWordTokens(candidate).ToList();
-        if (tokens.Count == 0 || tokens.Count > 12)
+        var tokenInfos = GetOriginalWordTokenInfos(candidate).ToList();
+        if (tokenInfos.Count == 0 || tokenInfos.Count > 12)
         {
             return false;
         }
 
-        var distinctTokens = tokens
-            .Select(token => token.ToLowerInvariant())
+        var distinctTokens = tokenInfos
+            .Select(info => info.Token.ToLowerInvariant())
             .Distinct(StringComparer.Ordinal)
             .Count();
-        if (tokens.Count > 8 && distinctTokens > 3)
+        if (tokenInfos.Count > 8 && distinctTokens > 3)
         {
             return false;
         }
 
-        return tokens.All(token => IsNameLikeToken(token, allowLongUppercase: false));
+        if (!tokenInfos.Any(info =>
+                info.Token.Length >= 2 &&
+                IsNameLikeToken(info.Token, allowLongUppercase: false)))
+        {
+            return false;
+        }
+
+        return tokenInfos.All(info =>
+            IsNameLikeToken(info.Token, allowLongUppercase: false) ||
+            IsAbbreviationInitialToken(info));
+    }
+
+    private static bool IsAbbreviationInitialToken((string Token, bool HasTrailingPeriod) info)
+    {
+        var trimmed = info.Token.Trim('\'', '-');
+        return trimmed.Length == 1 &&
+               char.IsLetter(trimmed[0]) &&
+               char.IsUpper(trimmed[0]) &&
+               info.HasTrailingPeriod;
     }
 
     private static string StripSpeakerPrefix(string text)
@@ -443,6 +545,11 @@ internal static class SubtitleSemanticClassifier
 
     private static IEnumerable<string> GetOriginalWordTokens(string text)
     {
+        return GetOriginalWordTokenInfos(text).Select(info => info.Token);
+    }
+
+    private static IEnumerable<(string Token, bool HasTrailingPeriod)> GetOriginalWordTokenInfos(string text)
+    {
         var start = -1;
         for (var index = 0; index < text.Length; index++)
         {
@@ -461,7 +568,7 @@ internal static class SubtitleSemanticClassifier
                 var token = text[start..index].Trim('\'', '-');
                 if (token.Length > 0)
                 {
-                    yield return token;
+                    yield return (token, text[index] == '.');
                 }
 
                 start = -1;
@@ -473,7 +580,7 @@ internal static class SubtitleSemanticClassifier
             var token = text[start..].Trim('\'', '-');
             if (token.Length > 0)
             {
-                yield return token;
+                yield return (token, false);
             }
         }
     }
@@ -534,6 +641,14 @@ internal static class SubtitleSemanticClassifier
 
     private static bool IsSuspiciousToken(string token)
     {
+        // Only Latin script uses the vowel letters counted below. Applying the
+        // missing-vowel heuristic to CJK, kana, Hangul, Cyrillic, Arabic or Thai
+        // would mark every long token from those scripts as suspicious.
+        if (!token.Any(c => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z'))
+        {
+            return false;
+        }
+
         var letters = token.Count(char.IsLetter);
         if (letters < 10)
         {
@@ -543,5 +658,23 @@ internal static class SubtitleSemanticClassifier
         var vowelCount = token.Count(c => c is 'a' or 'e' or 'i' or 'o' or 'u');
         var vowelRatio = letters == 0 ? 0 : (double)vowelCount / letters;
         return vowelRatio < 0.25 || letters >= 18;
+    }
+
+    private static bool IsSymbolOrNumericOnlyCue(string text)
+    {
+        if (!text.Any(char.IsLetterOrDigit))
+        {
+            return true;
+        }
+
+        if (text.Any(char.IsLetter))
+        {
+            return false;
+        }
+
+        return text.All(c =>
+            char.IsDigit(c) ||
+            char.IsWhiteSpace(c) ||
+            c is ',' or '.' or ':' or ';' or '/' or '-' or '–' or '—' or '+' or '(' or ')' or '[' or ']' or '!' or '?' or '\u200E' or '\u200F');
     }
 }
