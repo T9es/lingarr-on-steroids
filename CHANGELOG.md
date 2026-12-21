@@ -9,6 +9,15 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
 ## [Unreleased]
 
+### Upgrading
+
+- **From v2.x:** the container runs as user `1654` since v3.0.0, not as root. If Lingarr stops with a
+  read-only database or cannot write subtitles, give that user the config folder
+  (`chown -R 1654:1654 /path/to/config`) or set `user:` in your compose file to the owner of your files.
+- **SQLite:** new installs did not finish on v1.1.1 to v3.0.0. If the new version still reports a failed
+  migration, there is no library in that database yet: delete `lingarr.db` and start again.
+- **CrofAI** is gone; pick another provider first if you use it (see Removed).
+
 ### Changed
 
 - **Translation progress** follows the provider's answer as it streams in during batch translation,
@@ -197,6 +206,8 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 - **New installs start again.** An empty PostgreSQL database failed on a duplicate
   `embedded_subtitles` table, and an empty SQLite database failed partway through its migrations.
   Existing databases are not changed. CI now boots the image against both before publishing.
+- **A crashed SQLite start no longer blocks every later one.** It left a lock that the next start waited
+  for without end.
 - **Scheduled jobs are set up on first start.** Library sync, cleanup, statistics, retry and the
   other default jobs were never enabled. Jobs you switched off stay off; jobs that were never
   switched on or off are enabled on the next start.

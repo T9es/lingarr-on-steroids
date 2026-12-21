@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Lingarr.Core.Configuration;
 using Lingarr.Core.Data;
+using Lingarr.Server.Extensions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -85,6 +86,12 @@ public sealed class EmptyDatabaseMigrationTests : IAsyncLifetime
 
             await AssertEveryMappedColumnExists(context);
             Assert.False(context.Database.HasPendingModelChanges());
+
+            // A crash during a migration leaves this lock, which every later start would wait for.
+            await context.Database.ExecuteSqlRawAsync(
+                "INSERT OR REPLACE INTO \"__EFMigrationsLock\" (\"Id\", \"Timestamp\") VALUES (1, '2026-01-01')");
+            await ApplicationBuilderExtensions.ReleaseAbandonedMigrationLockAsync(context);
+            await context.Database.MigrateAsync().WaitAsync(TimeSpan.FromSeconds(30));
         }
         finally
         {

@@ -82,6 +82,7 @@ public static class ApplicationBuilderExtensions
         {
             var context = services.GetRequiredService<LingarrDbContext>();
             Console.WriteLine("Applying migrations...");
+            await ReleaseAbandonedMigrationLockAsync(context);
             await context.Database.MigrateAsync();
             Console.WriteLine("Migrations applied successfully.");
         }
@@ -89,6 +90,27 @@ public static class ApplicationBuilderExtensions
         {
             Console.Error.WriteLine($"An error occurred while applying migrations. {ex}", ex);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Clears the migration lock that a crash during an earlier start left in a SQLite database.
+    /// Entity Framework waits for that lock without a limit, so the app would never start again. Only
+    /// one instance can use the database file, so at this point nobody else holds it.
+    /// </summary>
+    internal static async Task ReleaseAbandonedMigrationLockAsync(LingarrDbContext context)
+    {
+        if (!context.Database.IsSqlite() || !await context.Database.CanConnectAsync())
+        {
+            return;
+        }
+
+        var lockTables = await context.Database
+            .SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM sqlite_master WHERE type = 'table' AND name = '__EFMigrationsLock'")
+            .SingleAsync();
+        if (lockTables > 0)
+        {
+            await context.Database.ExecuteSqlRawAsync("DELETE FROM \"__EFMigrationsLock\"");
         }
     }
 
