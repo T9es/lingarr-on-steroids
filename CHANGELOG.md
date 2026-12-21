@@ -9,6 +9,10 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-21
+
+New installs work again, translations start from better subtitles, and most pages are redesigned.
+
 ### Upgrading
 
 - **From v2.x:** the container runs as user `1654` since v3.0.0, not as root. If Lingarr stops with a
@@ -475,7 +479,8 @@ support, network retries, and database indexes.
 Translation queue performance fixes plus embedded-subtitle extraction,
 manual subtitle selection, and the integrity-check system.
 
-[Unreleased]: https://github.com/T9es/lingarr-on-steroids/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/T9es/lingarr-on-steroids/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/T9es/lingarr-on-steroids/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/T9es/lingarr-on-steroids/compare/v2.5.0...v3.0.0
 [2.5.0]: https://github.com/T9es/lingarr-on-steroids/compare/v2.3.0...v2.5.0
 [2.3.0]: https://github.com/T9es/lingarr-on-steroids/releases/tag/v2.3.0
