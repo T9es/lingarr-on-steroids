@@ -157,7 +157,7 @@ New installs work again, translations start from better subtitles, and most page
   ends after a few minutes. Lingarr compares the result with the length of the track, tries once more,
   and then reports the failure. If no ordinary track can be read, it tries the forced one.
 - **Retrying a failed translation** uses the source available now when the original one is gone or
-  unusable. A track you picked yourself is never replaced.
+  unusable.
 - **Words that mix Latin and Cyrillic letters** in a translation are translated once more.
 - **Gemini overloads in the middle of an answer** no longer make a translation fail. Lingarr keeps the
   lines that arrived, waits, and asks only for the rest. If a provider stays unavailable while Lingarr

@@ -21,6 +21,16 @@
 
 ---
 
+## Wat is er nieuw in v3.1.0
+
+- **Nieuwe installaties werken weer**, met PostgreSQL en SQLite.
+- **Vernieuwde app** met posters, filters en zijpanelen, ook bruikbaar op een telefoon.
+- **Betere bronondertitels:** Lingarr kiest het beste spoor en vermijdt afgekapte bestanden.
+- **Live voortgang** en **dagelijkse tokenlimieten**, ook bij vertalen in batches.
+- **Je eigen ondertitelbestanden worden nooit overschreven.**
+
+Alle wijzigingen staan in de [release notes](https://github.com/T9es/lingarr-on-steroids/releases/tag/v3.1.0) (Engels).
+
 ## Wat is er nieuw in v3.0.0
 
 De v3-release is een flinke verandering ten opzichte van v2.5.0. Als je maar een sectie leest, lees dan deze.

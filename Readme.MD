@@ -69,7 +69,18 @@ flowchart LR
 | Operations | API usage metrics, live SignalR updates, configurable Tasks, structured logs, and 11 built-in themes. |
 | Deployment | PostgreSQL-first Docker deployment with SQLite support for smaller installations, plus AMD64 and ARM64 images. |
 
-## What is new in v3.0.0?
+## What is new in v3.1.0?
+
+- **New installs work again** on both PostgreSQL and SQLite.
+- **Redesigned app:** posters, filters and side panels for Movies and TV Shows, new Translations, Upload, Help and Setup pages, and a layout that works on a phone.
+- **Better source subtitles:** Lingarr picks the best track, recognises tracks without a language label, and avoids files that are cut off.
+- **Live progress** and **daily token limits** for batch translation.
+- **Your own subtitle files are never overwritten.**
+
+See the [release notes](https://github.com/T9es/lingarr-on-steroids/releases/tag/v3.1.0) for everything that changed and what to check before upgrading.
+
+<details>
+<summary>What v3.0.0 added</summary>
 
 Version 3 is a substantial change over v2.5.0. Highlights include:
 
@@ -86,6 +97,8 @@ Version 3 is a substantial change over v2.5.0. Highlights include:
 - Dedicated Upload page for standalone subtitle and video files, dashboard infinite scroll, a redesigned API usage panel, and a "Try it on a subtitle" test drawer on Services.
 
 See the [CHANGELOG](CHANGELOG.md#migration-notes-for-3x-v300) for the complete release and migration notes.
+
+</details>
 
 ## Supported services
 
@@ -252,6 +265,8 @@ See [Settings.MD](Settings.MD) for the complete environment reference.
 > **From v1.x to v2.0.0:** This is a breaking upgrade. MySQL/MariaDB is no longer supported, settings are not migrated automatically, and a clean start is required.
 
 > **From v2.x to v3.0.0:** Read the [migration notes](CHANGELOG.md#migration-notes-for-3x-v300). The Schedule page became Tasks, the onboarding wizard and job scheduling changed, and the quality-gate workflow was expanded.
+
+> **From v3.0.0 to v3.1.0:** Pull the new image; your settings and translations are kept. CrofAI is no longer available, so choose another provider first if you use it. See the [release notes](https://github.com/T9es/lingarr-on-steroids/releases/tag/v3.1.0).
 
 ## Project links
 

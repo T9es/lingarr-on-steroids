@@ -21,6 +21,16 @@
 
 ---
 
+## Quoi de neuf dans v3.1.0
+
+- **Les nouvelles installations fonctionnent à nouveau**, avec PostgreSQL et SQLite.
+- **Interface repensée** avec affiches, filtres et panneaux latéraux, utilisable aussi sur téléphone.
+- **De meilleurs sous-titres source :** Lingarr choisit la meilleure piste et évite les fichiers tronqués.
+- **Progression en direct** et **limites quotidiennes de tokens**, y compris pour la traduction par lots.
+- **Vos propres fichiers de sous-titres ne sont jamais écrasés.**
+
+Tous les changements figurent dans les [notes de version](https://github.com/T9es/lingarr-on-steroids/releases/tag/v3.1.0) (en anglais).
+
 ## Quoi de neuf dans v3.0.0
 
 La v3 est un changement majeur par rapport a v2.5.0. Si vous ne lisez qu'une seule section, lisez celle-ci.

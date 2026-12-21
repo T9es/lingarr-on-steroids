@@ -21,6 +21,16 @@
 
 ---
 
+## Co nowego w v3.1.0
+
+- **Nowe instalacje znów działają**, zarówno z PostgreSQL, jak i SQLite.
+- **Odświeżony interfejs** z plakatami, filtrami i panelami bocznymi, wygodny także na telefonie.
+- **Lepsze napisy źródłowe:** Lingarr wybiera najlepszą ścieżkę i omija ucięte pliki.
+- **Postęp na żywo** i **dzienne limity tokenów** także przy tłumaczeniu partiami.
+- **Twoje własne pliki napisów nigdy nie są nadpisywane.**
+
+Wszystkie zmiany opisują [informacje o wydaniu](https://github.com/T9es/lingarr-on-steroids/releases/tag/v3.1.0) (po angielsku).
+
 ## Co nowego w v3.0.0
 
 Wersja v3 to poważna zmiana w stosunku do v2.5.0. Jeśli przeczytasz tylko jedną sekcję, to przeczytaj tę.

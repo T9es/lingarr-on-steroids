@@ -20,6 +20,16 @@
 
 ---
 
+## Was ist neu in v3.1.0
+
+- **Neuinstallationen funktionieren wieder**, mit PostgreSQL und SQLite.
+- **Neu gestaltete Oberfläche** mit Postern, Filtern und Seitenleisten, auch auf dem Handy nutzbar.
+- **Bessere Quelluntertitel:** Lingarr wählt die beste Spur und meidet abgeschnittene Dateien.
+- **Live-Fortschritt** und **tägliche Token-Limits** auch bei der Stapelübersetzung.
+- **Eigene Untertiteldateien werden nie überschrieben.**
+
+Alle Änderungen stehen in den [Versionshinweisen](https://github.com/T9es/lingarr-on-steroids/releases/tag/v3.1.0) (Englisch).
+
 ## Was ist neu in v3.0.0
 
 Die v3-Version bringt umfangreiche Änderungen gegenüber v2.5.0. Wenn du nur einen Abschnitt liest, dann diesen.
