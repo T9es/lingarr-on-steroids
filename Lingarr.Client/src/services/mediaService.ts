@@ -95,7 +95,7 @@ const service = (http: AxiosStatic, resource = '/api/media'): IMediaService => (
             http.post(`${resource}/threshold`, {
                 mediaType: mediaType,
                 id: id,
-                hours: hours
+                hours: hours === '' ? null : hours
             })
                 .then((response: AxiosResponse<T>) => {
                     resolve(response.data)

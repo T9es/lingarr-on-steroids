@@ -640,7 +640,7 @@ public class MediaService : IMediaService
     public async Task<bool> Threshold(
         MediaType mediaType,
         int id,
-        int hours)
+        int? hours)
     {
         try
         {

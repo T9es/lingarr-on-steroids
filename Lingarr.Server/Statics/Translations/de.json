@@ -306,6 +306,7 @@
     "workloadUpload": "Hochgeladen"
   },
   "schedule": {
+    "needsAutomation": "Läuft nur, wenn die automatische Übersetzung eingeschaltet ist.",
     "jobName": "Aufgabenname",
     "state": "Status",
     "lastExecution": "Letzte Ausführung",
@@ -663,15 +664,15 @@
       "option": {
         "embed": {
           "label": "Wohin die Übersetzung geschrieben wird",
-          "hint": "Eigene Datei neben dem Video oder in der MKV."
+          "hint": "Eigene Datei neben dem Video oder in der MKV. Andere Videotypen erhalten immer eine eigene Datei."
         },
         "skipTarget": {
           "label": "Überspringen, wenn das Video meine Sprache schon hat",
           "hint": "Eine eingebettete Spur in einer Zielsprache zählt als erledigt."
         },
         "skipCaptioned": {
-          "label": "Überspringen, wenn es eine SDH/Forced-Fassung gibt",
-          "hint": "Ein SDH- oder Forced-Untertitel in einer Zielsprache genügt."
+          "label": "Überspringen, wenn es eine SDH-Fassung gibt",
+          "hint": "Ein SDH-Untertitel in einer Zielsprache genügt. SDH-Spuren dienen dann auch nicht als Quelle."
         },
         "supplemental": {
           "label": "Auch Spuren für Schilder und Lieder übersetzen",
@@ -707,7 +708,7 @@
         },
         "stripFormatting": {
           "label": "Formatierung aus SRT-Ausgaben entfernen",
-          "hint": "Kursiv, Farben und Positionen entfallen."
+          "hint": "Kursiv, Farben und Positionen entfallen. Ist dies aus, bleibt Kursivschrift erhalten, wenn sie die ganze Zeile umfasst."
         },
         "cleanupOrphans": {
           "label": "Alte Übersetzungen nach einem Upgrade löschen",
@@ -727,7 +728,7 @@
         },
         "removeLanguageTag": {
           "label": "Sprache nicht in den Dateinamen schreiben",
-          "hint": "Am Dateinamen ist die Sprache dann nicht mehr erkennbar."
+          "hint": "Am Dateinamen ist die Sprache dann nicht mehr erkennbar. Das gilt nur, solange du eine einzige Zielsprache hast."
         },
         "qualityGate": {
           "label": "Übersetzung nicht speichern, wenn die Prüfung fehlschlägt",
@@ -735,7 +736,7 @@
         },
         "validation": {
           "label": "Quelle vor dem Übersetzen prüfen",
-          "hint": "Eine Quelle außerhalb dieser Grenzen wird nicht übersetzt."
+          "hint": "Eine Quelle außerhalb dieser Grenzen wird nicht übersetzt. Eine einzige Zeile außerhalb genügt."
         }
       },
       "limit": {
@@ -1218,6 +1219,7 @@
       "skipped": "Übersprungen"
     },
     "problem": {
+      "embedFailed": "Die Übersetzung ist fertig, konnte diesem Video aber nicht hinzugefügt werden. Lade stattdessen die Untertiteldatei herunter.",
       "noTextTracks": "Keine Text-Untertitelspur in diesem Video gefunden. Bilduntertitel (PGS, VobSub) können hier nicht übersetzt werden; lade stattdessen eine Untertiteldatei hoch.",
       "sameLanguage": "Die Datei ist bereits in der Zielsprache.",
       "chooseTrack": "Wähle die Untertitelspur, die übersetzt werden soll.",

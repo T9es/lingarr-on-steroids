@@ -306,6 +306,7 @@
     "workloadUpload": "上传"
   },
   "schedule": {
+    "needsAutomation": "仅在开启自动翻译时运行。",
     "jobName": "任务名称",
     "state": "状态",
     "lastExecution": "上次执行",
@@ -663,15 +664,15 @@
       "option": {
         "embed": {
           "label": "译文写到哪里",
-          "hint": "视频旁的独立文件，或写入 MKV。"
+          "hint": "视频旁的独立文件，或写入 MKV。其他视频类型始终使用独立文件。"
         },
         "skipTarget": {
           "label": "视频已含目标语言时跳过",
           "hint": "内嵌的目标语言音轨即视为已完成。"
         },
         "skipCaptioned": {
-          "label": "已有 SDH/强制字幕时跳过",
-          "hint": "目标语言的 SDH 或强制字幕即可。"
+          "label": "已有 SDH 字幕时跳过",
+          "hint": "目标语言的 SDH 字幕即可。此时 SDH 轨道也不会用作源字幕。"
         },
         "supplemental": {
           "label": "同时翻译标牌和歌曲字幕",
@@ -707,7 +708,7 @@
         },
         "stripFormatting": {
           "label": "移除 SRT 输出中的样式",
-          "hint": "斜体、颜色和位置信息会被丢弃。"
+          "hint": "斜体、颜色和位置信息会被丢弃。关闭时，覆盖整行的斜体会保留。"
         },
         "cleanupOrphans": {
           "label": "媒体升级后删除旧译文",
@@ -727,7 +728,7 @@
         },
         "removeLanguageTag": {
           "label": "文件名中不写语言代码",
-          "hint": "之后文件名不再表明语言。"
+          "hint": "之后文件名不再表明语言。仅在只有一种目标语言时生效。"
         },
         "qualityGate": {
           "label": "质量检查未通过的译文不保存",
@@ -735,7 +736,7 @@
         },
         "validation": {
           "label": "翻译前检查源字幕",
-          "hint": "超出这些限制的源字幕不会被翻译。"
+          "hint": "超出这些限制的源字幕不会被翻译。只要有一行超出即不翻译。"
         }
       },
       "limit": {
@@ -1218,6 +1219,7 @@
       "skipped": "已跳过"
     },
     "problem": {
+      "embedFailed": "翻译已完成，但无法添加到此视频中。请改为下载字幕文件。",
       "noTextTracks": "此视频中没有找到文本字幕轨道。图形字幕（PGS、VobSub）无法在此翻译，请改为上传字幕文件。",
       "sameLanguage": "该文件已经是目标语言。",
       "chooseTrack": "请选择要翻译的字幕轨道。",

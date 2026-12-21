@@ -306,6 +306,7 @@
     "workloadUpload": "Subida"
   },
   "schedule": {
+    "needsAutomation": "Solo se ejecuta si la traducción automática está activada.",
     "jobName": "Nombre de tarea",
     "state": "Estado",
     "lastExecution": "Última ejecución",
@@ -663,15 +664,15 @@
       "option": {
         "embed": {
           "label": "Dónde va la traducción",
-          "hint": "Un archivo junto al vídeo o dentro del MKV."
+          "hint": "Un archivo junto al vídeo o dentro del MKV. Los demás tipos de vídeo reciben siempre un archivo aparte."
         },
         "skipTarget": {
           "label": "Omitir si el vídeo ya tiene mi idioma",
           "hint": "Una pista integrada en un idioma de destino cuenta como hecha."
         },
         "skipCaptioned": {
-          "label": "Omitir si ya existe una versión SDH/forzada",
-          "hint": "Basta un subtítulo SDH o forzado en un idioma de destino."
+          "label": "Omitir si ya existe una versión SDH",
+          "hint": "Basta un subtítulo SDH en un idioma de destino. Las pistas SDH tampoco se usan entonces como origen."
         },
         "supplemental": {
           "label": "Traducir también las pistas de carteles y canciones",
@@ -707,7 +708,7 @@
         },
         "stripFormatting": {
           "label": "Quitar el formato de los SRT generados",
-          "hint": "Se pierden la cursiva, los colores y las posiciones."
+          "hint": "Se pierden la cursiva, los colores y las posiciones. Si está desactivado, se conserva la cursiva que abarca toda la línea."
         },
         "cleanupOrphans": {
           "label": "Borrar traducciones antiguas tras una actualización",
@@ -727,7 +728,7 @@
         },
         "removeLanguageTag": {
           "label": "No poner el idioma en el nombre del archivo",
-          "hint": "El nombre dejará de indicar de qué idioma es."
+          "hint": "El nombre dejará de indicar de qué idioma es. Solo se omite mientras tengas un único idioma de destino."
         },
         "qualityGate": {
           "label": "No guardar una traducción que no pase el control",
@@ -735,7 +736,7 @@
         },
         "validation": {
           "label": "Comprobar el origen antes de traducir",
-          "hint": "Un origen fuera de estos límites no se traduce."
+          "hint": "Un origen fuera de estos límites no se traduce. Basta una sola línea fuera de ellos."
         }
       },
       "limit": {
@@ -1218,6 +1219,7 @@
       "skipped": "Omitido"
     },
     "problem": {
+      "embedFailed": "La traducción está lista, pero no se pudo añadir a este vídeo. Descarga el archivo de subtítulos.",
       "noTextTracks": "No hay pistas de subtítulos de texto en este vídeo. Los subtítulos de imagen (PGS, VobSub) no se pueden traducir aquí; sube un archivo de subtítulos.",
       "sameLanguage": "El archivo ya está en el idioma de destino.",
       "chooseTrack": "Elige qué pista de subtítulos traducir.",

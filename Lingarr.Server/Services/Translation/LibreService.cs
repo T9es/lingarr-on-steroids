@@ -58,7 +58,7 @@ public class LibreService : BaseLanguageService
             _httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
             _maxRetries = int.TryParse(settings[SettingKeys.Translation.MaxRetries], out var maxRetries)
-                ? maxRetries
+                ? Math.Max(1, maxRetries)
                 : 5;
             var retryDelaySeconds = int.TryParse(settings[SettingKeys.Translation.RetryDelay], out var delaySeconds)
                 ? delaySeconds

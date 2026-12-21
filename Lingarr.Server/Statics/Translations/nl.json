@@ -306,6 +306,7 @@
     "workloadUpload": "Uploaden"
   },
   "schedule": {
+    "needsAutomation": "Draait alleen als automatisch vertalen aanstaat.",
     "jobName": "Taaknaam",
     "state": "Status",
     "lastExecution": "Laatste uitvoering",
@@ -663,15 +664,15 @@
       "option": {
         "embed": {
           "label": "Waar de vertaling terechtkomt",
-          "hint": "Een los bestand naast de video, of in de MKV."
+          "hint": "Een los bestand naast de video, of in de MKV. Andere videotypen krijgen altijd een los bestand."
         },
         "skipTarget": {
           "label": "Overslaan als de video mijn taal al heeft",
           "hint": "Een ingebouwd spoor in een doeltaal telt als klaar."
         },
         "skipCaptioned": {
-          "label": "Overslaan als er een SDH/forced-versie is",
-          "hint": "Een SDH- of forced-ondertitel in een doeltaal is genoeg."
+          "label": "Overslaan als er een SDH-versie is",
+          "hint": "Een SDH-ondertitel in een doeltaal is genoeg. SDH-sporen worden dan ook niet als bron gebruikt."
         },
         "supplemental": {
           "label": "Ook sporen met borden en liedjes vertalen",
@@ -707,7 +708,7 @@
         },
         "stripFormatting": {
           "label": "Opmaak uit SRT-uitvoer verwijderen",
-          "hint": "Cursief, kleuren en posities vervallen."
+          "hint": "Cursief, kleuren en posities vervallen. Staat dit uit, dan blijft cursief behouden als het de hele regel beslaat."
         },
         "cleanupOrphans": {
           "label": "Oude vertalingen na een upgrade verwijderen",
@@ -727,7 +728,7 @@
         },
         "removeLanguageTag": {
           "label": "Taal niet in de bestandsnaam zetten",
-          "hint": "De bestandsnaam vertelt dan niet meer welke taal het is."
+          "hint": "De bestandsnaam vertelt dan niet meer welke taal het is. Dit geldt alleen zolang je één doeltaal hebt."
         },
         "qualityGate": {
           "label": "Een vertaling die de controle niet haalt niet opslaan",
@@ -735,7 +736,7 @@
         },
         "validation": {
           "label": "De bron controleren vóór het vertalen",
-          "hint": "Een bron buiten deze grenzen wordt niet vertaald."
+          "hint": "Een bron buiten deze grenzen wordt niet vertaald. Eén regel erbuiten is al genoeg."
         }
       },
       "limit": {
@@ -1218,6 +1219,7 @@
       "skipped": "Overgeslagen"
     },
     "problem": {
+      "embedFailed": "De vertaling is klaar, maar kon niet aan deze video worden toegevoegd. Download in plaats daarvan het ondertitelbestand.",
       "noTextTracks": "Geen tekstondertitels in deze video gevonden. Beeldondertitels (PGS, VobSub) kunnen hier niet worden vertaald; upload een ondertitelbestand.",
       "sameLanguage": "Het bestand is al in de taal waarnaar je vertaalt.",
       "chooseTrack": "Kies welk ondertitelspoor je wilt vertalen.",

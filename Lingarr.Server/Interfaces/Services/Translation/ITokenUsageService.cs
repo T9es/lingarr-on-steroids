@@ -28,6 +28,13 @@ public interface ITokenUsageService
     /// <param name="service">Service name</param>
     /// <returns>Usage snapshot with used/limit/reset time</returns>
     Task<TokenUsageSnapshot> GetUsageAsync(string service);
+
+    /// <summary>
+    /// Adds up the tokens a service used since the given moment, counted the same way as its daily limit.
+    /// </summary>
+    /// <param name="service">Service name</param>
+    /// <param name="sinceUtc">Start of the period, in UTC</param>
+    Task<long> GetTokensUsedSinceAsync(string service, DateTime sinceUtc);
 }
 
 public class TokenUsageSnapshot

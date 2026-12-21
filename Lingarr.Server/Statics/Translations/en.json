@@ -306,6 +306,7 @@
     "workloadUpload": "Upload"
   },
   "schedule": {
+    "needsAutomation": "Only runs while automatic translation is on.",
     "jobName": "Job Name",
     "state": "State",
     "lastExecution": "Last Execution",
@@ -663,15 +664,15 @@
       "option": {
         "embed": {
           "label": "Where the translation goes",
-          "hint": "A separate file next to the video, or inside the MKV."
+          "hint": "A separate file next to the video, or inside the MKV. Other video types always get a separate file."
         },
         "skipTarget": {
           "label": "Skip if the video already has my language",
           "hint": "A built-in track in a target language counts as done."
         },
         "skipCaptioned": {
-          "label": "Skip if a captioned (SDH/forced) one exists",
-          "hint": "An SDH or forced subtitle in a target language is enough."
+          "label": "Skip if a captioned (SDH) one exists",
+          "hint": "An SDH subtitle in a target language is enough. SDH tracks are then not used as a source either."
         },
         "supplemental": {
           "label": "Also translate signs and songs tracks",
@@ -707,7 +708,7 @@
         },
         "stripFormatting": {
           "label": "Remove styling from SRT output",
-          "hint": "Italics, colours and positions are dropped."
+          "hint": "Italics, colours and positions are dropped. When off, italics that cover a whole line are kept."
         },
         "cleanupOrphans": {
           "label": "Delete old translations after an upgrade",
@@ -727,7 +728,7 @@
         },
         "removeLanguageTag": {
           "label": "Leave the language out of file names",
-          "hint": "The file name then no longer says which language it is."
+          "hint": "The file name then no longer says which language it is. It is only left out while you have one target language."
         },
         "qualityGate": {
           "label": "Don’t save a translation that fails the quality check",
@@ -735,7 +736,7 @@
         },
         "validation": {
           "label": "Check the source before translating",
-          "hint": "A source outside these limits is not translated."
+          "hint": "A source outside these limits is not translated. One line outside them is enough."
         }
       },
       "limit": {
@@ -1218,6 +1219,7 @@
       "skipped": "Skipped"
     },
     "problem": {
+      "embedFailed": "The translation is ready, but it could not be added to this video. Download the subtitle file instead.",
       "noTextTracks": "No text subtitle track found in this video. Picture subtitles (PGS, VobSub) cannot be translated here; upload a subtitle file instead.",
       "sameLanguage": "The file is already in the language you are translating into.",
       "chooseTrack": "Choose which subtitle track to translate.",

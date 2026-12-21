@@ -306,6 +306,7 @@
     "workloadUpload": "Przesłane"
   },
   "schedule": {
+    "needsAutomation": "Działa tylko przy włączonym automatycznym tłumaczeniu.",
     "jobName": "Nazwa zadania",
     "state": "Stan",
     "lastExecution": "Ostatnie wykonanie",
@@ -663,15 +664,15 @@
       "option": {
         "embed": {
           "label": "Gdzie trafia tłumaczenie",
-          "hint": "Osobny plik obok filmu albo wewnątrz MKV."
+          "hint": "Osobny plik obok filmu albo wewnątrz MKV. Inne typy wideo zawsze dostają osobny plik."
         },
         "skipTarget": {
           "label": "Pomiń, jeśli film ma już mój język",
           "hint": "Wbudowana ścieżka w języku docelowym oznacza, że gotowe."
         },
         "skipCaptioned": {
-          "label": "Pomiń, jeśli istnieje wersja SDH/wymuszona",
-          "hint": "Wystarczą napisy SDH lub wymuszone w języku docelowym."
+          "label": "Pomiń, jeśli istnieje wersja SDH",
+          "hint": "Wystarczą napisy SDH w języku docelowym. Ścieżki SDH nie służą wtedy także jako źródło."
         },
         "supplemental": {
           "label": "Tłumacz też ścieżki z napisami na ekranie i piosenkami",
@@ -707,7 +708,7 @@
         },
         "stripFormatting": {
           "label": "Usuwaj formatowanie z wynikowych SRT",
-          "hint": "Kursywa, kolory i pozycje są pomijane."
+          "hint": "Kursywa, kolory i pozycje są pomijane. Gdy opcja jest wyłączona, kursywa obejmująca całą linię zostaje."
         },
         "cleanupOrphans": {
           "label": "Usuwaj stare tłumaczenia po wymianie pliku",
@@ -727,7 +728,7 @@
         },
         "removeLanguageTag": {
           "label": "Nie wpisuj języka w nazwie pliku",
-          "hint": "Nazwa pliku nie będzie wtedy wskazywać języka."
+          "hint": "Nazwa pliku nie będzie wtedy wskazywać języka. Działa tylko, gdy masz jeden język docelowy."
         },
         "qualityGate": {
           "label": "Nie zapisuj tłumaczenia, które nie przejdzie kontroli",
@@ -735,7 +736,7 @@
         },
         "validation": {
           "label": "Sprawdzaj źródło przed tłumaczeniem",
-          "hint": "Źródło poza tymi granicami nie zostanie przetłumaczone."
+          "hint": "Źródło poza tymi granicami nie zostanie przetłumaczone. Wystarczy jedna linia poza nimi."
         }
       },
       "limit": {
@@ -1218,6 +1219,7 @@
       "skipped": "Pominięty"
     },
     "problem": {
+      "embedFailed": "Tłumaczenie jest gotowe, ale nie udało się dodać go do tego filmu. Pobierz zamiast tego plik z napisami.",
       "noTextTracks": "W tym filmie nie znaleziono tekstowej ścieżki napisów. Napisów graficznych (PGS, VobSub) nie można tu przetłumaczyć; prześlij plik z napisami.",
       "sameLanguage": "Plik jest już w języku docelowym.",
       "chooseTrack": "Wybierz ścieżkę napisów do przetłumaczenia.",

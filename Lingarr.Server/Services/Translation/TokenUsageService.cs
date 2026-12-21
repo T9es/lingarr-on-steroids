@@ -88,6 +88,15 @@ public class TokenUsageService : ITokenUsageService
         return usage;
     }
 
+    /// <inheritdoc />
+    public Task<long> GetTokensUsedSinceAsync(string service, DateTime sinceUtc) =>
+        SumTokensAsync(service, sinceUtc, CancellationToken.None);
+
+    private Task<long> SumTokensAsync(string service, DateTime sinceUtc, CancellationToken cancellationToken) =>
+        _dbContext.ApiUsageLogs
+            .Where(log => log.Service == service && log.Timestamp >= sinceUtc)
+            .SumAsync(log => (long)(log.CompletionTokens ?? log.TokensUsed ?? 0), cancellationToken);
+
     private async Task<TokenUsageSnapshot> GetUsageFromDb(
         string service,
         TokenUsageWindowBounds bounds,
@@ -99,9 +108,7 @@ public class TokenUsageService : ITokenUsageService
             return cached;
         }
 
-        var tokensUsed = await _dbContext.ApiUsageLogs
-            .Where(log => log.Service == service && log.Timestamp >= bounds.WindowStartUtc)
-            .SumAsync(log => log.CompletionTokens ?? log.TokensUsed ?? 0, cancellationToken);
+        var tokensUsed = await SumTokensAsync(service, bounds.WindowStartUtc, cancellationToken);
 
         var snapshot = new TokenUsageSnapshot
         {

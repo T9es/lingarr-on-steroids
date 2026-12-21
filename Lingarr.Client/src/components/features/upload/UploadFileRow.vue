@@ -187,6 +187,7 @@ const status = computed(() =>
 /** Why the file cannot be translated as it is, as a translation key. */
 const problem = computed((): string => {
     const file = props.file
+    if (file.status === STATUS.COMPLETED && file.lastError) return 'upload.problem.embedFailed'
     if (file.excludeFromTranslation || file.status === STATUS.COMPLETED || !isEditable.value) {
         return ''
     }

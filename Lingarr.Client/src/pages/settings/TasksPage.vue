@@ -99,6 +99,7 @@
             <template #actions>
                 <div class="flex items-center gap-2">
                     <TriggerJob
+                        v-if="getEnabledValue(job)"
                         :title="translate('schedule.run')"
                         @toggle:trigger="scheduleStore.startJob(job.id)" />
                 </div>
@@ -145,6 +146,9 @@
                         :model-value="getEnabledValue(job)"
                         @update:model-value="setEnabled(job, $event)" />
                 </div>
+                <p v-if="isWaitingForAutomation(job)" class="text-warning mt-1 text-xs">
+                    {{ translate('schedule.needsAutomation') }}
+                </p>
                 <ScheduleSelector
                     :key="job.id + '_cron_' + getScheduleValue(job)"
                     :model-value="getScheduleValue(job)"
@@ -232,10 +236,10 @@ const maxTranslationsPerRun = computed(
     (): string => settingsCache.value[SETTINGS.MAX_TRANSLATIONS_PER_RUN] || '10'
 )
 const movieAgeThreshold = computed(
-    (): string => settingsCache.value[SETTINGS.MOVIE_AGE_THRESHOLD] || '172800'
+    (): string => settingsCache.value[SETTINGS.MOVIE_AGE_THRESHOLD] ?? '0'
 )
 const showAgeThreshold = computed(
-    (): string => settingsCache.value[SETTINGS.SHOW_AGE_THRESHOLD] || '172800'
+    (): string => settingsCache.value[SETTINGS.SHOW_AGE_THRESHOLD] ?? '0'
 )
 
 function getJobDisplayName(job: IRecurringJob): string {
@@ -262,6 +266,19 @@ function getEnabledValue(job: IRecurringJob): boolean {
         return settingsCache.value[key] === 'true'
     }
     return job.isEnabled ?? true
+}
+
+/** These jobs stop at once while automatic translation is off. */
+const automationJobs = ['RetryFailedRequestsJob', 'SubtitleLanguageContradictionJob']
+
+function isWaitingForAutomation(job: IRecurringJob): boolean {
+    const automation = jobs.value.find((other) => other.id === 'AutomatedTranslationJob')
+    return (
+        automationJobs.includes(job.id) &&
+        getEnabledValue(job) &&
+        automation !== undefined &&
+        !getEnabledValue(automation)
+    )
 }
 
 function getScheduleValue(job: IRecurringJob): string {

@@ -143,7 +143,7 @@ public interface IMediaService
     /// <param name="mediaType">The type of media (Movie, Show, Season, or Episode).</param>
     /// <param name="id">The unique identifier of the media item.</param>
     /// <param name="hours">The amount of hours that needs to be set</param>
-    Task<bool> Threshold(MediaType mediaType, int id, int hours);
+    Task<bool> Threshold(MediaType mediaType, int id, int? hours);
     
     /// <summary>
     /// Toggles the priority status of a media item.
