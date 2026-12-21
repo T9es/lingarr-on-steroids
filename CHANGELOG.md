@@ -145,6 +145,8 @@ Dates are written in ISO 8601 (`YYYY-MM-DD`).
 - **Tracks without a language** are identified from lines across the whole runtime instead of the
   first 30 seconds. Most are recognised without asking the translation provider, and the result is
   kept when the library syncs.
+- **Asking the AI for a track's language** sends readable sentences instead of drawing code and karaoke
+  syllables, which cost thousands of tokens and could leave an English track unidentified.
 - **Drawing commands in SRT files.** Translations written as SRT from styled ASS subtitles could
   contain lines such as `m 0 0 l 100 0`. They are left out.
 - **Text recognition that stopped partway** was accepted as complete, which left a translation that

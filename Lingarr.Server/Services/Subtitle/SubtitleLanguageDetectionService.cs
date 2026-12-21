@@ -27,6 +27,8 @@ public class SubtitleLanguageDetectionService : ISubtitleLanguageDetectionServic
     private const int SufficientLines = 40;
 
     private const int ProviderSampleLines = 12;
+    private const int ProviderSampleLineLength = 200;
+    private const int MinimumWordsPerSampleLine = 3;
     private const double DetectedConfidence = 0.95;
     private const string UndeterminedMethod = "undetermined";
 
@@ -215,8 +217,7 @@ public class SubtitleLanguageDetectionService : ISubtitleLanguageDetectionServic
 
             var builder = new StringBuilder();
             builder.AppendLine($"Stream {subtitle.StreamIndex}:");
-            foreach (var line in lines.Where((_, index) => index % Math.Max(1, lines.Count / ProviderSampleLines) == 0)
-                         .Take(ProviderSampleLines))
+            foreach (var line in SelectProviderSample(lines))
             {
                 builder.AppendLine($"  {line}");
             }
@@ -227,6 +228,29 @@ public class SubtitleLanguageDetectionService : ISubtitleLanguageDetectionServic
         await _dbContext.SaveTrackMeasurementsAsync(_logger);
         await InvalidateStoredMediaStatesAsync(identified, ct);
         return (samples, identified.Count);
+    }
+
+    /// <summary>
+    /// Picks the lines the provider judges the language by: spread over the track, without drawing
+    /// commands and repeats, and sentences rather than names or single karaoke syllables when there are any.
+    /// </summary>
+    internal static List<string> SelectProviderSample(IEnumerable<string> lines)
+    {
+        var readableLines = lines
+            .Where(line => line.Any(char.IsLetter) && !SubtitleFormatterService.IsAssDrawingCommand(line))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var sentences = readableLines
+            .Where(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length >= MinimumWordsPerSampleLine)
+            .ToList();
+        var candidates = sentences.Count > 0 ? sentences : readableLines;
+        var step = Math.Max(1, candidates.Count / ProviderSampleLines);
+
+        return candidates
+            .Where((_, index) => index % step == 0)
+            .Take(ProviderSampleLines)
+            .Select(line => line.Length <= ProviderSampleLineLength ? line : line[..ProviderSampleLineLength])
+            .ToList();
     }
 
     /// <summary>
