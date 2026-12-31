@@ -12,11 +12,11 @@ RUN npm ci
 RUN npm run build
 
 # Step 2: Prepare the base image for the server
-FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS base
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-noble AS base
 WORKDIR /app
 
 # Step 3: Build the server
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:9.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0.405-noble AS build
 ARG BUILD_CONFIGURATION=Debug
 ARG TARGETARCH=amd64
 # Optional override pushed by .github/workflows/docker-build.yml when a
@@ -46,7 +46,7 @@ RUN dotnet publish "./Lingarr.Server.csproj" -c $BUILD_CONFIGURATION -o /app/pub
         ${VERSION:+"/p:Version=$VERSION"}
 
 # Step 4b: Build PGS-to-SRT OCR helper
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:9.0 AS pgstosrt
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0.405-noble AS pgstosrt
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
