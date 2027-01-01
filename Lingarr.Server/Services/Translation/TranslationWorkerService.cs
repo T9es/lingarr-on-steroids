@@ -20,6 +20,7 @@ public class TranslationWorkerService : BackgroundService, ITranslationWorkerSer
     private const int MaxWorkersLimit = 20;
     private const int MinPollIntervalMs = 500;
     private const int IdlePollIntervalMs = 5000;
+    private static readonly TimeSpan PausePollInterval = TimeSpan.FromSeconds(2);
 
     private sealed class ActiveWorker
     {
@@ -49,6 +50,7 @@ public class TranslationWorkerService : BackgroundService, ITranslationWorkerSer
     private int _reservedUploadWorkerSlots;
     private volatile bool _isInitialized;
     private TranslationWorkloadKind? _lastClaimedWorkloadKind;
+    private int _providerSettingsVersion;
 
     public TranslationWorkerService(
         IServiceProvider serviceProvider,
@@ -125,6 +127,14 @@ public class TranslationWorkerService : BackgroundService, ITranslationWorkerSer
             // Already signaled, safe to ignore
         }
     }
+
+    /// <inheritdoc />
+    public void NotifyProviderSettingsChanged()
+    {
+        Interlocked.Increment(ref _providerSettingsVersion);
+    }
+
+    internal int ProviderSettingsVersion => Volatile.Read(ref _providerSettingsVersion);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -555,6 +565,10 @@ public class TranslationWorkerService : BackgroundService, ITranslationWorkerSer
                 using var scope = _serviceProvider.CreateScope();
                 var translationJob = scope.ServiceProvider.GetRequiredService<TranslationJob>();
 
+                // Read before the job runs: a job that hits the old key's limit after the key was
+                // replaced must retry with the new key instead of waiting for the old key's reset.
+                var settingsVersionAtStart = ProviderSettingsVersion;
+
                 await translationJob.ExecuteAsync(requestId, ownershipToken, stoppingToken);
 
                 // Check if the request was paused (e.g. Gemini 429 rate limit)
@@ -568,15 +582,16 @@ public class TranslationWorkerService : BackgroundService, ITranslationWorkerSer
                 if (request?.Status != TranslationStatus.Paused || request.NextRetryAt == null)
                     break;
 
-                // Hold the slot: wait until the resume time
-                var delay = request.NextRetryAt.Value - DateTime.UtcNow;
-                if (delay > TimeSpan.Zero)
-                {
-                    _logger.LogInformation(
-                        "Worker holding slot for paused request {RequestId}, waiting {Delay:g} before retry",
-                        requestId, delay);
-                    await Task.Delay(delay, stoppingToken);
-                }
+                // Hold the slot so the rest of the queue does not run into the same limit
+                _logger.LogInformation(
+                    "Worker holding slot for paused request {RequestId} until {NextRetryAt:u} or a provider settings change",
+                    requestId, request.NextRetryAt.Value);
+                await WaitWhilePausedAsync(
+                    dbContext,
+                    requestId,
+                    ownershipToken,
+                    settingsVersionAtStart,
+                    stoppingToken);
 
                 // Resume: set back to InProgress directly
                 // (UpdateTranslationRequest blocks Paused to InProgress)
@@ -623,6 +638,38 @@ public class TranslationWorkerService : BackgroundService, ITranslationWorkerSer
         finally
         {
             TryRemoveWorkerTask(requestId, activeWorker);
+        }
+    }
+
+    /// <summary>
+    /// Waits until a paused request may run again: its retry time arrives, the provider settings
+    /// change, or it is no longer paused under this owner (resumed, cancelled or removed elsewhere).
+    /// </summary>
+    internal async Task WaitWhilePausedAsync(
+        LingarrDbContext dbContext,
+        int requestId,
+        string ownershipToken,
+        int settingsVersionAtStart,
+        CancellationToken stoppingToken)
+    {
+        while (ProviderSettingsVersion == settingsVersionAtStart)
+        {
+            var nextRetryAt = await dbContext.TranslationRequests
+                .Where(r => r.Id == requestId &&
+                            r.JobId == ownershipToken &&
+                            r.Status == TranslationStatus.Paused)
+                .Select(r => r.NextRetryAt)
+                .FirstOrDefaultAsync(stoppingToken);
+
+            var remaining = nextRetryAt - DateTime.UtcNow;
+            if (remaining is null || remaining <= TimeSpan.Zero)
+            {
+                return;
+            }
+
+            await Task.Delay(
+                remaining.Value < PausePollInterval ? remaining.Value : PausePollInterval,
+                stoppingToken);
         }
     }
 

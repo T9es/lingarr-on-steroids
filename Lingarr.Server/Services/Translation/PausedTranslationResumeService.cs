@@ -44,10 +44,14 @@ public class PausedTranslationResumeService : IPausedTranslationResumeService
             .Select(request => request.Id)
             .ToListAsync(cancellationToken);
 
-        return await ResumeRequestsAsync(
+        var resumed = await ResumeRequestsAsync(
             requestIds,
             "Paused translation request resumed because provider settings changed.",
             cancellationToken);
+
+        // Also when nothing is paused yet: a running job may still hit the limit of the old settings.
+        _workerService.NotifyProviderSettingsChanged();
+        return resumed;
     }
 
     private async Task<int> ResumeRequestsAsync(

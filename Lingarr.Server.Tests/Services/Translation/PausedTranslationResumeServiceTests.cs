@@ -56,6 +56,41 @@ public class PausedTranslationResumeServiceTests
         Assert.Equal(TranslationStatus.Paused, requests[1].Status);
         Assert.Equal(TranslationStatus.Failed, requests[2].Status);
         workerService.Verify(service => service.Signal(), Times.Once);
+        workerService.Verify(service => service.NotifyProviderSettingsChanged(), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public async Task ResumePausedRequestsForProviderChangeAsync_ResumesAllAndNotifiesWorkers(int pausedCount)
+    {
+        using var connection = new SqliteConnection("Filename=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<LingarrDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var dbContext = new LingarrDbContext(options);
+        await dbContext.Database.EnsureCreatedAsync();
+        for (var i = 0; i < pausedCount; i++)
+        {
+            dbContext.TranslationRequests.Add(
+                CreateRequest(TranslationStatus.Paused, DateTime.UtcNow.AddHours(23)));
+        }
+        await dbContext.SaveChangesAsync();
+
+        var workerService = new Mock<ITranslationWorkerService>();
+        var service = new PausedTranslationResumeService(
+            dbContext,
+            workerService.Object,
+            NullLogger<PausedTranslationResumeService>.Instance);
+
+        var resumed = await service.ResumePausedRequestsForProviderChangeAsync(CancellationToken.None);
+
+        Assert.Equal(pausedCount, resumed);
+        Assert.False(await dbContext.TranslationRequests
+            .AnyAsync(request => request.Status == TranslationStatus.Paused));
+        workerService.Verify(service => service.NotifyProviderSettingsChanged(), Times.Once);
     }
 
     private static TranslationRequest CreateRequest(TranslationStatus status, DateTime? nextRetryAt)

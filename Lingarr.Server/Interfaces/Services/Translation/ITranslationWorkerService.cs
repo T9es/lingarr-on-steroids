@@ -37,4 +37,10 @@ public interface ITranslationWorkerService
     /// Optimization to avoid waiting for the next poll interval.
     /// </summary>
     void Signal();
+
+    /// <summary>
+    /// Tells workers that the provider, its API key, model or limits changed, so requests waiting
+    /// for a provider limit to reset are retried with the new settings right away.
+    /// </summary>
+    void NotifyProviderSettingsChanged();
 }
