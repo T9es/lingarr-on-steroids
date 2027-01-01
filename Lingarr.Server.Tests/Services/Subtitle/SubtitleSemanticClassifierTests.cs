@@ -211,6 +211,39 @@ public class SubtitleSemanticClassifierTests
     }
 
     [Theory]
+    [InlineData(0, true)]
+    [InlineData(1000, false)]
+    public void Analyze_CountsTouchingAnimationFramesOnceButSeparateGarbageEveryTime(
+        int gapBetweenFrames,
+        bool expectedUsable)
+    {
+        const string stutter = "K-kh-kh! K-kh-k-kh-kh! K-kh... Ti— Ah— K-k-kh— HAA! Ukhhh... HUUU!";
+        var subtitles = new List<SubtitleItem>();
+        for (var index = 0; index < 100; index++)
+        {
+            subtitles.Add(CreateTimedCue($"This is spoken line number {index}.", index * 2000, 1500));
+        }
+
+        for (var frame = 0; frame < 40; frame++)
+        {
+            subtitles.Add(CreateTimedCue(stutter, 300_000 + frame * (200 + gapBetweenFrames), 200));
+        }
+
+        var analysis = SubtitleSourceHealthAnalyzer.Analyze(subtitles);
+
+        Assert.Equal(expectedUsable, analysis.IsUsable);
+        Assert.Equal(expectedUsable ? 1 : 40, analysis.CorruptEntries);
+    }
+
+    private static SubtitleItem CreateTimedCue(string text, int startTime, int duration) => new()
+    {
+        StartTime = startTime,
+        EndTime = startTime + duration,
+        Lines = [text],
+        PlaintextLines = [text]
+    };
+
+    [Theory]
     [InlineData("182, 181, 180, 179, 178, 177")]
     [InlineData("10, 9, 8, 7, 6")]
     [InlineData("2024")]

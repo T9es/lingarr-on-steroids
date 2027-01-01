@@ -28,8 +28,8 @@ internal static class SubtitleSourceHealthAnalyzer
     public static SubtitleSourceHealthAnalysis Analyze(IReadOnlyList<SubtitleItem> subtitles)
     {
         var meaningfulEntries = subtitles
-            .Select(GetTextForHealthAnalysis)
-            .Where(text => !string.IsNullOrWhiteSpace(text))
+            .Select(subtitle => (Subtitle: subtitle, Text: GetTextForHealthAnalysis(subtitle)))
+            .Where(entry => !string.IsNullOrWhiteSpace(entry.Text))
             .ToList();
         if (meaningfulEntries.Count < MinimumMeaningfulEntries)
         {
@@ -41,8 +41,14 @@ internal static class SubtitleSourceHealthAnalyzer
                 $"Only {meaningfulEntries.Count} readable text entries were found.");
         }
 
-        var corruptEntries = meaningfulEntries.Count(SubtitleSemanticClassifier.IsLikelyCorruptText);
-        var corruptRatio = (double)corruptEntries / meaningfulEntries.Count;
+        // Karaoke and letter-by-letter animation store one line as many touching frames. Counting
+        // each frame would let a few animated screams or stutters condemn a readable track.
+        var distinctLines = meaningfulEntries
+            .Where((entry, index) => index == 0 || !IsNextAnimationFrame(meaningfulEntries[index - 1], entry))
+            .Select(entry => entry.Text)
+            .ToList();
+        var corruptEntries = distinctLines.Count(SubtitleSemanticClassifier.IsLikelyCorruptText);
+        var corruptRatio = (double)corruptEntries / distinctLines.Count;
         if (corruptEntries >= MinimumCorruptEntries && corruptRatio >= MinimumCorruptRatio)
         {
             return new SubtitleSourceHealthAnalysis(
@@ -50,7 +56,7 @@ internal static class SubtitleSourceHealthAnalyzer
                 subtitles.Count,
                 meaningfulEntries.Count,
                 corruptEntries,
-                $"Detected {corruptEntries}/{meaningfulEntries.Count} likely OCR or random-text entries.");
+                $"Detected {corruptEntries}/{distinctLines.Count} likely OCR or random-text entries.");
         }
 
         return new SubtitleSourceHealthAnalysis(
@@ -59,6 +65,14 @@ internal static class SubtitleSourceHealthAnalyzer
             meaningfulEntries.Count,
             corruptEntries,
             "Readable subtitle source.");
+    }
+
+    private static bool IsNextAnimationFrame(
+        (SubtitleItem Subtitle, string Text) previous,
+        (SubtitleItem Subtitle, string Text) current)
+    {
+        return current.Subtitle.StartTime <= previous.Subtitle.EndTime &&
+               string.Equals(current.Text, previous.Text, StringComparison.Ordinal);
     }
 
     private static string GetTextForHealthAnalysis(SubtitleItem subtitle)
