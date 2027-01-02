@@ -70,7 +70,7 @@ PY
 }
 pg_history() {
   docker exec "$1" psql -U lingarr -d lingarr -XAt -v ON_ERROR_STOP=1 \
-    -c 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY "MigrationId"' > "$tmp/$2.migrations"
+    -c 'SELECT migration_id FROM "__EFMigrationsHistory" ORDER BY migration_id' > "$tmp/$2.migrations"
   test -s "$tmp/$2.migrations"
 }
 new_db() {
