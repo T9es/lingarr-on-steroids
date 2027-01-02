@@ -1,0 +1,62 @@
+name: .NET 10 native container acceptance
+
+on:
+  pull_request:
+    branches: [latest]
+
+permissions:
+  contents: read
+
+jobs:
+  native-container:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'maintenance/dotnet10-container-validation'
+    name: Native container (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+      - name: Checkout base
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - name: Build native images without publication
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          case "$ARCH" in
+            amd64) test "$(uname -m)" = x86_64 ;;
+            arm64) test "$(uname -m)" = aarch64 ;;
+            *) exit 1 ;;
+          esac
+          for checkout in baseline candidate; do
+            docker build --platform "linux/$ARCH" \
+              --build-arg BUILD_CONFIGURATION=Release \
+              --build-arg "BUILDPLATFORM=linux/$ARCH" \
+              --build-arg "TARGETARCH=$ARCH" \
+              -f "$checkout/Lingarr.Server/Dockerfile" \
+              -t "lingarr:$checkout" "$checkout"
+            test "$(docker image inspect -f '{{.Architecture}}' "lingarr:$checkout")" = "$ARCH"
+            case "$ARCH" in amd64) expected_machine=x86_64 ;; arm64) expected_machine=aarch64 ;; esac
+            test "$(docker run --rm --entrypoint uname "lingarr:$checkout" -m)" = "$expected_machine"
+            docker run --rm --entrypoint dotnet "lingarr:$checkout" --list-runtimes
+          done
+      - name: Exercise candidate fresh SQLite and PostgreSQL
+        run: bash candidate/scripts/smoke_fresh_install.sh lingarr:candidate
+      - name: Verify settings and uploaded files on copied databases and old-image rollback
+        run: bash candidate/scripts/smoke_net10_upgrade.sh lingarr:baseline lingarr:candidate
